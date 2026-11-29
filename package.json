@@ -10,7 +10,9 @@
     "pages": "wrangler pages dev dist --d1=DB --port 8788",
     "db:remote": "wrangler d1 execute huhuhaha --remote --file=migrations/0001_init.sql",
     "test:unit": "node tests/lib.test.mjs",
-    "demo": "vite build -c vite.demo.config.js && node scripts/pack-demo.mjs"
+    "demo": "vite build -c vite.demo.config.js && node scripts/pack-demo.mjs",
+    "build:hosting": "vite build && node scripts/build-hosting.mjs",
+    "start": "node deploy-out/app.js"
   },
   "keywords": [],
   "author": "",
@@ -26,6 +28,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.4",
     "@vitejs/plugin-react": "^6.2.1",
+    "esbuild": "^0.28.2",
     "sql.js": "^1.15.2",
     "tailwindcss": "^4.3.4",
     "vite": "^8.3.6",

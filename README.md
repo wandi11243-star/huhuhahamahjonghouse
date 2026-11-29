@@ -21,7 +21,19 @@ Huhu Haha sendiri, dan tetap memegang garis tanpa taruhan.
 
 Stack: Vite, React, Tailwind, Hono di Cloudflare Pages Functions, database Cloudflare D1.
 
-## Deploy pertama (sekitar 15 menit)
+## Deploy ke Rumahweb (yang dipakai sekarang)
+
+Aplikasi jalan di hosting cPanel Rumahweb lewat menu Setup Node.js App, dengan database SQLite di
+`~/huhuhaha-data/huhuhaha.db` (di luar folder aplikasi, jadi tidak tertimpa saat deploy). Tabel dibuat
+otomatis saat aplikasi pertama kali jalan.
+
+- Deploy: GitHub, tab Actions, Deploy ke domain, Run workflow. Tidak jalan otomatis saat push.
+- `npm run build:hosting` membuat `deploy-out/` (app.js satu file, public/, tmp/restart.txt) yang di-upload lewat FTP.
+- Coba di komputer: `npm run build:hosting && npm start` lalu buka http://127.0.0.1:3000.
+- Butuh Node.js 22.13 ke atas (memakai node:sqlite bawaan Node).
+- Cadangkan file database secara berkala dari File Manager cPanel.
+
+## Alternatif: deploy ke Cloudflare (sekitar 15 menit)
 
 1. Upload folder ini ke GitHub.
 2. Di komputer, jalankan:

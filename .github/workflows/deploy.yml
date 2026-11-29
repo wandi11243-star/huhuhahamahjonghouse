@@ -1,5 +1,10 @@
-# Deploy manual ke huhuhahamahjonghouse.com (Cloudflare Pages).
+# Deploy manual ke huhuhahamahjonghouse.com (hosting cPanel Rumahweb, Node.js).
 # Tidak jalan otomatis saat push. Jalankan dari tab Actions > Deploy ke domain > Run workflow.
+#
+# Secret yang dibutuhkan (Settings > Secrets and variables > Actions):
+#   FTP_SERVER    alamat server FTP, misalnya masiwang.iixcp.rumahweb.net
+#   FTP_USERNAME  akun FTP yang foldernya diarahkan ke folder aplikasi Node.js (huhuhaha-app)
+#   FTP_PASSWORD  password akun FTP itu
 name: Deploy ke domain
 
 on:
@@ -33,11 +38,15 @@ jobs:
       - name: Tes unit
         run: npm run test:unit
 
-      - name: Build
-        run: npm run build
+      - name: Build untuk hosting
+        run: npm run build:hosting
 
-      - name: Upload ke Cloudflare Pages
-        run: npx wrangler pages deploy dist --project-name=huhuhaha --branch=main --commit-dirty=true
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Upload ke Rumahweb lewat FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./deploy-out/
+          server-dir: ./

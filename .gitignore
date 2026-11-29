@@ -4,3 +4,7 @@ dist
 .DS_Store
 dist-demo
 demo-out
+deploy-out
+*.db
+*.db-wal
+*.db-shm
