@@ -3,6 +3,10 @@ name: Deploy
 on:
   workflow_dispatch:
     inputs:
+      cek_ssh:
+        description: "Tes SSH saja, tanpa memasang rilis"
+        type: boolean
+        default: false
       catatan:
         description: "Catatan deploy (opsional)"
         required: false
@@ -17,7 +21,33 @@ permissions:
   actions: read
 
 jobs:
+  cek-ssh:
+    if: inputs.cek_ssh
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: production
+    steps:
+      - name: Periksa koneksi dan folder cPanel
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$dir/known_hosts"
+          printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$SSH_PASSPHRASE"' > "$dir/askpass"
+          chmod 700 "$dir/askpass"
+          export SSH_ASKPASS="$dir/askpass" SSH_ASKPASS_REQUIRE=force
+          ssh -T -p 2223 -i "$dir/key" -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$dir/known_hosts" \
+            -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no \
+            howy8856@masiwang.iixcp.rumahweb.net \
+            'test -w "$HOME/huhuhahamahjong" && test -w "$HOME/public_html/huhuhahamahjong/public" && php -v'
   deploy:
+    if: ${{ !inputs.cek_ssh }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
