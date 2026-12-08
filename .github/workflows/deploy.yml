@@ -1,13 +1,3 @@
-# Deploy MANUAL ke https://huhuhahamahjonghouse.com (hosting cPanel Rumahweb). Tidak pernah jalan otomatis.
-# Jalankan dari tab Actions > Deploy > Run workflow. Hanya commit yang CI-nya hijau yang boleh naik.
-#
-# Secret (Settings > Secrets and variables > Actions, environment "production"):
-#   FTP_SERVER    alamat server FTP Rumahweb
-#   FTP_USERNAME  akun FTP yang direktorinya ke ~/huhuhaha (folder kode di luar public_html)
-#   FTP_PASSWORD  password akun FTP itu
-#
-# Yang diunggah: isi api/ (kode + build Nuxt di public/) TANPA vendor/, .env, tests/, log.
-# vendor/ dipasang di server lewat cPanel Terminal (lihat docs/DEPLOY.md), karena ribuan berkas terlalu lambat lewat FTP.
 name: Deploy
 
 on:
@@ -26,15 +16,9 @@ permissions:
   contents: read
   actions: read
 
-env:
-  SITE: https://huhuhahamahjonghouse.com
-
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://huhuhahamahjonghouse.com
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,126 +49,25 @@ jobs:
             case "$(basename "$f")" in index.html|200.html|404.html) ;; *) cp -r "$f" api/public/ ;; esac
           done
           echo "$GITHUB_SHA" > api/public/build.txt
-          # FTP tidak membawa folder kosong: beri penanda supaya folder yang dibutuhkan Laravel ikut terbuat.
+
+      - name: Kemas rilis untuk cPanel
+        run: |
+          mkdir -p release
+          git archive "$GITHUB_SHA:api" | tar -x -C release
+          rm -rf release/tests release/vendor
+          rm -f release/.env release/.env.*
+          cp -a api/public/. release/public/
+          test -f release/public/app.html
+          test -f release/public/.htaccess
           for d in storage/logs storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views bootstrap/cache; do
-            mkdir -p "api/$d" && touch "api/$d/.keep"
+            mkdir -p "release/$d"
+            touch "release/$d/.keep"
           done
+          (cd release && zip -qr "../deploy-$GITHUB_SHA.zip" .)
 
-      - name: Unggah ke Rumahweb (percobaan 1)
-        id: ftp1
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+      - name: Simpan paket deploy
+        uses: actions/upload-artifact@v4
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          local-dir: ./api/
-          server-dir: ./
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
-            vendor/**
-            .env
-            .env.*
-            tests/**
-            build/**
-            .phpunit.cache/**
-            storage/logs/*.log
-            storage/framework/testing/**
-            public/hot
-            public/storage
-
-      - name: Unggah ke Rumahweb (percobaan 2)
-        id: ftp2
-        if: steps.ftp1.outcome == 'failure'
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          local-dir: ./api/
-          server-dir: ./
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
-            vendor/**
-            .env
-            .env.*
-            tests/**
-            build/**
-            .phpunit.cache/**
-            storage/logs/*.log
-            storage/framework/testing/**
-            public/hot
-            public/storage
-
-      - name: Unggah ke Rumahweb (percobaan 3)
-        id: ftp3
-        if: steps.ftp1.outcome == 'failure' && steps.ftp2.outcome == 'failure'
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          local-dir: ./api/
-          server-dir: ./
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
-            vendor/**
-            .env
-            .env.*
-            tests/**
-            build/**
-            .phpunit.cache/**
-            storage/logs/*.log
-            storage/framework/testing/**
-            public/hot
-            public/storage
-
-      - name: Verifikasi situs
-        run: |
-          ok=0
-          for i in $(seq 1 10); do
-            code="$(curl -s -o /dev/null -w '%{http_code}' "$SITE/up" || true)"
-            live="$(curl -s "$SITE/build.txt" | tr -d '[:space:]' || true)"
-            echo "percobaan $i: /up=$code build.txt=$live"
-            if [ "$code" = "200" ] && [ "$live" = "$GITHUB_SHA" ]; then ok=1; break; fi
-            sleep 6
-          done
-          if [ "$ok" != "1" ]; then
-            echo "::error::Verifikasi gagal: /up harus 200 dan /build.txt harus $GITHUB_SHA. Pada deploy pertama ini wajar (vendor/ dan .env belum dipasang), lihat docs/DEPLOY.md."
-            exit 1
-          fi
-
-      - name: Ringkasan
-        if: always()
-        env:
-          CATATAN: ${{ inputs.catatan }}
-        run: |
-          prev="$(curl -s "$SITE/build.txt" | tr -d '[:space:]' || true)"
-          {
-            echo "## Deploy ${GITHUB_SHA::7}"
-            echo
-            [ -n "$CATATAN" ] && echo "Catatan: $CATATAN" && echo
-            echo "Situs: $SITE"
-            if git cat-file -e "$prev^{commit}" 2>/dev/null && [ "$prev" != "$GITHUB_SHA" ]; then
-              echo "Perubahan sejak build di server (${prev::7}):"
-              lock="$(git diff --name-only "$prev" "$GITHUB_SHA" -- api/composer.lock)"
-              mig="$(git diff --name-only "$prev" "$GITHUB_SHA" -- api/database/migrations)"
-              [ -n "$lock" ] && echo "- **composer.lock berubah**: jalankan \`composer install --no-dev --optimize-autoloader --no-scripts\` di server."
-              [ -n "$mig" ] && echo "- **ada migration baru**: jalankan \`php artisan migrate --force\` di server." && echo "$mig" | sed 's/^/  - /'
-              [ -z "$lock$mig" ] && echo "- composer.lock dan migration tidak berubah."
-            else
-              echo "- Tidak bisa membandingkan dengan build di server (deploy pertama, atau situs belum menjawab). Jalankan composer install, migrate, dan cache sesuai docs/DEPLOY.md."
-            fi
-            echo
-            echo "Setelah ada perubahan konfigurasi atau rute: \`php artisan config:cache && php artisan route:cache\` di server."
-          } >> "$GITHUB_STEP_SUMMARY"
+          name: deploy-${{ github.sha }}
+          path: deploy-${{ github.sha }}.zip
+          if-no-files-found: error

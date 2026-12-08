@@ -3,6 +3,10 @@
 use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
 use Dedoc\Scramble\OpenApiVersion;
 
+if (! class_exists(OpenApiVersion::class)) {
+    return [];
+}
+
 return [
     /*
      * Which routes to document. String or array form; use Scramble::routes() for custom selection.
