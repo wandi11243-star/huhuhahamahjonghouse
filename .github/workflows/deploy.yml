@@ -27,28 +27,18 @@ jobs:
     timeout-minutes: 3
     environment: production
     steps:
+      - uses: actions/checkout@v4
       - name: Periksa koneksi dan folder cPanel
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
-          umask 077
-          dir="$(mktemp -d)"
-          trap 'rm -rf "$dir"' EXIT
-          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$dir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$dir/known_hosts"
-          printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$SSH_PASSPHRASE"' > "$dir/askpass"
-          chmod 700 "$dir/askpass"
-          export SSH_ASKPASS="$dir/askpass" SSH_ASKPASS_REQUIRE=force
-          ssh -T -p 2223 -i "$dir/key" -o IdentitiesOnly=yes -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$dir/known_hosts" \
-            -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no \
-            howy8856@masiwang.iixcp.rumahweb.net \
-            'test -w "$HOME/huhuhahamahjong" && test -w "$HOME/public_html/huhuhahamahjong/public" && php -v'
+          bash scripts/deploy-ssh.sh check
   deploy:
     if: ${{ !inputs.cek_ssh }}
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,11 +83,17 @@ jobs:
             mkdir -p "release/$d"
             touch "release/$d/.keep"
           done
-          (cd release && zip -qr "../deploy-$GITHUB_SHA.zip" .)
 
-      - name: Simpan paket deploy
-        uses: actions/upload-artifact@v4
-        with:
-          name: deploy-${{ github.sha }}
-          path: deploy-${{ github.sha }}.zip
-          if-no-files-found: error
+      - name: Pasang rilis melalui SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: bash scripts/deploy-ssh.sh deploy
+
+      - name: Verifikasi rilis
+        run: |
+          site=https://huhuhahamahjonghouse.com
+          curl --fail --silent --show-error --max-time 30 "$site/up" >/dev/null
+          curl --fail --silent --show-error --max-time 30 "$site/pos" >/dev/null
+          test "$(curl --fail --silent --show-error --max-time 30 "$site/build.txt?v=$GITHUB_SHA")" = "$GITHUB_SHA"

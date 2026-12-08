@@ -6,41 +6,18 @@ otomatis saat push. Agen (Claude) tidak menyentuh server; langkah di cPanel dike
 
 ## Rilis manual dari GitHub
 
-1. Push perubahan dan tunggu CI hijau. Buka Actions ? **Deploy** ? **Run workflow**, lalu pilih branch rilis.
-2. Unduh artifact `deploy-<commit>` dari run yang selesai. Buka ZIP artifact di komputer, lalu unggah ZIP
-   `deploy-<commit>.zip` yang ada di dalamnya ke Home akun cPanel.
-3. Di Terminal cPanel, jalankan perintah berikut satu per satu. Ganti `SHA_LENGKAP` dengan hash pada nama ZIP.
+1. Push perubahan dan tunggu CI hijau.
+2. Buka **Actions ? Deploy ? Run workflow**, pilih branch rilis, dan biarkan opsi `cek_ssh` kosong.
+3. Workflow membangun Nuxt, mengirim rilis melalui SSH, memasang dependensi, menjalankan migrasi,
+   memperbarui cache Laravel, lalu memverifikasi `/up`, `/pos`, dan hash di `/build.txt`.
 
-   ```bash
-   SHA=SHA_LENGKAP
-   APP="$HOME/huhuhahamahjong"
-   WEB="$HOME/public_html/huhuhahamahjong/public"
-   STAGE="$(mktemp -d "$HOME/huhuhaha-release.XXXXXXXX")"
-   unzip -q "$HOME/deploy-$SHA.zip" -d "$STAGE"
-   test -f "$APP/.env" && test -f "$WEB/index.php" && test "$(cat "$STAGE/public/build.txt")" = "$SHA"
-   ```
+Akun SSH digunakan dengan environment `production` dan secret `SSH_PRIVATE_KEY`, `SSH_PASSPHRASE`,
+dan `SSH_KNOWN_HOSTS`. Centang `cek_ssh` untuk menguji koneksi tanpa memasang rilis.
 
-   Lanjutkan hanya jika perintah terakhir berhasil. Gunakan `echo $?` tepat sesudahnya untuk mengecek status
-   (`0` berarti berhasil). Perintah berikut mempertahankan `.env`, dependensi yang terpasang, file runtime,
-   dan `index.php` khusus hosting.
-
-   ```bash
-   cp -R "$STAGE/." "$APP/"
-   cd "$APP"
-   php ~/bin/composer install --no-dev --optimize-autoloader --no-interaction --no-scripts && php artisan package:discover --ansi
-   php artisan migrate --force
-   php artisan config:cache && php artisan route:cache
-   find "$STAGE/public" -type d -exec chmod 0755 {} +
-   find "$STAGE/public" -type f -exec chmod 0644 {} +
-   find "$STAGE/public" -mindepth 1 -maxdepth 1 ! -name index.php ! -name build.txt -exec cp -R {} "$WEB/" \;
-   chmod 0644 "$WEB/.htaccess"
-   install -m 0644 "$STAGE/public/build.txt" "$WEB/build.txt"
-   ```
-
-   Verifikasi `/up` dan `/pos` melalui HTTPS. Isi `/build.txt` harus sama dengan hash paket.
-   Pemasangan ini mengandalkan Composer yang sudah tersedia di `~/bin/composer` dan PHP 8.4 di Terminal.
-   Untuk database produksi baru, buat `APP_KEY` sekali sebelum migrasi dan jalankan `php artisan db:seed --force`
-   setelah migrasi pertama. Pada rilis berikutnya gunakan kembali `APP_KEY` yang sudah terpasang.
+Kode Laravel berada di `~/huhuhahamahjong`. Aset publik berada di
+`~/public_html/huhuhahamahjong/public`. Workflow mempertahankan `.env` dan `index.php` khusus hosting.
+Server harus sudah memiliki PHP 8.4 dan `~/bin/composer`. Cadangkan database sebelum merilis migrasi
+yang mengubah data produksi.
 
 ## `.env` di server
 
@@ -80,7 +57,7 @@ dokumentasi API (`/docs/api`) tertutup (403) dan `composer install --no-dev` tid
 
 ## Rollback dan cadangan
 
-Untuk rollback kode, siapkan paket dari commit sebelumnya yang lolos CI dan ulangi pemasangan kode serta aset.
+Untuk rollback kode, jalankan workflow dari branch atau tag yang menunjuk ke commit sebelumnya dan sudah lolos CI.
 Migrasi database tidak dibatalkan otomatis. Gunakan cPanel Backup atau phpMyAdmin Export untuk membuat
 cadangan sebelum migrasi yang mengubah data produksi.
 
