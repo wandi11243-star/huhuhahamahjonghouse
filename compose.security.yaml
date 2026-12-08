@@ -1,0 +1,66 @@
+# Alat pengamanan lokal. Dijalankan oleh scripts/security.ps1, bukan untuk produksi.
+#   coverage : MariaDB 10.11 (sama dengan CI) + PHP 8.4 dengan pcov
+#   sonar    : SonarQube Community di http://localhost:9000
+services:
+  db:
+    image: mariadb:10.11
+    profiles: [coverage]
+    environment:
+      MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+      MARIADB_DATABASE: huhuhaha_test
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  php-cov:
+    build:
+      context: .
+      dockerfile: tools/security/php-cov.Dockerfile
+    profiles: [coverage]
+    depends_on:
+      db:
+        condition: service_healthy
+    working_dir: /app
+    volumes:
+      - ./api:/app
+      - ./fixtures:/fixtures:ro
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      DB_DATABASE: huhuhaha_test
+      APP_ENV: testing
+
+  sonar-db:
+    image: postgres:16
+    profiles: [sonar]
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonar
+    volumes:
+      - sonar_db:/var/lib/postgresql/data
+
+  sonarqube:
+    image: sonarqube:community
+    profiles: [sonar]
+    depends_on:
+      - sonar-db
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+
+volumes:
+  sonar_db:
+  sonar_data:
+  sonar_extensions:

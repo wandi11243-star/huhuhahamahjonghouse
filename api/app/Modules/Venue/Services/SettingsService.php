@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Venue\Services;
+
+use App\Support\BusinessDay;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Pengaturan venue (tabel settings). Nilai tersimpan sebagai teks; kunci numerik dikembalikan sebagai angka.
+ * Hasil di-cache selama satu request dan dibuang setiap kali ada yang diubah.
+ */
+class SettingsService
+{
+    /**
+     * Nilai bawaan setiap pengaturan. Dipakai seeder untuk mengisi tabel, dan dipakai sebagai cadangan saat baca:
+     * database lama yang belum punya kunci baru tetap jalan tanpa perlu di-seed ulang.
+     *
+     * @var array<string, string>
+     */
+    public const DEFAULTS = [
+        'venue_name' => 'Huhuhaha Mahjong House', 'venue_tagline' => 'Mahjong, wedang, dan teman lama',
+        'venue_address' => '', 'venue_logo' => '', 'venue_whatsapp' => '',
+        'bill_block' => '15', 'min_rent_min' => '60', 'grace_min' => '5', 'alarm_min' => '10', 'tax_pct' => '0',
+        'max_discount_pct' => '50', 'kasir_discount_pct' => '10',
+        'game_ruleset' => 'orama108', 'big_hand_faan' => '30', 'min_games_season' => '10', 'beginner_max' => '30',
+        'check_min_hands' => '40', 'check_win_pct' => '45',
+        'prize_1' => 'Trofi Juara Musim', 'prize_2' => 'Medali perak dan kaus Huhu Haha', 'prize_3' => 'Medali perunggu',
+        'qris_image' => '',
+        'day_cutoff' => '4', 'open_hours' => '14',
+        'receipt_footer' => 'Terima kasih. Tempat ini untuk bermain tanpa taruhan.', 'receipt_width' => '58',
+        'print_kitchen' => '0', 'receipt_copies' => '1',
+        'qris_mdr_pct' => '0.3', 'qris_mdr_free_upto' => '500000', 'edc_fee_pct' => '1',
+        'deposit_max' => '2000000', 'deposit_min_topup' => '50000', 'deposit_bonus_from' => '500000', 'deposit_bonus_pct' => '10',
+        'points_per_rp' => '10000', 'points_on_partner' => '0', 'points_visit' => '2', 'points_per_hour' => '1', 'points_per_game' => '0',
+        'tier_window_days' => '90', 'tier_silver_spend' => '1000000', 'tier_gold_spend' => '3000000',
+        'tier_silver_disc' => '5', 'tier_gold_disc' => '10',
+        'guest_order' => '1', 'kitchen_late_min' => '15', 'queue_public' => '0', 'reserve_dp' => '50000',
+    ];
+
+    /** Kunci yang bernilai angka. */
+    public const NUMERIC = [
+        'bill_block', 'min_rent_min', 'grace_min', 'alarm_min', 'tax_pct', 'max_discount_pct', 'kasir_discount_pct',
+        'big_hand_faan', 'min_games_season', 'beginner_max', 'check_min_hands', 'check_win_pct',
+        'day_cutoff', 'open_hours', 'receipt_width', 'print_kitchen', 'receipt_copies', 'qris_mdr_pct', 'qris_mdr_free_upto', 'edc_fee_pct',
+        'deposit_max', 'deposit_min_topup', 'deposit_bonus_from', 'deposit_bonus_pct',
+        'points_per_rp', 'points_on_partner', 'points_visit', 'points_per_hour', 'points_per_game',
+        'tier_window_days', 'tier_silver_spend', 'tier_gold_spend', 'tier_silver_disc', 'tier_gold_disc',
+        'guest_order', 'kitchen_late_min', 'queue_public', 'reserve_dp',
+    ];
+
+    /** Kunci yang bernilai teks dan boleh diubah pemilik. */
+    public const TEXT = [
+        'venue_name', 'venue_tagline', 'venue_address', 'venue_logo', 'venue_whatsapp', 'receipt_footer',
+        'prize_1', 'prize_2', 'prize_3', 'qris_image', 'game_ruleset',
+    ];
+
+    /** @var array<string, int|float|string>|null */
+    private ?array $cache = null;
+
+    /**
+     * @return array<string, int|float|string>
+     */
+    public function all(): array
+    {
+        if ($this->cache === null) {
+            $raw = self::DEFAULTS;
+            foreach (DB::table('settings')->get(['name', 'value']) as $row) {
+                $raw[$row->name] = (string) $row->value;
+            }
+            $this->cache = [];
+            foreach ($raw as $name => $value) {
+                $this->cache[$name] = in_array($name, self::NUMERIC, true) && is_numeric($value) ? $value + 0 : $value;
+            }
+        }
+
+        return $this->cache;
+    }
+
+    public function get(string $name, int|float|string|null $default = null): int|float|string|null
+    {
+        return $this->all()[$name] ?? $default;
+    }
+
+    public function set(string $name, int|float|string $value): void
+    {
+        DB::table('settings')->updateOrInsert(['name' => $name], ['value' => (string) $value]);
+        $this->cache = null;
+    }
+
+    /**
+     * Hari usaha saat ini menurut jam cutoff yang berlaku.
+     */
+    public function today(): string
+    {
+        return BusinessDay::of(now(), (int) $this->get('day_cutoff', 0));
+    }
+}

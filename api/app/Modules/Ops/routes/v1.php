@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Ops\Http\Controllers\OrderController;
+use App\Modules\Ops\Http\Controllers\QueueController;
+use App\Modules\Ops\Http\Controllers\ShiftController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('play')->group(function (): void {
+    Route::post('call', [OrderController::class, 'call'])->middleware('throttle:60,1');
+    Route::get('menu', [OrderController::class, 'menu']);
+    Route::post('order', [OrderController::class, 'order'])->middleware('throttle:30,1');
+    Route::get('bill/{code}', [OrderController::class, 'bill']);
+});
+
+Route::prefix('public')->group(function (): void {
+    Route::get('queue', [QueueController::class, 'publicQueue']);
+    Route::get('venue', [QueueController::class, 'venue']);
+    Route::get('tv', [QueueController::class, 'tv']);
+    Route::get('player/{nickname}', [QueueController::class, 'player']);
+    Route::get('tag/{code}', [QueueController::class, 'tag']);
+});
+
+Route::prefix('pos')->middleware('staff')->group(function (): void {
+    Route::get('orders', [OrderController::class, 'index']);
+    Route::post('orders/status', [OrderController::class, 'status']);
+    Route::post('orders/confirm', [OrderController::class, 'confirm']);
+    Route::post('calls/{call}/done', [OrderController::class, 'callDone'])->whereNumber('call');
+
+    Route::get('queue', [QueueController::class, 'index']);
+    Route::post('queue', [QueueController::class, 'store']);
+    Route::post('queue/{entry}/status', [QueueController::class, 'status'])->whereNumber('entry');
+
+    Route::get('attendance', [ShiftController::class, 'attendance']);
+    Route::post('attendance/clock', [ShiftController::class, 'clock']);
+    Route::get('shifts/me', [ShiftController::class, 'mine'])->middleware('cashier');
+    Route::post('shifts/open', [ShiftController::class, 'open'])->middleware('cashier');
+    Route::post('shifts/close', [ShiftController::class, 'close'])->middleware('cashier');
+
+    Route::middleware('owner')->group(function (): void {
+        Route::get('shifts', [ShiftController::class, 'index']);
+        Route::get('attendance/summary', [ShiftController::class, 'summary']);
+    });
+});

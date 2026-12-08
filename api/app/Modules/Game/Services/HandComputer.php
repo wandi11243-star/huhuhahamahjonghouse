@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Game\Services;
+
+use App\Exceptions\DomainFail;
+use App\Modules\Game\Mahjong\HandEvaluator;
+use App\Modules\Game\Mahjong\Scoring;
+
+/**
+ * Mengubah masukan pemain (menang, seri, kong, penalti, skor bebas) menjadi poin per kursi.
+ * Murni hitungan: tidak menyentuh database.
+ */
+class HandComputer
+{
+    /**
+     * @param  array{round_wind: int, dealer: int}  $pos
+     * @param  array<string, mixed>  $input
+     * @return array{kind: string, winner?: int, from?: int|null, faan: int, scores: list<int>, detail: array<string, mixed>}
+     */
+    public function compute(string $ruleset, array $pos, array $input): array
+    {
+        $rule = RuleBook::get($ruleset);
+        $kind = (string) ($input['kind'] ?? '');
+
+        return match ($kind) {
+            'seri' => ['kind' => 'seri', 'faan' => 0, 'scores' => [0, 0, 0, 0], 'detail' => []],
+            'kong' => $this->kong($rule, $input),
+            'penalti' => $this->penalty($rule, $input),
+            'manual' => $this->manual($rule, $input),
+            'menang' => $this->win($rule, $pos, $input),
+            default => throw new DomainFail('Jenis hand tidak dikenal.', 422, 'validasi'),
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $rule
+     * @param  array<string, mixed>  $input
+     * @return array{kind: string, winner: int, faan: int, scores: list<int>, detail: array<string, mixed>}
+     */
+    private function kong(array $rule, array $input): array
+    {
+        $seat = $this->seat($input['seat'] ?? null, 'Pilih siapa yang kong.');
+        $type = ($input['kong'] ?? '') === 'tertutup' ? 'tertutup' : 'terbuka';
+        if ($rule['kong'] === null) {
+            throw DomainFail::conflict("Aturan {$rule['name']} tidak memberi poin kong.");
+        }
+
+        return ['kind' => 'kong', 'winner' => $seat, 'faan' => 0, 'scores' => Scoring::kongScores($rule['key'], $seat, $type), 'detail' => ['kong' => $type]];
+    }
+
+    /**
+     * @param  array<string, mixed>  $rule
+     * @param  array<string, mixed>  $input
+     * @return array{kind: string, winner: int, faan: int, scores: list<int>, detail: array<string, mixed>}
+     */
+    private function penalty(array $rule, array $input): array
+    {
+        $seat = $this->seat($input['seat'] ?? null, 'Pilih pemain yang kena penalti.');
+        if ($rule['penalty'] <= 0) {
+            throw DomainFail::conflict("Aturan {$rule['name']} tidak memakai penalti poin.");
+        }
+        $note = mb_substr((string) (($input['note'] ?? '') !== '' ? $input['note'] : 'Salah Hu'), 0, 60);
+
+        return ['kind' => 'penalti', 'winner' => $seat, 'faan' => 0, 'scores' => Scoring::penaltyScores($rule['key'], $seat), 'detail' => ['note' => $note]];
+    }
+
+    /**
+     * @param  array<string, mixed>  $rule
+     * @param  array<string, mixed>  $input
+     * @return array{kind: string, faan: int, scores: list<int>, detail: array<string, mixed>}
+     */
+    private function manual(array $rule, array $input): array
+    {
+        if (! $rule['manual']) {
+            throw DomainFail::conflict('Skor bebas hanya untuk aturan Skor bebas.');
+        }
+        $scores = array_map('intval', array_slice(array_values((array) ($input['scores'] ?? [])), 0, 4));
+        $scores = array_pad($scores, 4, 0);
+        if (array_sum($scores) !== 0) {
+            throw new DomainFail('Total skor harus nol. Sekarang '.array_sum($scores).'.', 422, 'validasi');
+        }
+        foreach ($scores as $v) {
+            if (abs($v) > 100000) {
+                throw new DomainFail('Skor satu ronde terlalu besar.', 422, 'validasi');
+            }
+        }
+
+        return ['kind' => 'manual', 'faan' => 0, 'scores' => $scores, 'detail' => []];
+    }
+
+    /**
+     * @param  array<string, mixed>  $rule
+     * @param  array{round_wind: int, dealer: int}  $pos
+     * @param  array<string, mixed>  $input
+     * @return array{kind: string, winner: int, from: int|null, faan: int, scores: list<int>, detail: array<string, mixed>}
+     */
+    private function win(array $rule, array $pos, array $input): array
+    {
+        $winner = $this->seat($input['winner'] ?? null, 'Pilih siapa yang menang.');
+        $rawFrom = $input['from'] ?? null;
+        $from = $rawFrom === null || $rawFrom === '' ? null : (int) $rawFrom;
+        if ($from !== null && ($from < 0 || $from > 3 || $from === $winner)) {
+            throw new DomainFail('Pilih siapa yang membuang ubin menang.', 422, 'validasi');
+        }
+        if (! $rule['faan']) {
+            return ['kind' => 'menang', 'winner' => $winner, 'from' => $from, 'faan' => 0,
+                'scores' => Scoring::handScores($rule['key'], $winner, $from, 0), 'detail' => ['lines' => []]];
+        }
+
+        $src = (array) ($input['input'] ?? []);
+        $mode = (string) ($src['mode'] ?? 'combos');
+        $selfDrawn = $from === null;
+        $tiles = null;
+        $picks = null;
+
+        if ($mode === 'instant') {
+            if ($from !== null) {
+                throw new DomainFail('Menang instan hanya di giliran sendiri.', 422, 'validasi');
+            }
+            $result = Scoring::instantHand(($src['instant'] ?? '') === '8bunga' ? '8bunga' : '4joker');
+        } elseif ($mode === 'tiles') {
+            $tiles = array_map('strval', array_slice(array_values((array) ($src['tiles'] ?? [])), 0, 26));
+            $result = HandEvaluator::evaluate($tiles, [
+                'selfDrawn' => $selfDrawn, 'seatWind' => ($winner - $pos['dealer'] + 4) % 4, 'roundWind' => $pos['round_wind'],
+                'concealed' => (bool) ($src['concealed'] ?? false), 'noFlowers' => (bool) ($src['noFlowers'] ?? false),
+            ]);
+            if (! $result['ok']) {
+                throw new DomainFail($result['reason'], 422, 'validasi');
+            }
+        } else {
+            $picks = [];
+            foreach ((array) ($src['picks'] ?? []) as $k => $v) {
+                if (isset(Scoring::COMBOS[(int) $k]) && (int) $v > 0) {
+                    $picks[(int) $k] = min(8, (int) $v);
+                }
+            }
+            if ($selfDrawn && empty($picks[19])) {
+                $picks[17] = 1;
+            }
+            if (! $selfDrawn) {
+                unset($picks[17], $picks[19]);
+            }
+            $result = Scoring::scoreCombos($picks, max(0, (int) ($src['jokers'] ?? 0)));
+        }
+
+        if ($result['faan'] < $rule['minFaan']) {
+            throw new DomainFail("Baru {$result['faan']} poin. Minimal {$rule['minFaan']} poin untuk menang. Kalau ini salah hu, catat sebagai penalti.", 422, 'validasi');
+        }
+
+        return [
+            'kind' => 'menang', 'winner' => $winner, 'from' => $from, 'faan' => $result['faan'],
+            'scores' => Scoring::handScores($rule['key'], $winner, $from, $result['faan']),
+            'detail' => ['lines' => $result['lines'], 'tiles' => $tiles, 'picks' => $picks, 'mode' => $mode, 'concealed' => (bool) ($src['concealed'] ?? false)],
+        ];
+    }
+
+    private function seat(mixed $value, string $message): int
+    {
+        if (! is_numeric($value) || (int) $value < 0 || (int) $value > 3) {
+            throw new DomainFail($message, 422, 'validasi');
+        }
+
+        return (int) $value;
+    }
+}

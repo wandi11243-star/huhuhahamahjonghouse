@@ -1,0 +1,100 @@
+# Pemindaian keamanan mendalam: OWASP ZAP (baseline + API scan aktif) dan Trivy. Manual dan mingguan.
+# Tidak ikut CI harian karena lama. Hasilnya diunggah sebagai artifact.
+name: Security
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 20 * * 0" # Minggu 20:00 UTC = Senin 03:00 WIB
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    name: OWASP ZAP (Apache + build gabungan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+          MARIADB_DATABASE: huhuhaha_zap
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      DB_DATABASE: huhuhaha_zap
+      APP_ENV: local # Scramble (OpenAPI) hanya tersedia di local; hanya dipakai untuk membuat berkas spesifikasi
+      APP_DEBUG: "false"
+      APP_URL: http://127.0.0.1:8002
+      SANCTUM_STATEFUL_DOMAINS: 127.0.0.1:8002
+      BOOST_BROWSER_LOGS_WATCHER: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, mbstring, intl, bcmath, zip
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build gabungan
+        run: |
+          cd web && npm ci --no-audit --no-fund && npm run generate && cd ..
+          cp web/.output/public/200.html api/public/app.html
+          for f in web/.output/public/*; do
+            case "$(basename "$f")" in index.html|200.html|404.html) ;; *) cp -r "$f" api/public/ ;; esac
+          done
+      - name: API
+        working-directory: api
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env && php artisan key:generate --ansi
+          for k in APP_ENV APP_DEBUG APP_URL DB_HOST DB_PORT DB_USERNAME DB_PASSWORD DB_DATABASE SANCTUM_STATEFUL_DOMAINS BOOST_BROWSER_LOGS_WATCHER; do
+            sed -i -E "/^#? *$k=/d" .env && echo "$k=${!k}" >> .env
+          done
+          php artisan migrate:fresh --seed --force
+          chmod -R a+rwX storage bootstrap/cache
+      - name: Apache
+        run: |
+          docker build -t hh-apache -f tools/security/php-apache.Dockerfile tools/security
+          docker run -d --name hh-apache --network host -v "$PWD/api:/var/www/html" \
+            -e DB_HOST -e DB_PORT -e DB_USERNAME -e DB_PASSWORD -e DB_DATABASE -e APP_ENV -e APP_DEBUG -e APP_URL \
+            -e SANCTUM_STATEFUL_DOMAINS -e BOOST_BROWSER_LOGS_WATCHER hh-apache
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8002/up >/dev/null && exit 0; sleep 1; done
+          docker logs hh-apache; exit 1
+      - name: ZAP
+        run: tools/security/zap-ci.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-reports
+          path: security-reports/
+      - if: always()
+        run: cat security-reports/zap.md >> "$GITHUB_STEP_SUMMARY" || true
+
+  trivy:
+    name: Trivy (seluruh repo, termasuk keparahan MEDIUM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy fs
+        run: |
+          docker run --rm -v "$PWD:/src" aquasec/trivy:latest fs \
+            --scanners vuln,secret,misconfig --severity MEDIUM,HIGH,CRITICAL --format table \
+            --skip-dirs api/vendor --skip-dirs web/node_modules \
+            --skip-dirs web/.nuxt --skip-dirs web/.output /src | tee trivy.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report
+          path: trivy.txt

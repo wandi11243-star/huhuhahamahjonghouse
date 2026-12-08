@@ -1,0 +1,559 @@
+<script setup lang="ts">
+import { jam, parseServerTime } from '~/utils/format'
+import type { GameView, HandInput, HandRow, Seat, TablePage } from '~/types/game'
+
+definePageMeta({ layout: false })
+
+const route = useRoute()
+const code = String(route.params.code)
+const { post } = useApi()
+const now = useNow(30000)
+const { data, reload } = usePoll<TablePage>(`/play/table/${encodeURIComponent(code)}`, 4000)
+const err = ref('')
+const sheet = ref<{ kind: 'hand' | 'kong' | 'penalty' | 'manual' | 'guest' | 'setup' | 'more', seat?: number } | null>(null)
+const handRef = ref<{ fail: (m: string) => void } | null>(null)
+const smallRef = ref<{ fail: (e: unknown) => void } | null>(null)
+const open = ref<number | null>(null)
+
+const HAN = ['東', '南', '西', '北']
+const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString('id-ID')
+
+const g = computed<GameView | null>(() => data.value?.game ?? null)
+const me = computed(() => g.value?.seats.find(s => s.you)?.seat)
+const seated = computed(() => me.value !== undefined)
+const live = computed(() => g.value?.hands.filter(h => h.status !== 'batal') ?? [])
+const lastLive = computed(() => g.value?.hands.find(h => h.status !== 'batal'))
+const canRecord = computed(() => seated.value && g.value?.status === 'main')
+const winCount = computed(() => live.value.filter(h => ['menang', 'seri', 'manual'].includes(h.kind)).length)
+
+// Meja dilihat dari kursi sendiri: kamu di bawah, kanan pemain berikutnya, lalu seberang, lalu kiri.
+const arranged = computed(() => {
+  const seats = g.value?.seats ?? []
+  const base = me.value ?? 0
+  const at = (k: number): Seat | undefined => seats.find(s => s.seat === (base + k) % 4)
+  return { bottom: at(0), right: at(1), top: at(2), left: at(3) }
+})
+const minutes = computed(() => (data.value?.started_at || g.value?.started_at ? Math.max(0, Math.round((now.value - parseServerTime(data.value?.started_at ?? g.value?.started_at)) / 60000)) : 0))
+const staffCalled = computed(() => data.value?.calls.some(c => c.kind === 'staf') ?? false)
+
+async function act(fn: () => Promise<unknown>): Promise<boolean> {
+  err.value = ''
+  try {
+    await fn()
+    await reload()
+    return true
+  }
+  catch (e) {
+    err.value = (e as Error).message
+    return false
+  }
+}
+async function record(input: HandInput): Promise<void> {
+  try {
+    await post('/play/hand', { code, ...input })
+    await reload()
+    sheet.value = null
+  }
+  catch (e) {
+    handRef.value?.fail((e as Error).message)
+    smallRef.value?.fail(e)
+  }
+}
+async function saveGuest(seat: number, name: string): Promise<void> {
+  try {
+    await post('/play/guest', { code, seat, name })
+    await reload()
+    sheet.value = null
+  }
+  catch (e) {
+    smallRef.value?.fail(e)
+  }
+}
+async function saveSetup(dealer: number, rule: string): Promise<void> {
+  try {
+    await post('/play/setup', { code, first_dealer: dealer, ruleset: rule })
+    await reload()
+    sheet.value = null
+  }
+  catch (e) {
+    smallRef.value?.fail(e)
+  }
+}
+const sit = (seat?: number) => act(() => post('/play/join', { code, ...(seat !== undefined ? { seat } : {}) }))
+const callStaff = () => act(() => post('/play/call', { code, kind: 'staf' }))
+const cancelHand = (h: HandRow) => act(() => post(`/play/hand/${h.id}/cancel`))
+const draw = () => act(() => post('/play/hand', { code, kind: 'seri' }))
+async function leave(): Promise<void> {
+  if (await act(() => post('/play/leave'))) {
+    sheet.value = null
+  }
+}
+async function end(): Promise<void> {
+  if (window.confirm('Selesaikan game ini? Skor disimpan dan kursi dikosongkan.') && await act(() => post('/play/end', { code }))) {
+    sheet.value = null
+  }
+}
+const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id && Date.now() - parseServerTime(h.occurred_at) < 10 * 60000
+</script>
+
+<template>
+  <div class="min-h-screen bg-festive text-tile">
+    <div class="mx-auto max-w-5xl px-4 pb-40 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
+      <div v-if="data">
+        <header class="flex items-center justify-between gap-3">
+          <div>
+            <h1 class="font-display text-xl font-extrabold leading-none">
+              Huhu Haha
+            </h1><p class="text-xs text-tile/70">
+              {{ data.venue }}
+            </p>
+          </div>
+          <NuxtLink
+            v-if="data.me"
+            to="/"
+            class="flex items-center gap-2 rounded-full bg-felt-deep py-1 pl-1 pr-3 text-sm font-semibold"
+          >
+            <TileAvatar
+              :id="data.me.avatar"
+              :size="24"
+            /> {{ data.me.nickname }}
+          </NuxtLink>
+          <UButton
+            v-else
+            :to="`/masuk?next=/m/${code}`"
+            color="warning"
+            size="sm"
+          >
+            Masuk
+          </UButton>
+        </header>
+
+        <div class="mt-4 flex items-end justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold text-tile/70">
+              {{ data.table.type }}
+            </p>
+            <h2 class="text-4xl font-extrabold leading-none">
+              {{ data.table.name }}
+            </h2>
+          </div>
+          <NuxtLink
+            v-if="g"
+            :to="`/aturan?r=${g.ruleset}`"
+            class="flex items-center gap-1 rounded-full bg-felt-deep px-3 py-1.5 text-xs font-semibold"
+          >
+            <UIcon name="i-lucide-book-open" /> {{ g.rule.short }}
+          </NuxtLink>
+        </div>
+        <p
+          v-if="err"
+          role="alert"
+          class="mt-3 rounded-xl bg-red-dot px-3 py-2 text-sm font-semibold text-white"
+        >
+          {{ err }}
+        </p>
+
+        <p
+          v-if="!data.running && !g"
+          class="mt-4 rounded-2xl bg-felt-deep p-4"
+        >
+          Meja ini belum dibuka. Minta kasir membuka meja, lalu scan lagi.
+        </p>
+
+        <section
+          v-if="g"
+          class="mt-4"
+        >
+          <div
+            aria-label="Skor meja"
+            class="relative rounded-[28px] bg-felt p-3 shadow-[inset_0_0_0_6px_#0B5E2B,inset_0_0_40px_rgba(0,0,0,.35)]"
+          >
+            <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[1fr_1.1fr_1fr]">
+              <div class="sm:col-start-2 sm:row-start-1">
+                <SeatCard
+                  v-if="arranged.top"
+                  :s="arranged.top"
+                  :can-sit="!!data.me && !seated && data.running"
+                  :can-guest="seated"
+                  @sit="sit"
+                  @guest="seat => sheet = { kind: 'guest', seat }"
+                />
+              </div>
+              <div class="sm:col-start-1 sm:row-start-2">
+                <SeatCard
+                  v-if="arranged.left"
+                  :s="arranged.left"
+                  :can-sit="!!data.me && !seated && data.running"
+                  :can-guest="seated"
+                  @sit="sit"
+                  @guest="seat => sheet = { kind: 'guest', seat }"
+                />
+              </div>
+              <div class="order-first col-span-2 grid place-items-center rounded-2xl bg-felt-deep py-3 text-center sm:order-none sm:col-span-1 sm:col-start-2 sm:row-start-2">
+                <div>
+                  <p
+                    class="font-serif text-5xl font-bold leading-none text-gold"
+                    aria-hidden="true"
+                  >
+                    {{ HAN[g.position.round_wind] }}
+                  </p>
+                  <p class="mt-1 text-sm font-semibold">
+                    Putaran {{ g.position.wind_name }}
+                  </p>
+                  <p
+                    v-if="g.rule.faan || g.rule.key === 'chicken'"
+                    class="num text-xs text-tile/75"
+                  >
+                    Hand {{ g.position.in_babak }}/{{ g.position.per }}
+                  </p>
+                  <p
+                    v-else
+                    class="text-xs text-tile/75"
+                  >
+                    Ronde {{ g.position.number }}
+                  </p>
+                  <p class="mt-1 flex items-center justify-center gap-1 text-xs text-tile/75">
+                    <UIcon name="i-lucide-clock" /> {{ minutes }} menit
+                  </p>
+                </div>
+              </div>
+              <div class="sm:col-start-3 sm:row-start-2">
+                <SeatCard
+                  v-if="arranged.right"
+                  :s="arranged.right"
+                  :can-sit="!!data.me && !seated && data.running"
+                  :can-guest="seated"
+                  @sit="sit"
+                  @guest="seat => sheet = { kind: 'guest', seat }"
+                />
+              </div>
+              <div class="col-span-2 sm:col-span-1 sm:col-start-2 sm:row-start-3">
+                <SeatCard
+                  v-if="arranged.bottom"
+                  :s="arranged.bottom"
+                  :can-sit="!!data.me && !seated && data.running"
+                  :can-guest="seated"
+                  @sit="sit"
+                  @guest="seat => sheet = { kind: 'guest', seat }"
+                />
+              </div>
+            </div>
+          </div>
+          <p
+            v-if="data.me && !seated"
+            class="mt-3 text-sm text-tile/80"
+          >
+            Ketuk kursi kosong untuk duduk. Skormu masuk peringkat setelah duduk.
+          </p>
+        </section>
+
+        <div
+          v-if="!g && data.running"
+          class="mt-4 rounded-2xl bg-felt-deep p-4"
+        >
+          <p class="font-semibold">
+            Meja sudah dibuka. Belum ada yang duduk.
+          </p>
+          <UButton
+            v-if="data.me"
+            class="mt-3"
+            color="warning"
+            @click="sit()"
+          >
+            Duduk dan mulai
+          </UButton>
+          <UButton
+            v-else
+            :to="`/masuk?next=/m/${code}`"
+            class="mt-3"
+            color="warning"
+          >
+            Masuk untuk duduk
+          </UButton>
+        </div>
+
+        <nav
+          v-if="data.running"
+          class="mt-4 grid grid-cols-4 gap-2"
+          aria-label="Aksi meja"
+        >
+          <NuxtLink
+            :to="`/m/${code}/pesan`"
+            class="flex flex-col items-center gap-1 rounded-2xl bg-felt-deep py-3 text-xs font-semibold"
+          >
+            <UIcon
+              name="i-lucide-utensils-crossed"
+              class="size-5"
+            /> Pesan
+          </NuxtLink>
+          <NuxtLink
+            :to="`/m/${code}/pesan?tab=tagihan`"
+            class="flex flex-col items-center gap-1 rounded-2xl bg-felt-deep py-3 text-xs font-semibold"
+          >
+            <UIcon
+              name="i-lucide-receipt-text"
+              class="size-5"
+            /> Tagihan
+          </NuxtLink>
+          <button
+            class="flex flex-col items-center gap-1 rounded-2xl bg-felt-deep py-3 text-xs font-semibold"
+            @click="callStaff"
+          >
+            <UIcon
+              name="i-lucide-bell-ring"
+              class="size-5"
+            /> {{ staffCalled ? 'Dipanggil' : 'Panggil staf' }}
+          </button>
+          <button
+            class="flex flex-col items-center gap-1 rounded-2xl bg-felt-deep py-3 text-xs font-semibold"
+            @click="sheet = { kind: 'more' }"
+          >
+            <UIcon
+              name="i-lucide-more-horizontal"
+              class="size-5"
+            /> Lainnya
+          </button>
+        </nav>
+
+        <section
+          v-if="canRecord && g?.rule.key === 'orama108'"
+          class="mt-5"
+        >
+          <div class="flex items-baseline justify-between">
+            <h3 class="text-lg font-bold">
+              Catat kong
+            </h3><span class="text-xs text-tile/70">Langsung dapat poin, siapa pun yang menang</span>
+          </div>
+          <div class="mt-2 grid grid-cols-4 gap-2">
+            <button
+              v-for="s in g.seats"
+              :key="s.seat"
+              :disabled="s.empty"
+              class="truncate rounded-xl bg-felt-deep px-1 py-2 text-sm font-semibold disabled:opacity-30"
+              @click="sheet = { kind: 'kong', seat: s.seat }"
+            >
+              {{ s.name }}
+            </button>
+          </div>
+        </section>
+
+        <section
+          v-if="g"
+          class="mt-6"
+        >
+          <h3 class="mb-2 text-lg font-bold">
+            Hand <span class="num text-tile/60">{{ winCount }}</span>
+          </h3>
+          <p
+            v-if="!g.hands.length"
+            class="text-sm text-tile/75"
+          >
+            Belum ada hand. Tekan <b>Siapa yang menang?</b> setiap ada yang hu.
+          </p>
+          <ul class="space-y-2">
+            <li
+              v-for="h in g.hands.slice(0, 30)"
+              :key="h.id"
+              class="rounded-2xl bg-felt-deep p-3"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="font-semibold">
+                    <span class="num text-tile/60">#{{ h.number }}</span> {{ h.title }}<span
+                      v-if="h.faan"
+                      class="text-tile/70"
+                    > · {{ h.faan }} poin</span>
+                  </p>
+                  <p class="text-xs text-tile/60">
+                    {{ jam(h.occurred_at) }}<template v-if="h.by">
+                      , dicatat {{ h.by }}
+                    </template>
+                  </p>
+                </div>
+                <span
+                  v-if="h.status === 'tunda'"
+                  class="shrink-0 rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-ink"
+                >Menunggu cek staf</span>
+                <span
+                  v-if="h.status === 'batal'"
+                  class="shrink-0 rounded-full bg-tile/20 px-2 py-0.5 text-xs"
+                >Dibatalkan</span>
+              </div>
+              <div
+                class="mt-2 grid grid-cols-4 gap-1"
+                :class="h.status === 'batal' ? 'line-through opacity-40' : ''"
+              >
+                <span
+                  v-for="s in g.seats"
+                  :key="s.seat"
+                  class="num rounded-lg py-1 text-center text-sm font-bold"
+                  :class="(h.scores[s.seat] ?? 0) > 0 ? 'bg-jade text-white' : (h.scores[s.seat] ?? 0) < 0 ? 'bg-red-dot text-white' : 'bg-felt'"
+                >{{ fmt(h.scores[s.seat] ?? 0) }}</span>
+              </div>
+              <button
+                v-if="h.lines.length || h.tiles"
+                class="mt-2 flex items-center gap-1 text-sm text-tile/85"
+                @click="open = open === h.id ? null : h.id"
+              >
+                <UIcon :name="open === h.id ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" /> Lihat hitungan
+              </button>
+              <div
+                v-if="open === h.id"
+                class="mt-2 space-y-2 rounded-xl bg-tile p-3 text-ink"
+              >
+                <TileRow
+                  v-if="h.tiles"
+                  :tiles="h.tiles"
+                  :size="26"
+                />
+                <ul class="text-sm">
+                  <li
+                    v-for="l in h.lines"
+                    :key="l.id"
+                    class="flex justify-between"
+                  >
+                    <span>{{ l.name }}<template v-if="l.n > 1">
+                      ×{{ l.n }}
+                    </template></span><b class="num">{{ l.points }}</b>
+                  </li>
+                </ul>
+              </div>
+              <button
+                v-if="canCancel(h)"
+                class="mt-2 text-sm text-tile/85 underline"
+                @click="cancelHand(h)"
+              >
+                Batalkan hand ini
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <section
+          v-if="g && g.seats.some(s => s.guest)"
+          class="mt-6 rounded-2xl bg-felt-deep p-4"
+        >
+          <h3 class="flex items-center gap-2 font-bold">
+            <UIcon name="i-lucide-user-plus" /> Ajak teman jadi member
+          </h3>
+          <p class="mt-1 text-sm text-tile/80">
+            Skor tamu tidak masuk peringkat. Daftar dari HP masing-masing lewat QR meja ini, lalu duduk di kursinya.
+          </p>
+        </section>
+        <p class="mt-8 text-center text-xs text-tile/60">
+          Skor hanya untuk peringkat, tanpa taruhan.
+        </p>
+      </div>
+      <aside class="hidden lg:block">
+        <div class="sticky top-4">
+          <MiniBoard />
+        </div>
+      </aside>
+    </div>
+
+    <div
+      v-if="canRecord && g"
+      class="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-felt via-felt to-transparent pb-4 pt-6"
+      style="padding-bottom: max(16px, env(safe-area-inset-bottom))"
+    >
+      <div class="mx-auto flex max-w-5xl gap-2 px-4 lg:pr-[364px]">
+        <UButton
+          v-if="g.rule.manual"
+          block
+          size="xl"
+          color="warning"
+          icon="i-lucide-plus"
+          class="flex-1"
+          @click="sheet = { kind: 'manual' }"
+        >
+          Isi skor ronde
+        </UButton>
+        <template v-else>
+          <UButton
+            size="xl"
+            color="warning"
+            icon="i-lucide-plus"
+            class="flex-1 justify-center"
+            @click="sheet = { kind: 'hand' }"
+          >
+            Siapa yang menang?
+          </UButton>
+          <button
+            class="rounded-2xl bg-tile px-4 leading-tight text-ink"
+            @click="draw"
+          >
+            <b class="block">Seri</b><span class="text-[11px]">tidak ada yang menang</span>
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <HandSheet
+      v-if="sheet?.kind === 'hand' && g"
+      ref="handRef"
+      :game="g"
+      @close="sheet = null"
+      @save="record"
+    />
+    <SimpleSheets
+      v-else-if="sheet && ['kong', 'penalty', 'manual', 'guest', 'setup'].includes(sheet.kind)"
+      ref="smallRef"
+      :kind="(sheet.kind as 'kong' | 'penalty' | 'manual' | 'guest' | 'setup')"
+      :game="g"
+      :seat="sheet.seat"
+      :rules="data?.rules"
+      @close="sheet = null"
+      @hand="record"
+      @guest="saveGuest"
+      @setup="saveSetup"
+    />
+    <AppSheet
+      v-if="sheet?.kind === 'more'"
+      title="Lainnya"
+      @close="sheet = null"
+    >
+      <ul class="divide-y divide-pos">
+        <li>
+          <NuxtLink
+            :to="`/aturan?r=${g?.ruleset || ''}`"
+            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
+          >
+            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-book-open" /></span><span class="flex-1">Aturan main</span>
+          </NuxtLink>
+        </li>
+        <li v-if="canRecord && g?.rule.key === 'orama108'">
+          <button
+            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
+            @click="sheet = { kind: 'penalty' }"
+          >
+            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-flag" /></span><span class="flex-1">Catat penalti</span>
+          </button>
+        </li>
+        <li v-if="canRecord && live.length === 0">
+          <button
+            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
+            @click="sheet = { kind: 'setup' }"
+          >
+            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-scan-line" /></span><span class="flex-1">Atur dealer pertama dan aturan</span>
+          </button>
+        </li>
+        <li v-if="seated">
+          <button
+            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
+            @click="leave"
+          >
+            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-user-plus" /></span><span class="flex-1">Pindah atau tinggalkan kursi</span>
+          </button>
+        </li>
+        <li v-if="canRecord">
+          <button
+            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
+            @click="end"
+          >
+            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-flag" /></span><span class="flex-1">Selesai main</span>
+          </button>
+        </li>
+      </ul>
+    </AppSheet>
+  </div>
+</template>
