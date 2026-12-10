@@ -1,0 +1,116 @@
+<script setup lang="ts">
+import { seasonLabel } from '~/utils/format'
+
+definePageMeta({ layout: 'player' })
+
+interface Row { member_id: number, nickname: string, avatar: string, points: number, games: number, wins: number, best: number, rank: number, playing: boolean }
+interface Board { rule: string, rows: Row[], key?: string, min_games?: number, prizes?: string[], awards?: { rank?: number, place?: number, nickname: string, prize: string }[] }
+
+const { member, memberLoaded, loadMember } = useSession()
+const PERIODS = [['malam', 'Malam ini'], ['minggu', 'Minggu ini'], ['bulan', 'Bulan ini'], ['musim', 'Musim']] as const
+const period = ref<'malam' | 'minggu' | 'bulan' | 'musim'>('minggu')
+const { get } = useApi()
+const data = ref<Board | null>(null)
+
+async function load(): Promise<void> {
+  data.value = await get<Board>('/public/leaderboard', { period: period.value })
+}
+let timer: ReturnType<typeof setInterval> | undefined
+onMounted(async () => {
+  if (!memberLoaded.value) {
+    await loadMember()
+  }
+  await load()
+  timer = setInterval(load, 20000)
+})
+onBeforeUnmount(() => clearInterval(timer))
+watch(period, load)
+const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString('id-ID')
+</script>
+
+<template>
+  <div class="pt-5">
+    <h1 class="mt-4 text-4xl font-extrabold">
+      Peringkat
+    </h1>
+    <p class="text-sm text-tile/80">
+      {{ data?.rule }}. Skor hanya bertambah, tanpa taruhan.
+    </p>
+    <div
+      class="mt-4 flex gap-1 overflow-x-auto"
+      role="tablist"
+    >
+      <button
+        v-for="[k, l] in PERIODS"
+        :key="k"
+        role="tab"
+        :aria-selected="period === k"
+        class="whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold"
+        :class="period === k ? 'bg-gold text-ink' : 'bg-felt-deep'"
+        @click="period = k"
+      >
+        {{ l }}
+      </button>
+    </div>
+    <section
+      v-if="period === 'musim' && data?.key"
+      class="tile mt-4 p-4"
+    >
+      <p class="text-sm font-semibold">
+        Musim {{ seasonLabel(data.key) }}
+      </p>
+      <p class="text-sm">
+        Juara musim butuh minimal {{ data.min_games }} game. Hadiah: {{ data.prizes?.filter(Boolean).join(', ') }}.
+      </p>
+      <ul
+        v-if="data.awards?.length"
+        class="mt-2 text-sm"
+      >
+        <li
+          v-for="a in data.awards"
+          :key="a.rank ?? a.place"
+        >
+          <b>Juara {{ a.rank ?? a.place }}</b> {{ a.nickname }}, {{ a.prize }}
+        </li>
+      </ul>
+    </section>
+    <ol
+      v-if="data"
+      class="mt-4 space-y-1"
+    >
+      <li
+        v-for="r in data.rows"
+        :key="r.member_id"
+        class="flex items-center gap-3 rounded-xl px-2 py-2"
+        :class="r.member_id === member?.id ? 'bg-gold/20' : ''"
+      >
+        <span
+          class="num grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold"
+          :class="r.rank === 1 ? 'bg-gold text-ink' : 'bg-felt-deep'"
+        >{{ r.rank }}</span>
+        <TileAvatar
+          :id="r.avatar"
+          :size="26"
+        />
+        <NuxtLink
+          :to="`/p/${encodeURIComponent(r.nickname)}`"
+          class="min-w-0 flex-1"
+        >
+          <b class="block truncate">{{ r.nickname }}<span
+            v-if="r.playing"
+            class="ml-1.5 inline-block size-2 rounded-full bg-gold align-middle"
+            title="Sedang main"
+          /></b>
+          <span class="text-xs text-tile/70">{{ r.games }} game, {{ r.wins }} menang<template v-if="r.best">, terbaik {{ r.best }} poin</template></span>
+        </NuxtLink>
+        <b class="num text-lg">{{ fmt(Number(r.points)) }}</b>
+      </li>
+      <li
+        v-if="!data.rows.length"
+        class="py-3 text-sm text-tile/75"
+      >
+        Belum ada skor di periode ini.
+      </li>
+    </ol>
+  </div>
+</template>

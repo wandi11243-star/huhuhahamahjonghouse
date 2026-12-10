@@ -1,0 +1,1612 @@
+{
+ "note": "Dibuat dari shared/mahjong.js aplikasi lama (ada di riwayat git, commit 053d66d). PHP (Pest) dan TS (Vitest) harus sama persis.",
+ "hands": [
+  {
+   "name": "4 Deret Urut",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s6",
+    "s7",
+    "s8",
+    "s3",
+    "s4",
+    "s5",
+    "p5",
+    "p5"
+   ],
+   "ctx": {
+    "concealed": true
+   },
+   "ok": true,
+   "faan": 5,
+   "ids": [
+    1,
+    18,
+    26
+   ],
+   "points": [
+    2,
+    1,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "4 Trio",
+   "tiles": [
+    "m2",
+    "m2",
+    "m2",
+    "p5",
+    "p5",
+    "p5",
+    "s7",
+    "s7",
+    "s7",
+    "m9",
+    "m9",
+    "m9",
+    "p3",
+    "p3"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 5,
+   "ids": [
+    2,
+    26
+   ],
+   "points": [
+    3,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Setengah Seragam",
+   "tiles": [
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6",
+    "p7",
+    "p7",
+    "p7",
+    "dg",
+    "dg",
+    "dg",
+    "wn",
+    "wn"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 6,
+   "ids": [
+    3,
+    21,
+    26
+   ],
+   "points": [
+    3,
+    1,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Urutan Lengkap",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "m4",
+    "m5",
+    "m6",
+    "m7",
+    "m8",
+    "m9",
+    "p5",
+    "p5",
+    "p5",
+    "s3",
+    "s3"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 5,
+   "ids": [
+    4,
+    26
+   ],
+   "points": [
+    3,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Campuran Terminal",
+   "tiles": [
+    "p1",
+    "p1",
+    "p1",
+    "s9",
+    "s9",
+    "s9",
+    "dg",
+    "dg",
+    "dg",
+    "wn",
+    "wn",
+    "wn",
+    "ws",
+    "ws"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 9,
+   "ids": [
+    2,
+    5,
+    21,
+    26
+   ],
+   "points": [
+    3,
+    3,
+    1,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Tiga Surat Kecil",
+   "tiles": [
+    "dg",
+    "dg",
+    "dg",
+    "dr",
+    "dr",
+    "dr",
+    "m1",
+    "m2",
+    "m3",
+    "s3",
+    "s4",
+    "s5",
+    "dw",
+    "dw"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 8,
+   "ids": [
+    6,
+    20,
+    21,
+    26
+   ],
+   "points": [
+    3,
+    2,
+    1,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Tujuh Pasangan",
+   "tiles": [
+    "p1",
+    "p1",
+    "p4",
+    "p4",
+    "s3",
+    "s3",
+    "s5",
+    "s5",
+    "s7",
+    "s7",
+    "dr",
+    "dr",
+    "we",
+    "we"
+   ],
+   "ctx": {
+    "concealed": true
+   },
+   "ok": true,
+   "faan": 20,
+   "ids": [
+    7
+   ],
+   "points": [
+    20
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Seragam Lengkap",
+   "tiles": [
+    "s1",
+    "s2",
+    "s3",
+    "s2",
+    "s3",
+    "s4",
+    "s5",
+    "s5",
+    "s5",
+    "s6",
+    "s7",
+    "s8",
+    "s9",
+    "s9"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 27,
+   "ids": [
+    8,
+    26
+   ],
+   "points": [
+    25,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Tiga Surat Besar",
+   "tiles": [
+    "dg",
+    "dg",
+    "dg",
+    "dr",
+    "dr",
+    "dr",
+    "dw",
+    "dw",
+    "dw",
+    "m1",
+    "m2",
+    "m3",
+    "s5",
+    "s5"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 32,
+   "ids": [
+    9,
+    26
+   ],
+   "points": [
+    30,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Semua Angin",
+   "tiles": [
+    "dg",
+    "dg",
+    "dg",
+    "dw",
+    "dw",
+    "dw",
+    "we",
+    "we",
+    "we",
+    "ws",
+    "ws",
+    "ws",
+    "ww",
+    "ww"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 32,
+   "ids": [
+    10,
+    26
+   ],
+   "points": [
+    30,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Semua Terminal",
+   "tiles": [
+    "p1",
+    "p1",
+    "p1",
+    "s1",
+    "s1",
+    "s1",
+    "s9",
+    "s9",
+    "s9",
+    "m9",
+    "m9",
+    "m9",
+    "m1",
+    "m1"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 35,
+   "ids": [
+    2,
+    11,
+    26
+   ],
+   "points": [
+    3,
+    30,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Empat Angin Kecil",
+   "tiles": [
+    "we",
+    "we",
+    "we",
+    "ws",
+    "ws",
+    "ws",
+    "wn",
+    "wn",
+    "wn",
+    "m1",
+    "m2",
+    "m3",
+    "ww",
+    "ww"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 40,
+   "ids": [
+    3,
+    12,
+    26
+   ],
+   "points": [
+    3,
+    35,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Empat Angin Besar",
+   "tiles": [
+    "we",
+    "we",
+    "we",
+    "ws",
+    "ws",
+    "ws",
+    "ww",
+    "ww",
+    "ww",
+    "wn",
+    "wn",
+    "wn",
+    "s5",
+    "s5"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 45,
+   "ids": [
+    3,
+    13,
+    26
+   ],
+   "points": [
+    3,
+    40,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "13 Pusaka",
+   "tiles": [
+    "p1",
+    "p9",
+    "s1",
+    "s9",
+    "m1",
+    "m1",
+    "m9",
+    "dg",
+    "dr",
+    "dw",
+    "we",
+    "ws",
+    "ww",
+    "wn"
+   ],
+   "ctx": {
+    "concealed": true
+   },
+   "ok": true,
+   "faan": 45,
+   "ids": [
+    5,
+    14,
+    26
+   ],
+   "points": [
+    3,
+    40,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "9 Pintu",
+   "tiles": [
+    "m1",
+    "m1",
+    "m1",
+    "m2",
+    "m3",
+    "m4",
+    "m5",
+    "m6",
+    "m7",
+    "m8",
+    "m9",
+    "m9",
+    "m9",
+    "m1"
+   ],
+   "ctx": {
+    "concealed": true
+   },
+   "ok": true,
+   "faan": 45,
+   "ids": [
+    4,
+    15,
+    26
+   ],
+   "points": [
+    3,
+    40,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Semua Kuartet",
+   "tiles": [
+    "m2",
+    "m2",
+    "m2",
+    "m2",
+    "p5",
+    "p5",
+    "p5",
+    "p5",
+    "wn",
+    "wn",
+    "wn",
+    "wn",
+    "dr",
+    "dr",
+    "dr",
+    "dr",
+    "s3",
+    "s3"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 54,
+   "ids": [
+    16,
+    20,
+    26
+   ],
+   "points": [
+    50,
+    2,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Menang dari dinding",
+   "tiles": [
+    "m2",
+    "m3",
+    "m4",
+    "p5",
+    "p6",
+    "p7",
+    "s6",
+    "s7",
+    "s8",
+    "s1",
+    "s1",
+    "s1",
+    "s9",
+    "s9"
+   ],
+   "ctx": {
+    "concealed": true,
+    "selfDrawn": true
+   },
+   "ok": true,
+   "faan": 5,
+   "ids": [
+    19,
+    26
+   ],
+   "points": [
+    3,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Pasangan Joker",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "we",
+    "we",
+    "we",
+    "jk",
+    "jk"
+   ],
+   "ctx": {
+    "seatWind": 1
+   },
+   "ok": true,
+   "faan": 11,
+   "ids": [
+    22,
+    27
+   ],
+   "points": [
+    1,
+    10
+   ],
+   "jokers": 2,
+   "flowers": 0
+  },
+  {
+   "name": "Joker isi deret",
+   "tiles": [
+    "m1",
+    "jk",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "dr",
+    "p2",
+    "p2"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 4,
+   "ids": [
+    20,
+    24,
+    25
+   ],
+   "points": [
+    2,
+    1,
+    1
+   ],
+   "jokers": 1,
+   "flowers": 0
+  },
+  {
+   "name": "Bunga merah sesuai kursi",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "dr",
+    "p2",
+    "p2",
+    "f1",
+    "f2"
+   ],
+   "ctx": {
+    "seatWind": 0
+   },
+   "ok": true,
+   "faan": 8,
+   "ids": [
+    20,
+    24,
+    26,
+    30,
+    31
+   ],
+   "points": [
+    2,
+    1,
+    2,
+    2,
+    1
+   ],
+   "jokers": 0,
+   "flowers": 2
+  },
+  {
+   "name": "13 Pusaka dengan joker",
+   "tiles": [
+    "m1",
+    "m9",
+    "p1",
+    "p9",
+    "s1",
+    "s9",
+    "we",
+    "ws",
+    "ww",
+    "wn",
+    "dr",
+    "dg",
+    "dw",
+    "jk"
+   ],
+   "ctx": {
+    "concealed": true
+   },
+   "ok": true,
+   "faan": 34,
+   "ids": [
+    5,
+    14,
+    25
+   ],
+   "points": [
+    3,
+    30,
+    1
+   ],
+   "jokers": 1,
+   "flowers": 0
+  },
+  {
+   "name": "Tujuh Pasangan dengan joker",
+   "tiles": [
+    "p1",
+    "p1",
+    "p4",
+    "p4",
+    "s3",
+    "s3",
+    "s5",
+    "s5",
+    "s7",
+    "s7",
+    "dr",
+    "dr",
+    "we",
+    "jk"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 11,
+   "ids": [
+    7,
+    25
+   ],
+   "points": [
+    10,
+    1
+   ],
+   "jokers": 1,
+   "flowers": 0
+  },
+  {
+   "name": "Tujuh Pasangan kuartet jadi dua pasang",
+   "tiles": [
+    "p1",
+    "p1",
+    "p1",
+    "p1",
+    "p4",
+    "p4",
+    "s3",
+    "s3",
+    "s5",
+    "s5",
+    "s7",
+    "s7",
+    "dr",
+    "dr"
+   ],
+   "ctx": {
+    "concealed": true,
+    "selfDrawn": true
+   },
+   "ok": true,
+   "faan": 21,
+   "ids": [
+    7,
+    17
+   ],
+   "points": [
+    20,
+    1
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Satu kuartet (15 ubin)",
+   "tiles": [
+    "m2",
+    "m2",
+    "m2",
+    "m2",
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "s3",
+    "s3"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 2,
+   "ids": [
+    26
+   ],
+   "points": [
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Delapan bunga",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "dr",
+    "p2",
+    "p2",
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "f6",
+    "f7",
+    "f8"
+   ],
+   "ctx": {
+    "seatWind": 2
+   },
+   "ok": true,
+   "faan": 15,
+   "ids": [
+    20,
+    24,
+    26,
+    34
+   ],
+   "points": [
+    2,
+    1,
+    2,
+    10
+   ],
+   "jokers": 0,
+   "flowers": 8
+  },
+  {
+   "name": "Empat bunga merah",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "dr",
+    "p2",
+    "p2",
+    "f1",
+    "f2",
+    "f3",
+    "f4"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 12,
+   "ids": [
+    20,
+    24,
+    26,
+    33
+   ],
+   "points": [
+    2,
+    1,
+    2,
+    7
+   ],
+   "jokers": 0,
+   "flowers": 4
+  },
+  {
+   "name": "Empat bunga hitam",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "dr",
+    "p2",
+    "p2",
+    "f5",
+    "f6",
+    "f7",
+    "f8"
+   ],
+   "ctx": {
+    "seatWind": 3
+   },
+   "ok": true,
+   "faan": 8,
+   "ids": [
+    20,
+    24,
+    26,
+    32
+   ],
+   "points": [
+    2,
+    1,
+    2,
+    3
+   ],
+   "jokers": 0,
+   "flowers": 4
+  },
+  {
+   "name": "Tanpa bunga dan surat",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "s2",
+    "s3",
+    "s4",
+    "p8",
+    "p8"
+   ],
+   "ctx": {
+    "noFlowers": true
+   },
+   "ok": true,
+   "faan": 7,
+   "ids": [
+    1,
+    24,
+    26,
+    35
+   ],
+   "points": [
+    2,
+    1,
+    2,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Angin meja dan angin duduk",
+   "tiles": [
+    "ww",
+    "ww",
+    "ww",
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "p2",
+    "p2"
+   ],
+   "ctx": {
+    "roundWind": 2,
+    "seatWind": 2
+   },
+   "ok": true,
+   "faan": 5,
+   "ids": [
+    22,
+    23,
+    24,
+    26
+   ],
+   "points": [
+    1,
+    1,
+    1,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Pasangan naga bukan 4 deret",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "s3",
+    "s4",
+    "s5",
+    "dr",
+    "dr"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 2,
+   "ids": [
+    26
+   ],
+   "points": [
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Seragam tertutup menang sendiri",
+   "tiles": [
+    "s1",
+    "s2",
+    "s3",
+    "s2",
+    "s3",
+    "s4",
+    "s5",
+    "s5",
+    "s5",
+    "s6",
+    "s7",
+    "s8",
+    "s9",
+    "s9"
+   ],
+   "ctx": {
+    "concealed": true,
+    "selfDrawn": true
+   },
+   "ok": true,
+   "faan": 30,
+   "ids": [
+    8,
+    19,
+    26
+   ],
+   "points": [
+    25,
+    3,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Empat joker di tangan",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "jk",
+    "jk",
+    "jk",
+    "jk"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 20,
+   "ids": [
+    28
+   ],
+   "points": [
+    20
+   ],
+   "jokers": 4,
+   "flowers": 0
+  },
+  {
+   "name": "9 Pintu dengan joker",
+   "tiles": [
+    "m1",
+    "m1",
+    "m2",
+    "m3",
+    "m4",
+    "m5",
+    "m6",
+    "m7",
+    "m8",
+    "m9",
+    "m9",
+    "m9",
+    "jk",
+    "m5"
+   ],
+   "ctx": {
+    "concealed": true
+   },
+   "ok": true,
+   "faan": 31,
+   "ids": [
+    15,
+    25
+   ],
+   "points": [
+    30,
+    1
+   ],
+   "jokers": 1,
+   "flowers": 0
+  },
+  {
+   "name": "Naga hijau dua trio",
+   "tiles": [
+    "dg",
+    "dg",
+    "dg",
+    "dw",
+    "dw",
+    "dw",
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s8",
+    "s8"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 5,
+   "ids": [
+    21,
+    24,
+    26
+   ],
+   "points": [
+    2,
+    1,
+    2
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Kurang ubin",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "dr",
+    "p2"
+   ],
+   "ctx": {},
+   "ok": false
+  },
+  {
+   "name": "Bukan tangan menang",
+   "tiles": [
+    "m1",
+    "m2",
+    "m4",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "dr",
+    "p2",
+    "p3"
+   ],
+   "ctx": {},
+   "ok": false
+  },
+  {
+   "name": "Lima ubin sama",
+   "tiles": [
+    "m1",
+    "m1",
+    "m1",
+    "m1",
+    "m1",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "dr"
+   ],
+   "ctx": {},
+   "ok": false
+  },
+  {
+   "name": "Ubin tak dikenal",
+   "tiles": [
+    "xx",
+    "m1",
+    "m2",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "dr",
+    "p2",
+    "p2"
+   ],
+   "ctx": {},
+   "ok": false
+  }
+ ],
+ "handScores": [
+  {
+   "rule": "orama108",
+   "args": {
+    "winner": 1,
+    "from": null,
+    "faan": 8
+   },
+   "scores": [
+    0,
+    64,
+    0,
+    0
+   ]
+  },
+  {
+   "rule": "orama108",
+   "args": {
+    "winner": 1,
+    "from": 3,
+    "faan": 7
+   },
+   "scores": [
+    7,
+    42,
+    7,
+    0
+   ]
+  },
+  {
+   "rule": "orama108",
+   "args": {
+    "winner": 0,
+    "from": 2,
+    "faan": 5,
+    "players": 3
+   },
+   "scores": [
+    30,
+    5,
+    0,
+    0
+   ]
+  },
+  {
+   "rule": "chicken",
+   "args": {
+    "winner": 0,
+    "from": null,
+    "faan": 0
+   },
+   "scores": [
+    18,
+    -6,
+    -6,
+    -6
+   ]
+  },
+  {
+   "rule": "chicken",
+   "args": {
+    "winner": 0,
+    "from": 2,
+    "faan": 0
+   },
+   "scores": [
+    14,
+    -4,
+    -6,
+    -4
+   ]
+  },
+  {
+   "rule": "chicken",
+   "args": {
+    "winner": 3,
+    "from": 1,
+    "faan": 0,
+    "players": 3
+   },
+   "scores": [
+    -4,
+    -6,
+    -4,
+    14
+   ]
+  },
+  {
+   "rule": "manual",
+   "args": {
+    "winner": 0,
+    "from": null,
+    "faan": 0
+   },
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "rule": "tidakada",
+   "args": {
+    "winner": 2,
+    "from": null,
+    "faan": 6
+   },
+   "scores": [
+    0,
+    0,
+    48,
+    0
+   ]
+  }
+ ],
+ "kongScores": [
+  {
+   "rule": "orama108",
+   "seat": 2,
+   "kind": "terbuka",
+   "scores": [
+    0,
+    0,
+    3,
+    0
+   ]
+  },
+  {
+   "rule": "orama108",
+   "seat": 0,
+   "kind": "tertutup",
+   "scores": [
+    6,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "rule": "chicken",
+   "seat": 1,
+   "kind": "terbuka",
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "rule": "manual",
+   "seat": 1,
+   "kind": "terbuka",
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "penaltyScores": [
+  {
+   "rule": "orama108",
+   "seat": 1,
+   "players": 4,
+   "scores": [
+    5,
+    0,
+    5,
+    5
+   ]
+  },
+  {
+   "rule": "orama108",
+   "seat": 2,
+   "players": 3,
+   "scores": [
+    5,
+    5,
+    0,
+    0
+   ]
+  },
+  {
+   "rule": "chicken",
+   "seat": 0,
+   "players": 4,
+   "scores": [
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "combos": [
+  {
+   "picks": {
+    "9": 1,
+    "20": 1,
+    "21": 2,
+    "26": 1
+   },
+   "jokers": 0,
+   "faan": 32,
+   "ids": [
+    9,
+    26
+   ],
+   "dropped": [
+    20,
+    21
+   ]
+  },
+  {
+   "picks": {
+    "7": 1
+   },
+   "jokers": 1,
+   "faan": 10,
+   "ids": [
+    7
+   ],
+   "dropped": []
+  },
+  {
+   "picks": {
+    "7": 1
+   },
+   "jokers": 0,
+   "faan": 20,
+   "ids": [
+    7
+   ],
+   "dropped": []
+  },
+  {
+   "picks": {
+    "30": 4,
+    "31": 2,
+    "32": 1,
+    "33": 1,
+    "34": 1
+   },
+   "jokers": 0,
+   "faan": 10,
+   "ids": [
+    34
+   ],
+   "dropped": [
+    30,
+    31,
+    32,
+    33
+   ]
+  },
+  {
+   "picks": {
+    "17": 1,
+    "18": 1,
+    "19": 1
+   },
+   "jokers": 0,
+   "faan": 3,
+   "ids": [
+    19
+   ],
+   "dropped": [
+    17,
+    18
+   ]
+  },
+  {
+   "picks": {
+    "2": 1,
+    "13": 1,
+    "22": 1,
+    "23": 1
+   },
+   "jokers": 0,
+   "faan": 40,
+   "ids": [
+    13
+   ],
+   "dropped": [
+    2,
+    22,
+    23
+   ]
+  },
+  {
+   "picks": {
+    "24": 1,
+    "25": 3,
+    "27": 1
+   },
+   "jokers": 3,
+   "faan": 10,
+   "ids": [
+    27
+   ],
+   "dropped": [
+    24,
+    25
+   ]
+  },
+  {
+   "picks": {
+    "1": 0,
+    "999": 1
+   },
+   "jokers": 0,
+   "faan": 0,
+   "ids": [],
+   "dropped": []
+  }
+ ],
+ "instant": [
+  {
+   "kind": "4joker",
+   "faan": 10
+  },
+  {
+   "kind": "8bunga",
+   "faan": 10
+  }
+ ]
+}

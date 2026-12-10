@@ -1,0 +1,189 @@
+# CI: jalan di setiap push dan pull request. Gerbang yang sama dengan scripts/security.ps1 (tanpa SonarQube dan ZAP,
+# yang ada di security.yml).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API (Pint, Larastan, Pest + coverage)
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+          MARIADB_DATABASE: huhuhaha_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: api
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      DB_DATABASE: huhuhaha_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, mbstring, intl, bcmath, zip
+          coverage: pcov
+          tools: composer:v2
+      - name: Pasang dependensi
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Siapkan .env
+        run: cp .env.example .env && php artisan key:generate --ansi
+      - name: Pint
+        run: vendor/bin/pint --test
+      - name: Larastan
+        run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+      - name: Pest + coverage
+        run: vendor/bin/pest --coverage --coverage-clover=build/coverage/clover.xml --colors=never
+      - name: Gerbang coverage api/app/Modules (minimal 80%)
+        run: |
+          php -r '
+            $x = simplexml_load_file("build/coverage/clover.xml");
+            $tot = 0; $cov = 0;
+            foreach ($x->xpath("//file") as $f) {
+              if (str_contains(str_replace("\\", "/", (string) $f["name"]), "/app/Modules/")) {
+                $tot += (int) $f->metrics["statements"]; $cov += (int) $f->metrics["coveredstatements"];
+              }
+            }
+            $pct = round(100 * $cov / $tot, 1);
+            echo "Coverage Modules: {$pct}%\n";
+            exit($pct >= 80 ? 0 : 1);
+          '
+      - name: composer audit
+        run: composer audit --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-api
+          path: api/build/coverage/clover.xml
+
+  web:
+    name: Web (ESLint, typecheck, Vitest, generate, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx nuxt prepare
+      - name: ESLint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Vitest + coverage
+        run: npx vitest run --coverage
+      - name: nuxt generate
+        run: npm run generate
+      - name: npm audit (High ke atas)
+        run: npm audit --audit-level=high
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-web
+          path: web/coverage/lcov.info
+
+  e2e:
+    name: Playwright e2e pada build gabungan
+    runs-on: ubuntu-latest
+    needs: [api, web]
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+          MARIADB_DATABASE: huhuhaha_e2e
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      DB_DATABASE: huhuhaha_e2e
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_URL: http://127.0.0.1:8001
+      SANCTUM_STATEFUL_DOMAINS: 127.0.0.1:8001
+      BOOST_BROWSER_LOGS_WATCHER: "false"
+      PHP_CLI_SERVER_WORKERS: "4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, mbstring, intl, bcmath, zip
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build gabungan
+        run: |
+          cd web && npm ci --no-audit --no-fund && npm run generate && cd ..
+          cp web/.output/public/200.html api/public/app.html
+          for f in web/.output/public/*; do
+            case "$(basename "$f")" in index.html|200.html|404.html) ;; *) cp -r "$f" api/public/ ;; esac
+          done
+      - name: API
+        working-directory: api
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env && php artisan key:generate --ansi
+          # artisan serve membuang variabel lingkungan dan memakai .env, jadi nilainya ditulis ke .env juga.
+          for k in APP_ENV APP_DEBUG APP_URL DB_HOST DB_PORT DB_USERNAME DB_PASSWORD DB_DATABASE SANCTUM_STATEFUL_DOMAINS BOOST_BROWSER_LOGS_WATCHER; do
+            sed -i -E "/^#? *$k=/d" .env && echo "$k=${!k}" >> .env
+          done
+          php artisan migrate:fresh --seed --force
+          nohup php artisan serve --host=127.0.0.1 --port=8001 > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8001/up >/dev/null && break; sleep 1; done
+      - name: Playwright
+        working-directory: web
+        env:
+          BASE: http://127.0.0.1:8001
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/test-results
+
+  trivy:
+    name: Trivy (vuln, secret, misconfig)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy fs
+        run: |
+          docker run --rm -v "$PWD:/src" aquasec/trivy:latest fs \
+            --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 \
+            --skip-dirs api/vendor --skip-dirs web/node_modules \
+            --skip-dirs web/.nuxt --skip-dirs web/.output /src

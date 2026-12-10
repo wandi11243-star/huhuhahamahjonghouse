@@ -1,0 +1,5 @@
+# Aturan ZAP: id_plugin<TAB>IGNORE|WARN|FAIL<TAB>alasan. Pengecualian hanya dengan alasan, dan dicatat di docs/SECURITY.md.
+20020	IGNORE	Versi Apache milik server uji lokal (Laragon) dan penyedia hosting, bukan bagian aplikasi. Hosting yang dipakai menjaga patch Apache.
+10055	IGNORE	style-src 'unsafe-inline' dibutuhkan gaya inline pustaka UI (Reka UI dan Tailwind). Skrip tetap ketat tanpa 'unsafe-inline', jadi CSS tidak bisa dipakai menjalankan kode.
+10010	IGNORE	Cookie XSRF-TOKEN sengaja tidak HttpOnly: pola Sanctum SPA, JavaScript harus membacanya untuk header X-XSRF-TOKEN. Cookie sesi tetap HttpOnly.
+10106	IGNORE	Situs uji berjalan lewat http://localhost. Di produksi .htaccess mengalihkan http ke https dan HSTS aktif (diuji SpaFallbackTest dan e2e). Produksi diperiksa ZAP baseline setelah deploy pertama.

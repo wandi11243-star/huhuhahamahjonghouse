@@ -1,0 +1,444 @@
+{
+ "note": "Dibuat dari server/pricing.js aplikasi lama (fungsi charge; ada di riwayat git, commit 053d66d).",
+ "pricing": {
+  "type_name": "Reguler",
+  "rates": {
+   "weekday": 30000,
+   "weekend": 40000,
+   "holiday": 50000
+  },
+  "happy": [
+   {
+    "name": "Happy Hour",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "start_min": 600,
+    "end_min": 840,
+    "rate": 20000
+   }
+  ],
+  "holidays": [
+   "2026-03-10"
+  ],
+  "cutoff": 4,
+  "block": 15,
+  "min_rent": 30,
+  "grace": 5,
+  "package": {
+   "id": 1,
+   "name": "Paket 3 Jam",
+   "minutes": 180,
+   "prices": {
+    "weekday": 75000,
+    "weekend": 100000,
+    "holiday": 120000
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "Hari kerja terbuka 20 menit (sewa minimal)",
+   "mode": "terbuka",
+   "planned_min": 0,
+   "started_at": 1772607600000,
+   "ended_at": 1772608800000,
+   "expected": {
+    "mode": "terbuka",
+    "elapsed": 20,
+    "lines": [
+     {
+      "label": "Reguler · Hari kerja",
+      "rate": 30000,
+      "minutes": 30,
+      "hh": false,
+      "amount": 15000
+     }
+    ],
+    "amount": 15000,
+    "minutes": 30,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Hari kerja terbuka 47 menit (toleransi terlewati)",
+   "mode": "terbuka",
+   "planned_min": 0,
+   "started_at": 1772607600000,
+   "ended_at": 1772610420000,
+   "expected": {
+    "mode": "terbuka",
+    "elapsed": 47,
+    "lines": [
+     {
+      "label": "Reguler · Hari kerja",
+      "rate": 30000,
+      "minutes": 45,
+      "hh": false,
+      "amount": 22500
+     }
+    ],
+    "amount": 22500,
+    "minutes": 45,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Hari kerja terbuka 50 menit tepat di batas blok",
+   "mode": "terbuka",
+   "planned_min": 0,
+   "started_at": 1772611200000,
+   "ended_at": 1772614200000,
+   "expected": {
+    "mode": "terbuka",
+    "elapsed": 50,
+    "lines": [
+     {
+      "label": "Reguler · Hari kerja",
+      "rate": 30000,
+      "minutes": 45,
+      "hh": false,
+      "amount": 22500
+     }
+    ],
+    "amount": 22500,
+    "minutes": 45,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Happy hour melintasi batas jam",
+   "mode": "terbuka",
+   "planned_min": 0,
+   "started_at": 1772605800000,
+   "ended_at": 1772611200000,
+   "expected": {
+    "mode": "terbuka",
+    "elapsed": 90,
+    "lines": [
+     {
+      "label": "Happy Hour",
+      "rate": 20000,
+      "minutes": 30,
+      "hh": true,
+      "amount": 10000
+     },
+     {
+      "label": "Reguler · Hari kerja",
+      "rate": 30000,
+      "minutes": 60,
+      "hh": false,
+      "amount": 30000
+     }
+    ],
+    "amount": 40000,
+    "minutes": 90,
+    "hh_amount": 10000
+   }
+  },
+  {
+   "name": "Akhir pekan terbuka 2 jam",
+   "mode": "terbuka",
+   "planned_min": 0,
+   "started_at": 1772866800000,
+   "ended_at": 1772874000000,
+   "expected": {
+    "mode": "terbuka",
+    "elapsed": 120,
+    "lines": [
+     {
+      "label": "Reguler · Akhir pekan",
+      "rate": 40000,
+      "minutes": 120,
+      "hh": false,
+      "amount": 80000
+     }
+    ],
+    "amount": 80000,
+    "minutes": 120,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Hari libur mengabaikan happy hour",
+   "mode": "terbuka",
+   "planned_min": 0,
+   "started_at": 1773115200000,
+   "ended_at": 1773118800000,
+   "expected": {
+    "mode": "terbuka",
+    "elapsed": 60,
+    "lines": [
+     {
+      "label": "Reguler · Hari libur",
+      "rate": 50000,
+      "minutes": 60,
+      "hh": false,
+      "amount": 50000
+     }
+    ],
+    "amount": 50000,
+    "minutes": 60,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Lewat tengah malam masih hari kerja kemarin",
+   "mode": "terbuka",
+   "planned_min": 0,
+   "started_at": 1772820000000,
+   "ended_at": 1772823600000,
+   "expected": {
+    "mode": "terbuka",
+    "elapsed": 60,
+    "lines": [
+     {
+      "label": "Reguler · Hari kerja",
+      "rate": 30000,
+      "minutes": 60,
+      "hh": false,
+      "amount": 30000
+     }
+    ],
+    "amount": 30000,
+    "minutes": 60,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Tepat lewat cutoff jadi akhir pekan",
+   "mode": "terbuka",
+   "planned_min": 0,
+   "started_at": 1772830800000,
+   "ended_at": 1772834400000,
+   "expected": {
+    "mode": "terbuka",
+    "elapsed": 60,
+    "lines": [
+     {
+      "label": "Reguler · Akhir pekan",
+      "rate": 40000,
+      "minutes": 60,
+      "hh": false,
+      "amount": 40000
+     }
+    ],
+    "amount": 40000,
+    "minutes": 60,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Durasi tetap, selesai lebih cepat",
+   "mode": "tetap",
+   "planned_min": 120,
+   "started_at": 1772618400000,
+   "ended_at": 1772624400000,
+   "expected": {
+    "mode": "tetap",
+    "elapsed": 100,
+    "lines": [
+     {
+      "label": "Reguler · Hari kerja",
+      "rate": 30000,
+      "minutes": 120,
+      "hh": false,
+      "amount": 60000
+     }
+    ],
+    "amount": 60000,
+    "minutes": 120,
+    "ends_at": 1772625600000,
+    "remaining_min": 20,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Durasi tetap, lewat waktu",
+   "mode": "tetap",
+   "planned_min": 60,
+   "started_at": 1772618400000,
+   "ended_at": 1772623800000,
+   "expected": {
+    "mode": "tetap",
+    "elapsed": 90,
+    "lines": [
+     {
+      "label": "Reguler · Hari kerja",
+      "rate": 30000,
+      "minutes": 60,
+      "hh": false,
+      "amount": 30000
+     },
+     {
+      "label": "Reguler · Hari kerja (lewat waktu)",
+      "rate": 30000,
+      "minutes": 30,
+      "hh": false,
+      "amount": 15000
+     }
+    ],
+    "amount": 45000,
+    "minutes": 90,
+    "ends_at": 1772622000000,
+    "remaining_min": -30,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Durasi tetap, lewat dalam toleransi",
+   "mode": "tetap",
+   "planned_min": 60,
+   "started_at": 1772618400000,
+   "ended_at": 1772622180000,
+   "expected": {
+    "mode": "tetap",
+    "elapsed": 63,
+    "lines": [
+     {
+      "label": "Reguler · Hari kerja",
+      "rate": 30000,
+      "minutes": 60,
+      "hh": false,
+      "amount": 30000
+     }
+    ],
+    "amount": 30000,
+    "minutes": 63,
+    "ends_at": 1772622000000,
+    "remaining_min": -3,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Paket hari kerja ditambah waktu",
+   "mode": "paket",
+   "planned_min": 240,
+   "started_at": 1772618400000,
+   "ended_at": 1772630400000,
+   "expected": {
+    "mode": "paket",
+    "elapsed": 200,
+    "lines": [
+     {
+      "label": "Paket 3 Jam · Hari kerja",
+      "minutes": 180,
+      "rate": null,
+      "amount": 75000,
+      "package": true
+     },
+     {
+      "label": "Reguler · Hari kerja",
+      "rate": 30000,
+      "minutes": 60,
+      "hh": false,
+      "amount": 30000
+     }
+    ],
+    "amount": 105000,
+    "minutes": 240,
+    "ends_at": 1772632800000,
+    "remaining_min": 40,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Paket hari libur tanpa tambahan",
+   "mode": "paket",
+   "planned_min": 180,
+   "started_at": 1773136800000,
+   "ended_at": 1773147000000,
+   "expected": {
+    "mode": "paket",
+    "elapsed": 170,
+    "lines": [
+     {
+      "label": "Paket 3 Jam · Hari libur",
+      "minutes": 180,
+      "rate": null,
+      "amount": 120000,
+      "package": true
+     }
+    ],
+    "amount": 120000,
+    "minutes": 180,
+    "ends_at": 1773147600000,
+    "remaining_min": 10,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Paket akhir pekan lewat waktu",
+   "mode": "paket",
+   "planned_min": 180,
+   "started_at": 1772964000000,
+   "ended_at": 1772976000000,
+   "expected": {
+    "mode": "paket",
+    "elapsed": 200,
+    "lines": [
+     {
+      "label": "Paket 3 Jam · Akhir pekan",
+      "minutes": 180,
+      "rate": null,
+      "amount": 100000,
+      "package": true
+     },
+     {
+      "label": "Reguler · Akhir pekan (lewat waktu)",
+      "rate": 40000,
+      "minutes": 15,
+      "hh": false,
+      "amount": 10000
+     }
+    ],
+    "amount": 110000,
+    "minutes": 200,
+    "ends_at": 1772974800000,
+    "remaining_min": -20,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Durasi nol menit",
+   "mode": "terbuka",
+   "planned_min": 0,
+   "started_at": 1772607600000,
+   "ended_at": 1772607600000,
+   "expected": {
+    "mode": "terbuka",
+    "elapsed": 0,
+    "lines": [
+     {
+      "label": "Reguler · Hari kerja",
+      "rate": 30000,
+      "minutes": 30,
+      "hh": false,
+      "amount": 15000
+     }
+    ],
+    "amount": 15000,
+    "minutes": 30,
+    "hh_amount": 0
+   }
+  },
+  {
+   "name": "Tanpa tarif",
+   "mode": "terbuka",
+   "planned_min": 0,
+   "started_at": 1772607600000,
+   "ended_at": 1772611200000,
+   "pricing_override": {},
+   "expected": {
+    "minutes": 0,
+    "amount": 0,
+    "lines": [],
+    "hh_amount": 0
+   }
+  }
+ ]
+}

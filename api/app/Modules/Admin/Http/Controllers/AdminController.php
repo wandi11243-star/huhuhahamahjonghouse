@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Admin\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Models\Staff;
+use App\Modules\Admin\Http\Requests\BlockRequest;
+use App\Modules\Admin\Http\Requests\PinResetRequest;
+use App\Modules\Admin\Http\Requests\PricingRequest;
+use App\Modules\Admin\Http\Requests\StaffRequest;
+use App\Modules\Admin\Services\Dashboard;
+use App\Modules\Admin\Services\MemberAdmin;
+use App\Modules\Admin\Services\PricingAdmin;
+use App\Modules\Admin\Services\StaffAdmin;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Pengurusan: akun staf, akun member (NFC, PIN, blokir), harga, beranda pemilik.
+ */
+class AdminController extends Controller
+{
+    public function __construct(
+        private readonly StaffAdmin $staff,
+        private readonly MemberAdmin $members,
+        private readonly PricingAdmin $pricing,
+        private readonly Dashboard $dashboard,
+    ) {}
+
+    public function staffList(): JsonResponse
+    {
+        return ApiResponse::ok($this->staff->list());
+    }
+
+    public function staffSave(StaffRequest $request): JsonResponse
+    {
+        $this->staff->save($request->validated(), $this->me($request)->id);
+
+        return ApiResponse::ok(['saved' => true]);
+    }
+
+    public function assignTag(Request $request, int $member): JsonResponse
+    {
+        return ApiResponse::ok(['code' => $this->members->assignTag($member, $this->me($request)->id)]);
+    }
+
+    public function removeTag(Request $request, int $member): JsonResponse
+    {
+        $this->members->removeTag($member, $this->me($request)->id);
+
+        return ApiResponse::ok(['removed' => true]);
+    }
+
+    public function resetPin(PinResetRequest $request, int $member): JsonResponse
+    {
+        $this->members->resetPin($member, (string) $request->validated('pin'), $this->me($request)->id);
+
+        return ApiResponse::ok(['saved' => true]);
+    }
+
+    public function block(BlockRequest $request, int $member): JsonResponse
+    {
+        $this->members->block($member, (bool) $request->validated('blocked'), (string) $request->validated('reason', ''), $this->me($request)->id);
+
+        return ApiResponse::ok(['saved' => true]);
+    }
+
+    public function pricing(): JsonResponse
+    {
+        return ApiResponse::ok($this->pricing->get());
+    }
+
+    public function savePricing(PricingRequest $request): JsonResponse
+    {
+        $this->pricing->save($request->validated(), $this->me($request)->id);
+
+        return ApiResponse::ok($this->pricing->get());
+    }
+
+    public function dashboard(Request $request): JsonResponse
+    {
+        $q = validator($request->query(), ['period' => ['nullable', 'in:hari,kemarin,7,bulan']])->validate();
+
+        return ApiResponse::ok($this->dashboard->make($q['period'] ?? 'hari', $this->me($request)));
+    }
+
+    public function badges(Request $request): JsonResponse
+    {
+        return ApiResponse::ok($this->dashboard->badges($this->me($request)));
+    }
+
+    public function moneyChecks(Request $request): JsonResponse
+    {
+        $q = validator($request->query(), ['days' => ['nullable', 'integer', 'between:1,31']])->validate();
+
+        return ApiResponse::ok($this->dashboard->moneyChecks((int) ($q['days'] ?? 1)));
+    }
+
+    private function me(Request $request): Staff
+    {
+        /** @var Staff $staff */
+        $staff = $request->user('staff');
+
+        return $staff;
+    }
+}

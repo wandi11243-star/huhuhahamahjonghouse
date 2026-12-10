@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Venue\Services\SettingsService;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+
+beforeEach(function (): void {
+    $this->seed(DatabaseSeeder::class);
+    RateLimiter::clear('login');
+});
+
+it('lets only the owner manage staff and keeps names unique and the owner active', function (): void {
+    $owner = financeStaff('owner', 'Bu Owner');
+    financeActAs($owner);
+    $this->postJson('/api/v1/pos/staff', ['name' => 'Rani', 'role' => 'kasir', 'pin' => '12'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/staff', ['name' => 'Rani', 'role' => 'kasir', 'pin' => '246810'])->assertOk();
+    $this->postJson('/api/v1/pos/staff', ['name' => 'Rani', 'role' => 'floor', 'pin' => '246810'])->assertStatus(409);
+    $rani = (int) DB::table('staff')->where('name', 'Rani')->value('id');
+    $this->postJson('/api/v1/pos/staff', ['id' => $rani, 'role' => 'floor', 'active' => true])->assertOk();
+    expect(DB::table('staff')->where('id', $rani)->value('role'))->toBe('floor');
+    $this->postJson('/api/v1/pos/staff', ['id' => $owner->id, 'active' => false])->assertStatus(409);
+    $this->getJson('/api/v1/pos/staff')->assertOk()->assertJsonMissingPath('data.0.pin_hash');
+
+    $this->postJson('/api/v1/staff/logout');
+    $this->postJson('/api/v1/staff/login', ['id' => $rani, 'pin' => '246810'])->assertOk();
+    $this->postJson('/api/v1/pos/staff', ['name' => 'Lain', 'pin' => '111111'])->assertStatus(403);
+
+    financeActAs($owner);
+    $this->postJson('/api/v1/pos/staff', ['id' => $rani, 'pin' => '135790'])->assertOk();
+    $this->postJson('/api/v1/staff/logout');
+    $this->postJson('/api/v1/staff/login', ['id' => $rani, 'pin' => '246810'])->assertStatus(401);
+});
+
+it('assigns and replaces nfc tags, resets a member pin which ends their session, and lets only the owner block', function (): void {
+    $m = financeMember('Gita');
+    memberLogin($m);
+    $this->getJson('/api/v1/member/me')->assertOk();
+
+    financeActAs(financeStaff('kasir', 'Sari'));
+    $a = $this->postJson("/api/v1/pos/members/{$m->id}/tag")->assertOk()->json('data.code');
+    $b = $this->postJson("/api/v1/pos/members/{$m->id}/tag")->assertOk()->json('data.code');
+    expect($a)->not->toBe($b)->and(DB::table('nfc_tags')->where('member_id', $m->id)->count())->toBe(1);
+    $this->postJson('/api/v1/pos/members/999999/tag')->assertNotFound();
+    $this->postJson("/api/v1/pos/members/{$m->id}/tag/remove")->assertOk();
+    expect(DB::table('nfc_tags')->count())->toBe(0);
+
+    $this->postJson("/api/v1/pos/members/{$m->id}/pin", ['pin' => 'abc'])->assertStatus(422);
+    $this->postJson("/api/v1/pos/members/{$m->id}/pin", ['pin' => '654321'])->assertOk();
+    $this->postJson("/api/v1/pos/members/{$m->id}/block", ['blocked' => true])->assertStatus(403);
+
+    financeActAs(financeStaff('owner', 'Bu Owner'));
+    $this->postJson("/api/v1/pos/members/{$m->id}/block", ['blocked' => true, 'reason' => 'curang'])->assertOk();
+    expect((bool) DB::table('members')->where('id', $m->id)->value('blocked'))->toBeTrue()
+        ->and(DB::table('audit_log')->where('action', 'blokir_member')->exists())->toBeTrue();
+    RateLimiter::clear('login');
+    $this->postJson('/api/v1/member/login', ['phone' => $m->phone, 'pin' => '654321'])->assertStatus(403);
+});
+
+it('saves pricing in one transaction, validates it, and reports the owner dashboard, badges and money checks', function (): void {
+    financeActAs(financeStaff('kasir', 'Sari'));
+    $this->postJson('/api/v1/pos/pricing', [])->assertStatus(403);
+    $this->getJson('/api/v1/pos/pricing')->assertOk()->assertJsonStructure(['data' => ['types', 'packages', 'happy', 'holidays', 'discounts', 'packs', 'billing']]);
+    $this->getJson('/api/v1/pos/badges')->assertOk()->assertJsonPath('data.calls', 0);
+    $this->getJson('/api/v1/pos/checks/money')->assertStatus(403);
+
+    financeActAs(financeStaff('owner', 'Bu Owner'));
+    $before = DB::table('table_types')->count();
+    $this->postJson('/api/v1/pos/pricing', ['types' => [['name' => 'VIP', 'rate_weekday' => 90000]], 'happy' => [['name' => 'Terbalik', 'start_min' => 600, 'end_min' => 500]]])->assertStatus(422);
+    $this->postJson('/api/v1/pos/pricing', ['types' => [['name' => 'VIP', 'rate_weekday' => 90000]], 'happy' => [['name' => 'Terbalik', 'days' => [1], 'start_min' => 600, 'end_min' => 500, 'rates' => []]]])->assertStatus(422);
+    expect(DB::table('table_types')->count())->toBe($before);
+
+    $out = $this->postJson('/api/v1/pos/pricing', [
+        'types' => [['name' => 'VIP', 'rate_weekday' => 90000]], 'holidays' => [['day' => '2030-08-17', 'name' => 'HUT RI']],
+        'discounts' => [['name' => 'Komunitas', 'pct' => 10]], 'billing' => ['alarm_min' => 7],
+    ])->assertOk()->json('data');
+    $vip = collect($out['types'])->firstWhere('name', 'VIP');
+    expect($vip['rate_weekend'])->toBe(90000)->and($vip['rate_holiday'])->toBe(90000)->and($out['holidays'])->toHaveCount(1)->and($out['billing']['alarm_min'])->toBe(7);
+
+    $dash = $this->getJson('/api/v1/pos/dashboard?period=7')->assertOk()->json('data');
+    expect($dash['sales']['heat'])->toHaveCount(7)->and($dash['sales']['heat'][0]['hours'])->toHaveCount(24)->and($dash['checklist'])->not->toBeEmpty();
+    $this->getJson('/api/v1/pos/dashboard?period=nonsense')->assertStatus(422);
+    $this->getJson('/api/v1/pos/checks/money?days=7')->assertOk()->assertJsonStructure(['data' => ['discounts', 'voids', 'refunds', 'cash_diff', 'shift_diff', 'stock', 'dp', 'stale_bills']]);
+    $this->getJson('/api/v1/pos/checks/money?days=99')->assertStatus(422);
+});
+
+it('falls back to the default value when an older database lacks a setting', function (): void {
+    DB::table('settings')->whereIn('name', ['day_cutoff', 'kitchen_late_min'])->delete();
+    financeActAs(financeStaff('owner', 'Bu Owner'));
+
+    $this->getJson('/api/v1/pos/dashboard')->assertOk();
+    $this->getJson('/api/v1/pos/tables')->assertOk();
+    expect(app(SettingsService::class)->get('day_cutoff'))->toBe(4);
+});

@@ -1,0 +1,60 @@
+/** Tampilan game dari server (`/play/table/{kode}` dan layar staf). */
+export interface Seat {
+  seat: number
+  empty: boolean
+  member_id: number | null
+  nickname: string | null
+  guest: string | null
+  avatar: string | null
+  name: string
+  wind: number
+  dealer: boolean
+  total: number
+  you: boolean
+}
+
+export interface HandLine { id: number, name: string, han?: string, n: number, points: number }
+
+export interface HandRow {
+  id: number
+  number: number
+  kind: string
+  status: string
+  faan: number
+  scores: number[]
+  occurred_at: string
+  lines: HandLine[]
+  tiles: string[] | null
+  title: string
+  by: string
+  mine: boolean
+}
+
+export interface GameView {
+  id: number
+  status: string
+  ruleset: string
+  rule: { key: string, name: string, short: string, min: number, faan: boolean, manual: boolean }
+  table: { name: string, code: string } | null
+  started_at: string
+  first_dealer: number
+  position: { number: number, per: number, in_babak: number, round_wind: number, dealer: number, wind_name: string }
+  seats: Seat[]
+  hands: HandRow[]
+}
+
+export interface TablePage {
+  table: { id: number, name: string, code: string, type: string | null }
+  running: boolean
+  started_at: string | null
+  game: GameView | null
+  me: { nickname: string, avatar: string } | null
+  seated: boolean
+  guest_order: boolean
+  calls: { kind: string, occurred_at: string }[]
+  rules: { key: string, name: string, short: string }[]
+  venue: string
+}
+
+/** Isian hand yang dikirim ke `/play/hand`. */
+export type HandInput = Record<string, unknown>

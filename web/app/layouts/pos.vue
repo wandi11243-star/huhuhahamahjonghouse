@@ -1,0 +1,118 @@
+<script setup lang="ts">
+import type { Badges } from '~/types/api'
+
+const route = useRoute()
+const { staff, staffStatus, staffLogout } = useSession()
+const { data: badges } = usePoll<Badges>('/pos/badges', 8000)
+const open = ref(false)
+const find = ref(false)
+const { name: venueName } = useVenue()
+
+const groups = computed(() => (staff.value ? navGroups(staff.value.role, badges.value) : []))
+const current = computed(() => groups.value.flatMap(g => g.items).filter(i => (i.exact ? route.path === i.to : route.path.startsWith(i.to))).pop())
+
+watch(() => route.path, () => {
+  open.value = false
+})
+
+async function logout(): Promise<void> {
+  await staffLogout()
+  await navigateTo('/pos/masuk')
+}
+</script>
+
+<template>
+  <div class="min-h-screen bg-pos lg:flex">
+    <aside class="hidden lg:block w-64 shrink-0 bg-festive-side text-tile h-screen sticky top-0 print:hidden border-r-4 border-cinnabar">
+      <PosSidebar
+        :groups="groups"
+        :venue="staffStatus?.venue || venueName"
+        :day="staffStatus?.today ?? ''"
+        :staff="staff"
+        @logout="logout"
+      />
+    </aside>
+
+    <USlideover
+      v-model:open="open"
+      side="left"
+      title="Menu"
+      description="Menu kasir"
+    >
+      <template #content>
+        <div class="h-full bg-festive-side text-tile">
+          <PosSidebar
+            :groups="groups"
+            :venue="staffStatus?.venue || venueName"
+            :day="staffStatus?.today ?? ''"
+            :staff="staff"
+            @logout="logout"
+          />
+        </div>
+      </template>
+    </USlideover>
+
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="sticky top-0 z-30 bg-pos/95 backdrop-blur border-b border-line print:hidden">
+        <div class="flex items-center gap-2 px-4 md:px-6 h-14">
+          <UButton
+            class="lg:hidden"
+            icon="i-lucide-menu"
+            color="neutral"
+            variant="ghost"
+            aria-label="Buka menu"
+            @click="open = true"
+          />
+          <p class="font-display font-extrabold text-lg truncate">
+            {{ current?.label ?? 'Kasir' }}
+          </p>
+          <span class="flex-1" />
+          <template v-if="staff && staff.role !== 'floor'">
+            <NuxtLink
+              v-if="badges?.shift"
+              to="/pos/tutup"
+              class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-jade/15 text-jade px-3 py-1 text-xs font-bold"
+            >
+              <span class="size-2 rounded-full bg-jade" /> Shift sejak {{ jam(badges.shift.opened_at) }}
+            </NuxtLink>
+            <NuxtLink
+              v-else
+              to="/pos/tutup"
+              class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-gold px-3 py-1 text-xs font-bold"
+            >
+              Shift belum dibuka
+            </NuxtLink>
+          </template>
+          <NuxtLink
+            v-if="badges && badges.calls > 0"
+            to="/pos/meja"
+            class="inline-flex items-center gap-1.5 rounded-full bg-red-dot text-white px-3 py-1 text-xs font-bold motion-safe:animate-pulse"
+          >
+            {{ badges.calls }} panggilan
+          </NuxtLink>
+          <button
+            type="button"
+            class="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm text-ink/70 border border-line md:w-64"
+            aria-label="Cari member"
+            @click="find = true"
+          >
+            <UIcon
+              name="i-lucide-search"
+              class="size-4"
+            />
+            <span class="hidden md:inline">Cari member</span>
+          </button>
+        </div>
+      </header>
+      <main class="flex-1 min-w-0 p-4 md:p-6">
+        <slot />
+      </main>
+    </div>
+
+    <MemberPicker
+      v-if="find"
+      @close="find = false"
+      @pick="(m) => { find = false; navigateTo(`/pos/member/${m.id}`) }"
+    />
+  </div>
+</template>

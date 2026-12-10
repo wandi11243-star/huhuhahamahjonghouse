@@ -1,10 +1,33 @@
-node_modules
-dist
-.wrangler
+# umum
 .DS_Store
-dist-demo
-demo-out
-deploy-out
-*.db
-*.db-wal
-*.db-shm
+*.log
+security-reports/
+build/
+# api (Laravel)
+api/vendor/
+api/.env
+api/.env.*
+!api/.env.example
+api/storage/*.key
+api/storage/logs/*
+api/public/hot
+api/public/storage
+# api/public hanya menyimpan index.php dan .htaccess milik Laravel. Sisanya hasil build Nuxt (scripts/build.ps1).
+api/public/*
+!api/public/index.php
+!api/public/.htaccess
+api/.phpunit.result.cache
+api/node_modules/
+# web (Nuxt)
+web/node_modules/
+web/.nuxt/
+web/.output/
+web/.data/
+web/coverage/
+web/test-results/
+web/dist/
+# deploy
+deploy-out/
+
+# cache tes yang salah tempat
+api/--cache-result/

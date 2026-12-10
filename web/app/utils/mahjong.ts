@@ -1,0 +1,624 @@
+// Mesin hitung skor mahjong Huhu Haha untuk pratinjau di HP/POS. Sumber kebenaran tetap server (PHP);
+// kedua implementasi harus lolos fixtures/mahjong.json yang sama. Skor hanya untuk peringkat, bukan uang.
+
+export const SUITS = ['m', 'p', 's'] as const
+export const WINDS = ['we', 'ws', 'ww', 'wn'] as const
+export const DRAGONS = ['dr', 'dg', 'dw'] as const
+export const FLOWERS = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8'] as const
+export const TYPES: string[] = [
+  ...SUITS.flatMap(s => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => s + n)),
+  ...WINDS,
+  ...DRAGONS,
+]
+export const WIND_NAMES = ['Timur', 'Selatan', 'Barat', 'Utara']
+
+const IDX: Record<string, number> = Object.fromEntries(TYPES.map((t, i) => [t, i]))
+const idxOf = (t: string): number => IDX[t] ?? -1
+
+const has = (list: readonly string[], t: string): boolean => list.includes(t)
+const digit = (t: string): number => Number(t.charAt(1))
+
+export const isSuit = (t: string): boolean => t.length === 2 && has(SUITS, t.charAt(0)) && /\d/.test(t.charAt(1))
+export const isHonor = (t: string): boolean => has(WINDS, t) || has(DRAGONS, t)
+export const isTerminal = (t: string): boolean => isSuit(t) && (t.charAt(1) === '1' || t.charAt(1) === '9')
+export const isFlower = (t: string): boolean => has(FLOWERS, t)
+export const flowerNo = (t: string): number => ((digit(t) - 1) % 4) + 1
+
+export function tileLabel(t: string): string {
+  if (t === 'jk') {
+    return 'Joker'
+  }
+  if (isFlower(t)) {
+    return ['Bunga Musim Semi', 'Bunga Musim Panas', 'Bunga Musim Gugur', 'Bunga Musim Dingin', 'Bunga Plum', 'Bunga Anggrek', 'Bunga Krisan', 'Bunga Bambu'][digit(t) - 1] ?? t
+  }
+  if (has(WINDS, t)) {
+    return `Angin ${WIND_NAMES[WINDS.indexOf(t as typeof WINDS[number])]}`
+  }
+  if (t === 'dr') {
+    return 'Naga Merah'
+  }
+  if (t === 'dg') {
+    return 'Naga Hijau'
+  }
+  if (t === 'dw') {
+    return 'Naga Putih'
+  }
+  const suit: Record<string, string> = { m: 'Karakter', p: 'Bulat', s: 'Bambu' }
+  return `${t.charAt(1)} ${suit[t.charAt(0)] ?? ''}`
+}
+
+const order = (t: string): number => (t === 'jk' ? 200 : isFlower(t) ? 100 + digit(t) : IDX[t] ?? 300)
+export const sortTiles = (tiles: string[]): string[] => [...tiles].sort((a, b) => order(a) - order(b))
+
+// ---------- daftar kombinasi ----------
+// v = nilai, vj = nilai bila ada joker, per = dihitung per unit, x = kombinasi yang digugurkan.
+export interface Combo {
+  id: number
+  name: string
+  v: number
+  vj?: number
+  per?: boolean
+  x?: number[]
+}
+
+export const COMBOS: Combo[] = [
+  { id: 1, name: '4 Deret Urut', v: 2 },
+  { id: 2, name: '4 Trio', v: 3 },
+  { id: 3, name: 'Setengah Seragam', v: 3 },
+  { id: 4, name: 'Urutan Lengkap', v: 3 },
+  { id: 5, name: 'Campuran Terminal', v: 3 },
+  { id: 6, name: 'Tiga Surat Kecil', v: 3 },
+  { id: 7, name: 'Tujuh Pasangan', v: 20, vj: 10, x: [24, 26] },
+  { id: 8, name: 'Seragam Lengkap', v: 25, vj: 15 },
+  { id: 9, name: 'Tiga Surat Besar', v: 30, vj: 20, x: [20, 21] },
+  { id: 10, name: 'Semua Angin dan Surat', v: 30, vj: 20, x: [2, 20, 21, 22, 23] },
+  { id: 11, name: 'Semua Terminal', v: 30, vj: 20 },
+  { id: 12, name: 'Empat Angin Kecil', v: 35, vj: 25, x: [22, 23] },
+  { id: 13, name: 'Empat Angin Besar', v: 40, vj: 30, x: [2, 22, 23] },
+  { id: 14, name: '13 Pusaka', v: 40, vj: 30 },
+  { id: 15, name: '9 Pintu', v: 40, vj: 30, x: [8] },
+  { id: 16, name: 'Semua Kuartet', v: 50, vj: 40, x: [2] },
+  { id: 17, name: 'Menang Sendiri', v: 1 },
+  { id: 18, name: 'Tangan Tertutup', v: 1 },
+  { id: 19, name: 'Menang dari Dinding Seluruhnya', v: 3, x: [17, 18] },
+  { id: 20, name: 'Trio Naga Merah', v: 2 },
+  { id: 21, name: 'Trio Naga Putih atau Hijau', v: 1, per: true },
+  { id: 22, name: 'Trio Angin Meja', v: 1 },
+  { id: 23, name: 'Trio Angin Duduk', v: 1 },
+  { id: 24, name: 'Pasangan 2 atau 8', v: 1 },
+  { id: 25, name: 'Setiap Joker', v: 1, per: true },
+  { id: 26, name: 'Tanpa Joker', v: 2 },
+  { id: 27, name: 'Pasangan Joker', v: 10, x: [24, 25] },
+  { id: 28, name: 'Trio Joker', v: 20, x: [25] },
+  { id: 29, name: '4 Joker', v: 10, x: [25] },
+  { id: 30, name: 'Bunga Merah', v: 1, per: true },
+  { id: 31, name: 'Bunga Sesuai Kursi', v: 1, per: true },
+  { id: 32, name: '4 Bunga Hitam', v: 3, x: [31] },
+  { id: 33, name: '4 Bunga Merah', v: 7, x: [30, 31] },
+  { id: 34, name: '8 Bunga Lengkap', v: 10, x: [30, 31, 32, 33] },
+  { id: 35, name: 'Tanpa Bunga, Surat, dan Angin', v: 2 },
+]
+const COMBO: Record<number, Combo> = Object.fromEntries(COMBOS.map(c => [c.id, c]))
+
+// ---------- aturan main ----------
+interface Ruleset { name: string, minFaan: number, hands: number, kong: Record<string, number> | null, penalty: number }
+export const RULESETS: Record<string, Ruleset> = {
+  orama108: { name: 'Poin 108 PB ORAMA', minFaan: 5, hands: 8, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 },
+  chicken: { name: 'Chicken Hand', minFaan: 0, hands: 8, kong: null, penalty: 0 },
+  manual: { name: 'Skor bebas', minFaan: 0, hands: 0, kong: null, penalty: 0 },
+}
+
+export interface HandMove { winner: number, from?: number | null, faan: number, players?: number }
+
+/** Perpindahan skor satu hand menang: 4 angka, satu per kursi. */
+export function handScores(rule: string, { winner, from, faan, players = 4 }: HandMove): number[] {
+  const out = [0, 0, 0, 0]
+  const key = rule in RULESETS ? rule : 'orama108'
+  const selfDrawn = from === null || from === undefined
+  if (key === 'orama108') {
+    if (selfDrawn) {
+      out[winner] = 8 * faan
+    }
+    else {
+      out[winner] = 6 * faan
+      for (let i = 0; i < 4; i++) {
+        if (i !== winner && i !== from && i < players) {
+          out[i] = faan
+        }
+      }
+    }
+  }
+  else if (key === 'chicken') {
+    const others = [0, 1, 2, 3].filter(i => i !== winner && i < players)
+    if (selfDrawn) {
+      for (const i of others) {
+        out[i] = -6
+      }
+      out[winner] = 6 * others.length
+    }
+    else {
+      for (const i of others) {
+        out[i] = i === from ? -6 : -4
+      }
+      out[winner] = -others.reduce((a, i) => a + (out[i] ?? 0), 0)
+    }
+  }
+  return out
+}
+
+export function kongScores(rule: string, seat: number, kind: string): number[] {
+  const out = [0, 0, 0, 0]
+  const kong = RULESETS[rule]?.kong
+  if (kong) {
+    out[seat] = kong[kind] ?? 0
+  }
+  return out
+}
+
+export function penaltyScores(rule: string, seat: number, players = 4): number[] {
+  const out = [0, 0, 0, 0]
+  const penalty = RULESETS[rule]?.penalty ?? 0
+  if (penalty > 0) {
+    for (let i = 0; i < players; i++) {
+      if (i !== seat) {
+        out[i] = penalty
+      }
+    }
+  }
+  return out
+}
+
+// ---------- hitung dari daftar kombinasi ----------
+export type Picks = Record<number, number>
+export interface ScoreLine { id: number, name: string, n: number, points: number }
+export interface ComboScore { lines: ScoreLine[], faan: number, dropped: number[] }
+
+export function scoreCombos(picks: Picks, { jokers = 0 }: { jokers?: number } = {}): ComboScore {
+  const ids = Object.keys(picks).map(Number).filter(id => (picks[id] ?? 0) > 0 && COMBO[id])
+  const blocked = new Set(ids.flatMap(id => COMBO[id]?.x ?? []))
+  const lines: ScoreLine[] = []
+  for (const id of [...ids].sort((a, b) => a - b)) {
+    const c = COMBO[id]
+    if (blocked.has(id) || !c) {
+      continue
+    }
+    const unit = c.vj && jokers > 0 ? c.vj : c.v
+    const n = c.per ? (picks[id] ?? 0) : 1
+    lines.push({ id, name: c.name, n, points: unit * n })
+  }
+  return { lines, faan: lines.reduce((a, l) => a + l.points, 0), dropped: ids.filter(id => blocked.has(id)) }
+}
+
+// ---------- baca tangan dari ubin ----------
+export interface HandContext {
+  selfDrawn?: boolean
+  concealed?: boolean
+  seatWind?: number
+  roundWind?: number
+  noFlowers?: boolean
+}
+export type HandResult
+  = | { ok: false, reason: string, need?: number }
+    | (ComboScore & { ok: true, picks: Picks, form: string, jokers: number, flowers: number })
+
+interface SetShape { kind: 'kong' | 'pong' | 'chi', type: string, jokers: number }
+interface PairShape { type: string, jokers: number }
+interface Split { sets: SetShape[], pair: PairShape }
+
+export function evaluateTiles(tiles: string[], ctx: HandContext = {}): HandResult {
+  const flowers = tiles.filter(isFlower)
+  const body = tiles.filter(t => !isFlower(t))
+  const jokers = body.filter(t => t === 'jk').length
+  const real = body.filter(t => t !== 'jk')
+  const counts: number[] = Array.from({ length: TYPES.length }, () => 0)
+  for (const t of real) {
+    const i = IDX[t]
+    if (i === undefined) {
+      return { ok: false, reason: `Ubin ${t} tidak dikenal.` }
+    }
+    counts[i] = (counts[i] ?? 0) + 1
+  }
+  if (counts.some(n => n > 4)) {
+    return { ok: false, reason: 'Ada ubin yang lebih dari 4.' }
+  }
+  if (jokers > 4) {
+    return { ok: false, reason: 'Joker paling banyak 4.' }
+  }
+  const quads = body.length - 14
+  if (body.length < 14) {
+    return { ok: false, need: 14 - body.length, reason: `Kurang ${14 - body.length} ubin.` }
+  }
+  if (quads > 4) {
+    return { ok: false, reason: 'Ubinnya terlalu banyak.' }
+  }
+
+  const base = flowerCombos(flowers, ctx.seatWind ?? 0)
+  const candidates: (ComboScore & { picks: Picks, form: string })[] = []
+  const add = (picks: Picks, form: string): void => {
+    const all: Picks = { ...picks, ...base }
+    if (ctx.selfDrawn) {
+      all[17] = 1
+    }
+    const closedForm = form === 'pairs' || form === 'orphans' || picks[15]
+    if (ctx.concealed && !closedForm) {
+      if (ctx.selfDrawn) {
+        all[19] = 1
+      }
+      else {
+        all[18] = 1
+      }
+    }
+    if (jokers > 0) {
+      all[25] = jokers
+    }
+    else {
+      all[26] = 1
+    }
+    if (ctx.noFlowers && !flowers.length && !body.some(isHonor)) {
+      all[35] = 1
+    }
+    candidates.push({ ...scoreCombos(all, { jokers }), picks: all, form })
+  }
+
+  if (quads === 0) {
+    const pairs = sevenPairs(counts, jokers)
+    if (pairs) {
+      add({ 7: 1, ...flushPicks(real, pairs.honorsOnly) }, 'pairs')
+    }
+    if (thirteenOrphans(counts, jokers)) {
+      add({ 14: 1, 5: 1 }, 'orphans')
+    }
+  }
+  for (const d of decompose(counts, jokers, quads)) {
+    add(structurePicks(d, real, counts, jokers, ctx), 'standard')
+  }
+
+  const best = [...candidates].sort((a, b) => b.faan - a.faan)[0]
+  if (!best) {
+    return { ok: false, reason: 'Ubin ini belum membentuk tangan menang. Cek lagi ubinnya.' }
+  }
+  return { ok: true, ...best, jokers, flowers: flowers.length }
+}
+
+function flowerCombos(flowers: string[], seat: number): Picks {
+  const red = flowers.filter(f => digit(f) <= 4)
+  const black = flowers.filter(f => digit(f) >= 5)
+  if (flowers.length === 8) {
+    return { 34: 1 }
+  }
+  const out: Picks = {}
+  if (red.length === 4) {
+    out[33] = 1
+  }
+  else if (red.length) {
+    out[30] = red.length
+  }
+  if (black.length === 4) {
+    out[32] = 1
+  }
+  const seatFlowers = flowers.filter(f => flowerNo(f) === seat + 1 && !(red.length === 4 && digit(f) <= 4) && !(black.length === 4 && digit(f) >= 5))
+  if (seatFlowers.length) {
+    out[31] = seatFlowers.length
+  }
+  return out
+}
+
+function flushPicks(real: string[], honorsOnly: boolean): Picks {
+  const suits = new Set(real.filter(isSuit).map(t => t.charAt(0)))
+  const honors = real.some(isHonor)
+  const out: Picks = {}
+  if (honorsOnly || (!suits.size && honors)) {
+    out[10] = 1
+  }
+  else if (suits.size === 1 && honors) {
+    out[3] = 1
+  }
+  else if (suits.size === 1 && !honors) {
+    out[8] = 1
+  }
+  if (real.length && real.every(t => isTerminal(t) || isHonor(t))) {
+    if (real.some(isHonor) && real.some(isTerminal)) {
+      out[5] = 1
+    }
+    else if (real.every(isTerminal)) {
+      out[11] = 1
+    }
+  }
+  return out
+}
+
+function sevenPairs(counts: number[], jokers: number): { honorsOnly: boolean } | null {
+  const singles = counts.reduce((a, n) => a + (n % 2), 0)
+  if (singles > jokers) {
+    return null
+  }
+  return { honorsOnly: counts.every((n, i) => !n || isHonor(TYPES[i] ?? '')) && counts.some(n => n) }
+}
+
+function thirteenOrphans(counts: number[], jokers: number): boolean {
+  const need = TYPES.filter(t => isTerminal(t) || isHonor(t))
+  if (counts.some((n, i) => n && !need.includes(TYPES[i] ?? ''))) {
+    return false
+  }
+  const at = (t: string): number => counts[idxOf(t)] ?? 0
+  if (need.some(t => at(t) > 2)) {
+    return false
+  }
+  const missing = need.filter(t => !at(t)).length
+  const pairs = need.filter(t => at(t) === 2).length
+  if (pairs > 1) {
+    return false
+  }
+  return missing + (pairs ? 0 : 1) <= jokers
+}
+
+/** Semua cara memecah ubin jadi 4 kelompok dan 1 pasangan. Joker mengisi kekurangan. */
+function decompose(counts: number[], jokers: number, quads: number): Split[] {
+  const out: Split[] = []
+  const c = [...counts]
+  const sets: SetShape[] = []
+  let pair: PairShape | null = null
+  const seen = new Set<string>()
+  const at = (k: number): number => c[k] ?? 0
+  const bump = (k: number, d: number): void => {
+    c[k] = at(k) + d
+  }
+
+  const finish = (j: number, qIn: number): void => {
+    let q = qIn
+    const needSets = 4 - sets.length
+    let rest = j
+    const extra: SetShape[] = []
+    let p = pair
+    if (!p) {
+      if (rest < 2) {
+        return
+      }
+      p = { type: 'jk', jokers: 2 }
+      rest -= 2
+    }
+    for (let k = 0; k < needSets; k++) {
+      if (q > 0 && rest >= 4) {
+        extra.push({ kind: 'kong', type: 'jk', jokers: 4 })
+        rest -= 4
+        q--
+      }
+      else if (rest >= 3) {
+        extra.push({ kind: 'pong', type: 'jk', jokers: 3 })
+        rest -= 3
+      }
+      else {
+        return
+      }
+    }
+    if (rest !== 0 || q !== 0) {
+      return
+    }
+    const all = [...sets, ...extra]
+    const key = JSON.stringify([all.map(s => s.kind + s.type + s.jokers).sort((a, b) => a.localeCompare(b)), p.type + p.jokers])
+    if (seen.has(key)) {
+      return
+    }
+    seen.add(key)
+    out.push({ sets: all, pair: p })
+  }
+
+  const walk = (j: number, q: number): void => {
+    const i = c.findIndex(n => n > 0)
+    if (i === -1) {
+      finish(j, q)
+      return
+    }
+    const t = TYPES[i] ?? ''
+    if (sets.length < 4) {
+      if (q > 0) {
+        for (let r = Math.min(4, at(i)); r >= 1; r--) {
+          if (4 - r > j) {
+            continue
+          }
+          bump(i, -r)
+          sets.push({ kind: 'kong', type: t, jokers: 4 - r })
+          walk(j - (4 - r), q - 1)
+          sets.pop()
+          bump(i, r)
+        }
+      }
+      for (let r = Math.min(3, at(i)); r >= 1; r--) {
+        if (3 - r > j) {
+          continue
+        }
+        bump(i, -r)
+        sets.push({ kind: 'pong', type: t, jokers: 3 - r })
+        walk(j - (3 - r), q)
+        sets.pop()
+        bump(i, r)
+      }
+      if (isSuit(t) && digit(t) <= 7) {
+        const b = i + 1
+        const d = i + 2
+        const useB = at(b) > 0 ? 1 : 0
+        const useD = at(d) > 0 ? 1 : 0
+        const need = 2 - useB - useD
+        if (need <= j) {
+          bump(i, -1)
+          bump(b, -useB)
+          bump(d, -useD)
+          sets.push({ kind: 'chi', type: t, jokers: need })
+          walk(j - need, q)
+          sets.pop()
+          bump(i, 1)
+          bump(b, useB)
+          bump(d, useD)
+        }
+      }
+      if (isSuit(t) && j > 0) {
+        for (const start of [digit(t) - 1, digit(t) - 2]) {
+          if (start < 1 || start > 7) {
+            continue
+          }
+          const s0 = idxOf(t.charAt(0) + start)
+          const idx = [s0, s0 + 1, s0 + 2]
+          if (idx.some(k => k < i && at(k) > 0)) {
+            continue
+          }
+          const use: number[] = idx.map(k => (k >= i && at(k) > 0 ? 1 : 0))
+          if (!use[idx.indexOf(i)]) {
+            continue
+          }
+          const need = 3 - use.reduce((x, y) => x + y, 0)
+          if (need > j || need === 0) {
+            continue
+          }
+          idx.forEach((k, n) => bump(k, -(use[n] ?? 0)))
+          sets.push({ kind: 'chi', type: TYPES[s0] ?? '', jokers: need })
+          walk(j - need, q)
+          sets.pop()
+          idx.forEach((k, n) => bump(k, use[n] ?? 0))
+        }
+      }
+    }
+    if (!pair) {
+      for (let r = Math.min(2, at(i)); r >= 1; r--) {
+        if (2 - r > j) {
+          continue
+        }
+        bump(i, -r)
+        pair = { type: t, jokers: 2 - r }
+        walk(j - (2 - r), q)
+        pair = null
+        bump(i, r)
+      }
+    }
+  }
+  walk(jokers, quads)
+  return out
+}
+
+function structurePicks(d: Split, real: string[], counts: number[], jokers: number, ctx: HandContext): Picks {
+  const { sets, pair } = d
+  const picks: Picks = {}
+  const roundWind = WINDS[ctx.roundWind ?? 0] ?? 'we'
+  const seatWind = WINDS[ctx.seatWind ?? 0] ?? 'we'
+  const pongs = sets.filter(s => s.kind !== 'chi' && s.type !== 'jk')
+  const chis = sets.filter(s => s.kind === 'chi')
+  if (chis.length === 4 && !has(DRAGONS, pair.type) && pair.type !== roundWind && pair.type !== seatWind) {
+    picks[1] = 1
+  }
+  if (sets.every(s => s.kind !== 'chi')) {
+    picks[2] = 1
+  }
+  Object.assign(picks, flushPicks(real, false))
+  for (const suit of SUITS) {
+    const starts = chis.filter(s => s.type.charAt(0) === suit).map(s => digit(s.type))
+    if ([1, 4, 7].every(n => starts.includes(n))) {
+      picks[4] = 1
+    }
+  }
+  const dragonSets = pongs.filter(s => has(DRAGONS, s.type))
+  const windSets = pongs.filter(s => has(WINDS, s.type))
+  if (dragonSets.length === 2 && has(DRAGONS, pair.type)) {
+    picks[6] = 1
+  }
+  if (dragonSets.length === 3) {
+    picks[9] = 1
+  }
+  if (windSets.length === 3 && has(WINDS, pair.type)) {
+    picks[12] = 1
+  }
+  if (windSets.length === 4) {
+    picks[13] = 1
+  }
+  if (sets.filter(s => s.kind === 'kong').length === 4) {
+    picks[16] = 1
+  }
+  if (dragonSets.some(s => s.type === 'dr')) {
+    picks[20] = 1
+  }
+  const other = dragonSets.filter(s => s.type !== 'dr').length
+  if (other) {
+    picks[21] = other
+  }
+  if (windSets.some(s => s.type === roundWind)) {
+    picks[22] = 1
+  }
+  if (windSets.some(s => s.type === seatWind)) {
+    picks[23] = 1
+  }
+  if (isSuit(pair.type) && (pair.type.charAt(1) === '2' || pair.type.charAt(1) === '8')) {
+    picks[24] = 1
+  }
+  if (pair.type === 'jk') {
+    picks[27] = 1
+  }
+  if (sets.some(s => s.type === 'jk' && s.kind === 'pong')) {
+    picks[28] = 1
+  }
+  // 9 Pintu: satu jenis, pola 1112345678999 plus satu ubin.
+  if (ctx.concealed !== false && picks[8]) {
+    const suit = real.find(isSuit)?.charAt(0)
+    if (suit) {
+      const pattern = [3, 1, 1, 1, 1, 1, 1, 1, 3]
+      const deficit = pattern.reduce((a, n, k) => a + Math.max(0, n - (counts[idxOf(suit + (k + 1))] ?? 0)), 0)
+      if (deficit <= jokers && real.length + jokers === 14) {
+        picks[15] = 1
+      }
+    }
+  }
+  return picks
+}
+
+/** Tangan instan tanpa susunan: '4joker' atau '8bunga'. */
+export function instantHand(kind: string): ComboScore {
+  return scoreCombos(kind === '4joker' ? { 29: 1 } : { 34: 1 })
+}
+
+// ---------- wajah ubin untuk tampilan ----------
+const WIND_HAN = ['東', '南', '西', '北']
+const NUM_HAN = ['一', '二', '三', '四', '五', '六', '七', '八', '九']
+
+export interface TileFace { top: string, bottom?: string, tone: 'red' | 'green' | 'blue' | 'ink', suit?: string, frame?: boolean }
+
+export function tileFace(t: string): TileFace {
+  if (t === 'jk') {
+    return { top: 'J', bottom: 'JOKER', tone: 'red' }
+  }
+  if (t.charAt(0) === 'm') {
+    return { top: NUM_HAN[Number(t.charAt(1)) - 1] ?? '', bottom: '萬', tone: 'red' }
+  }
+  if (has(WINDS, t)) {
+    const i = WINDS.indexOf(t as typeof WINDS[number])
+    return { top: WIND_HAN[i] ?? '', bottom: 'ESWN'.charAt(i), tone: 'ink' }
+  }
+  if (t === 'dr') {
+    return { top: '中', tone: 'red' }
+  }
+  if (t === 'dg') {
+    return { top: '發', tone: 'green' }
+  }
+  if (t === 'dw') {
+    return { top: '', frame: true, tone: 'blue' }
+  }
+  if (isFlower(t)) {
+    return { top: '春夏秋冬梅蘭菊竹'.charAt(digit(t) - 1), bottom: String(flowerNo(t)), tone: digit(t) <= 4 ? 'red' : 'ink' }
+  }
+  return { top: t.charAt(1), suit: t.charAt(0), tone: t.charAt(0) === 'p' ? 'blue' : 'green' }
+}
+
+export interface HandQuestion { key: 'concealed' | 'noFlowers', yes: number, no: number }
+
+/** Pertanyaan yang benar-benar mengubah skor: tangan tertutup atau tidak, ada bunga atau tidak. */
+export function questionsFor(tiles: string[], ctx: HandContext): HandQuestion[] {
+  const q: HandQuestion[] = []
+  const ask = (key: HandQuestion['key']): void => {
+    const a = evaluateTiles(tiles, { ...ctx, [key]: true })
+    const b = evaluateTiles(tiles, { ...ctx, [key]: false })
+    if (a.ok && b.ok && a.faan !== b.faan) {
+      q.push({ key, yes: a.faan, no: b.faan })
+    }
+  }
+  ask('concealed')
+  if (!tiles.some(isFlower)) {
+    ask('noFlowers')
+  }
+  return q
+}

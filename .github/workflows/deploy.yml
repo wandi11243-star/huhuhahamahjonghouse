@@ -1,15 +1,12 @@
-# Deploy manual ke huhuhahamahjonghouse.com (hosting cPanel Rumahweb, Node.js).
-# Tidak jalan otomatis saat push. Jalankan dari tab Actions > Deploy ke domain > Run workflow.
-#
-# Secret yang dibutuhkan (Settings > Secrets and variables > Actions):
-#   FTP_SERVER    alamat server FTP, misalnya masiwang.iixcp.rumahweb.net
-#   FTP_USERNAME  akun FTP yang foldernya diarahkan ke folder aplikasi Node.js (huhuhaha-app)
-#   FTP_PASSWORD  password akun FTP itu
-name: Deploy ke domain
+name: Deploy
 
 on:
   workflow_dispatch:
     inputs:
+      cek_ssh:
+        description: "Tes SSH saja, tanpa memasang rilis"
+        type: boolean
+        default: false
       catatan:
         description: "Catatan deploy (opsional)"
         required: false
@@ -19,34 +16,84 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
-  deploy:
+  cek-ssh:
+    if: inputs.cek_ssh
     runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://huhuhahamahjonghouse.com
+    timeout-minutes: 3
+    environment: production
     steps:
       - uses: actions/checkout@v4
+      - name: Periksa koneksi dan folder cPanel
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          bash scripts/deploy-ssh.sh check
+  deploy:
+    if: ${{ !inputs.cek_ssh }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pastikan CI commit ini hijau
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result="$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --json status,conclusion --jq '[.[] | select(.status=="completed")] | map(.conclusion) | first // "belum ada"')"
+          echo "CI untuk $GITHUB_SHA: $result"
+          if [ "$result" != "success" ]; then
+            echo "::error::CI commit ini belum hijau ($result). Tunggu CI selesai atau perbaiki dulu."
+            exit 1
+          fi
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
+          cache-dependency-path: web/package-lock.json
 
-      - run: npm ci
+      - name: Build Nuxt dan gabungkan ke api/public
+        run: |
+          cd web && npm ci --no-audit --no-fund && npm run generate && cd ..
+          cp web/.output/public/200.html api/public/app.html
+          for f in web/.output/public/*; do
+            case "$(basename "$f")" in index.html|200.html|404.html) ;; *) cp -r "$f" api/public/ ;; esac
+          done
+          echo "$GITHUB_SHA" > api/public/build.txt
 
-      - name: Tes unit
-        run: npm run test:unit
+      - name: Kemas rilis untuk cPanel
+        run: |
+          mkdir -p release
+          git archive "$GITHUB_SHA:api" | tar -x -C release
+          rm -rf release/tests release/vendor
+          rm -f release/.env release/.env.*
+          cp -a api/public/. release/public/
+          test -f release/public/app.html
+          test -f release/public/.htaccess
+          for d in storage/logs storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views bootstrap/cache; do
+            mkdir -p "release/$d"
+            touch "release/$d/.keep"
+          done
 
-      - name: Build untuk hosting
-        run: npm run build:hosting
+      - name: Pasang rilis melalui SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: bash scripts/deploy-ssh.sh deploy
 
-      - name: Upload ke Rumahweb lewat FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          local-dir: ./deploy-out/
-          server-dir: ./
+      - name: Verifikasi rilis
+        run: |
+          site=https://huhuhahamahjonghouse.com
+          curl --fail --silent --show-error --max-time 30 "$site/up" >/dev/null
+          curl --fail --silent --show-error --max-time 30 "$site/pos" >/dev/null
+          test "$(curl --fail --silent --show-error --max-time 30 "$site/build.txt?v=$GITHUB_SHA")" = "$GITHUB_SHA"
