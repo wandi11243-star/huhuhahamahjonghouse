@@ -52,7 +52,7 @@ const cutoff = computed(() => Number(staffStatus.value?.cutoff ?? 4))
 const range = ref<[string, string]>([today.value, today.value])
 const tab = ref('ringkas')
 const billDay = ref(today.value)
-const { data: r } = usePoll<Report>(() => `/pos/report/sales?from=${range.value[0]}&to=${range.value[1]}`, 30000)
+const { data: r, reload: reloadReport, error: reportError } = usePoll<Report>(() => `/pos/report/sales?from=${range.value[0]}&to=${range.value[1]}`, 0)
 const { data: bills } = usePoll<BillRow[]>(() => (tab.value === 'tagihan' ? `/pos/bills/history?day=${billDay.value}` : ''), 0)
 
 const single = computed(() => r.value?.from === r.value?.to)
@@ -100,6 +100,18 @@ function exportCsv(): void {
 function print(): void {
   window.print()
 }
+const refreshing = ref(false)
+
+async function refreshReport(): Promise<void> {
+  if (refreshing.value) return
+  refreshing.value = true
+  try {
+    await reloadReport()
+  }
+  finally {
+    refreshing.value = false
+  }
+}
 </script>
 
 <template>
@@ -107,7 +119,16 @@ function print(): void {
     <KitTitle :sub="r ? (single ? `Hari usaha ${r.from}` : `${r.from} sampai ${r.to}, ${r.days} hari`) : undefined">
       Laporan
       <template #right>
-        <div class="flex gap-2 print:hidden">
+        <div class="flex flex-wrap gap-2 print:hidden">
+          <UButton
+            color="neutral"
+            variant="soft"
+            icon="i-lucide-refresh-cw"
+            :loading="refreshing"
+            @click="refreshReport"
+          >
+            Muat ulang
+          </UButton>
           <button
             type="button"
             class="btn btn-soft"
@@ -140,6 +161,20 @@ function print(): void {
       />
     </div>
 
+    <p
+      v-if="reportError"
+      role="alert"
+      class="mb-4 text-red"
+    >
+      {{ reportError.message }}
+    </p>
+    <p
+      v-else-if="!r"
+      role="status"
+      class="mb-4 text-ink/60"
+    >
+      Memuat laporan…
+    </p>
     <template v-if="r">
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <div

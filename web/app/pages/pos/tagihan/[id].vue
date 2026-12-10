@@ -288,6 +288,7 @@ function takeExtra(m: PickedMember): void {
   pickingFor.value = null
 }
 async function submitPay(): Promise<void> {
+  if (busy.value || !valid.value) return
   busy.value = true
   payErr.value = ''
   try {
@@ -1264,9 +1265,10 @@ const print = (): void => {
           type="button"
           class="btn btn-main w-full py-3.5 text-lg mt-3"
           :disabled="!valid || busy"
+          :aria-busy="busy"
           @click="submitPay"
         >
-          Selesaikan pembayaran
+          {{ busy ? 'Memproses pembayaran…' : 'Selesaikan pembayaran' }}
         </button>
       </KitModal>
       <MemberPicker

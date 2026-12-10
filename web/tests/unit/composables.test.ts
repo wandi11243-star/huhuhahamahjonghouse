@@ -92,6 +92,24 @@ describe('usePoll', () => {
     await flushPromises()
     expect(api().error.value?.message).toBe('putus')
   })
+
+  it('melewati polling yang bertumpuk dan mengambil data baru saat reload', async () => {
+    let finish!: (value: { n: number }) => void
+    get.mockReturnValueOnce(new Promise((resolve) => {
+      finish = resolve
+    }))
+    get.mockResolvedValue({ n: 2 })
+    const { w, api } = host(() => '/x', 1000)
+    vi.advanceTimersByTime(3000)
+    expect(get).toHaveBeenCalledTimes(1)
+
+    const reload = api().reload()
+    finish({ n: 1 })
+    await reload
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(api().data.value).toEqual({ n: 2 })
+    w.unmount()
+  })
 })
 
 describe('useVenue', () => {

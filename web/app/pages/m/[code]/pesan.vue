@@ -34,6 +34,7 @@ const cart = ref<CartLine[]>([])
 const pick = ref<Product | null>(null)
 const msg = ref('')
 const err = ref('')
+const sending = ref(false)
 
 const STATUS: Record<string, string> = { menunggu: 'Menunggu konfirmasi', baru: 'Diterima', proses: 'Sedang dibuat', siap: 'Siap diantar', diantar: 'Sudah diantar' }
 
@@ -55,6 +56,7 @@ function setTab(k: 'pesan' | 'tagihan'): void {
   void router.replace({ query: k === 'pesan' ? {} : { tab: k } })
 }
 function add(p: Product): void {
+  if (sending.value) return
   if (p.options.length) {
     pick.value = p
   }
@@ -63,7 +65,7 @@ function add(p: Product): void {
   }
 }
 function onAdd(line: OptionLine): void {
-  if (pick.value) {
+  if (pick.value && !sending.value) {
     cart.value.push({ product: pick.value, ...line })
   }
   pick.value = null
@@ -71,6 +73,8 @@ function onAdd(line: OptionLine): void {
 const optionText = (o: Record<string, string[]>): string => Object.values(o).flat().join(', ')
 
 async function send(): Promise<void> {
+  if (sending.value || !cart.value.length) return
+  sending.value = true
   err.value = ''
   msg.value = ''
   try {
@@ -82,6 +86,9 @@ async function send(): Promise<void> {
   }
   catch (e) {
     err.value = (e as Error).message
+  }
+  finally {
+    sending.value = false
   }
 }
 async function askBill(): Promise<void> {
@@ -236,6 +243,7 @@ async function askBill(): Promise<void> {
                   <button
                     v-else-if="menu.guest_order"
                     :aria-label="`Tambah ${p.name}`"
+                    :disabled="sending"
                     class="absolute -bottom-2 -right-2 grid size-10 place-items-center rounded-full bg-ink text-tile shadow-lg"
                     @click="add(p)"
                   >
@@ -344,6 +352,7 @@ async function askBill(): Promise<void> {
             <span>{{ x.qty }}× {{ x.product.name }}<template v-if="optionText(x.options)">, {{ optionText(x.options) }}</template></span>
             <button
               class="text-xs underline"
+              :disabled="sending"
               @click="cart.splice(i, 1)"
             >
               Hapus
@@ -353,9 +362,11 @@ async function askBill(): Promise<void> {
         <UButton
           block
           size="xl"
+          :loading="sending"
+          :disabled="sending"
           @click="send"
         >
-          Kirim pesanan · {{ rupiah(total) }}
+          {{ sending ? 'Mengirim pesanan…' : `Kirim pesanan · ${rupiah(total)}` }}
         </UButton>
       </div>
     </div>
