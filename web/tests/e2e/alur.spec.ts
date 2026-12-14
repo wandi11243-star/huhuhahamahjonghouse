@@ -196,9 +196,15 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     const split = pos.getByRole('dialog', { name: 'Bagi menurut lama duduk' })
     await split.getByRole('button', { name: /^Bu Lina bayar Rp/ }).click()
     await pos.getByRole('button', { name: 'Terima pembayaran' }).click()
+    // Simpanan pembagian dilambatkan: kasir yang cepat menekan tombol berikutnya tidak boleh menyimpan jam pulang lama.
+    await pos.route('**/split', async (route) => {
+      await new Promise(done => setTimeout(done, 800))
+      await route.continue()
+    })
     await split.getByRole('button', { name: 'Kembalikan uang Bu Lina' }).click()
     await expect(split.getByText(/^Sudah bayar Rp/)).toHaveCount(0)
     await split.getByRole('button', { name: /^Mei bayar Rp/ }).click()
+    await pos.unrouteAll({ behavior: 'wait' })
     const early = pos.getByRole('dialog', { name: 'Bayar bagian Mei' })
     await early.locator('button[aria-pressed]', { hasText: 'Tunai' }).click()
     await early.getByRole('button', { name: 'Terima pembayaran' }).click()
