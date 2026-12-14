@@ -62,3 +62,15 @@ it('does not open the API to other origins (no wildcard CORS)', function (): voi
     ]);
     expect($preflight->headers->has('Access-Control-Allow-Origin'))->toBeFalse();
 });
+
+it('serves the app shell without cookies so a background fetch cannot overwrite a fresh login', function (): void {
+    $shell = tempnam(sys_get_temp_dir(), 'spa');
+    file_put_contents($shell, '<html><body>app</body></html>');
+    config(['huhuhaha.spa_shell' => $shell]);
+
+    foreach (['/', '/masuk', '/m/m1-k7q2'] as $path) {
+        $response = $this->get($path)->assertOk()->assertHeader('Content-Security-Policy');
+        expect($response->headers->getCookies())->toBeEmpty();
+    }
+    unlink($shell);
+});
