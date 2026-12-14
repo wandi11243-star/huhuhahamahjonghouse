@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\Route;
 /*
  | Aplikasi Nuxt (SPA) disalin ke public/ oleh scripts/build.ps1. Setiap jalur halaman disajikan oleh
  | SpaController (cangkang + CSP). Jalur /api, /sanctum, /docs/api, dan /up tidak pernah dijawab dengan halaman.
+ |
+ | Tanpa middleware web: cangkang tidak memakai session, dan jawabannya tidak boleh membawa cookie. Service worker mengambil "/"
+ | di belakang layar saat aplikasi pertama dibuka; cookie dari jawaban itu bisa menimpa cookie login yang baru dibuat.
  */
-Route::get('/', SpaController::class);
-Route::get('/{path}', SpaController::class)->where('path', '^(?!api(/|$)|sanctum(/|$)|docs/api|up$).*$');
+Route::withoutMiddleware('web')->group(function (): void {
+    Route::get('/', SpaController::class);
+    Route::get('/{path}', SpaController::class)->where('path', '^(?!api(/|$)|sanctum(/|$)|docs/api|up$).*$');
+});
