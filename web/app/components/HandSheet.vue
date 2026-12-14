@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { capFaan, effectivePicks, evaluateTiles, handScores, instantHand, questionsFor, scoreCombos } from '~/utils/mahjong'
+import { capFaan, effectivePicks, evaluateTiles, handScores, instantHand, isOrama, questionsFor, scoreCombos } from '~/utils/mahjong'
 import type { ComboScore, Picks } from '~/utils/mahjong'
 import type { GameView, HandInput } from '~/types/game'
 
@@ -72,7 +72,7 @@ const canNext = computed(() => {
     return winner.value !== null && selfDrawn.value !== null && (selfDrawn.value || from.value !== null)
   }
   if (step.value === 2) {
-    return !!result.value && (mode.value !== 'tiles' || !!instant.value || !!tileResult.value?.ok)
+    return !!result.value && result.value.faan > 0 && (mode.value !== 'tiles' || !!instant.value || !!tileResult.value?.ok)
   }
   if (step.value === 3) {
     return questions.value.every(q => answers.value[q.key] !== undefined)
@@ -372,7 +372,7 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
           </div>
         </div>
         <p
-          v-if="rule.key === 'orama108'"
+          v-if="isOrama(rule.key)"
           class="mt-2 text-xs text-ink/60"
         >
           {{ selfDrawn ? 'Menang sendiri: pemenang 8× poin, pemain lain 0.' : 'Makan buangan: pemenang 6×, pembuang 0, dua pemain lain 1×.' }}

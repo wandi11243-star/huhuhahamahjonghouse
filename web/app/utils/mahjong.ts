@@ -73,15 +73,15 @@ export const COMBOS: Combo[] = [
   { id: 5, name: 'Campuran Terminal', v: 3 },
   { id: 6, name: 'Tiga Surat Kecil', v: 3 },
   { id: 7, name: 'Tujuh Pasangan', v: 20, vj: 10, x: [24, 26] },
-  { id: 8, name: 'Seragam Lengkap', v: 25, vj: 15 },
-  { id: 9, name: 'Tiga Surat Besar', v: 30, vj: 20, x: [20, 21] },
-  { id: 10, name: 'Semua Angin dan Surat', v: 30, vj: 20, x: [2, 20, 21, 22, 23] },
-  { id: 11, name: 'Semua Terminal', v: 30, vj: 20 },
-  { id: 12, name: 'Empat Angin Kecil', v: 35, vj: 25, x: [22, 23] },
-  { id: 13, name: 'Empat Angin Besar', v: 40, vj: 30, x: [2, 22, 23] },
-  { id: 14, name: '13 Pusaka', v: 40, vj: 30 },
-  { id: 15, name: '9 Pintu', v: 40, vj: 30, x: [8] },
-  { id: 16, name: 'Semua Kuartet', v: 50, vj: 40, x: [2] },
+  { id: 8, name: 'Seragam Lengkap', v: 25, vj: 15, x: [26] },
+  { id: 9, name: 'Tiga Surat Besar', v: 30, vj: 20, x: [20, 21, 26] },
+  { id: 10, name: 'Semua Angin dan Surat', v: 30, vj: 20, x: [2, 20, 21, 22, 23, 26] },
+  { id: 11, name: 'Semua Terminal', v: 30, vj: 20, x: [26] },
+  { id: 12, name: 'Empat Angin Kecil', v: 35, vj: 25, x: [22, 23, 26] },
+  { id: 13, name: 'Empat Angin Besar', v: 40, vj: 30, x: [2, 22, 23, 26] },
+  { id: 14, name: '13 Pusaka', v: 40, vj: 30, x: [5, 26] },
+  { id: 15, name: '9 Pintu', v: 40, vj: 30, x: [8, 26] },
+  { id: 16, name: 'Semua Kuartet', v: 50, vj: 40, x: [2, 26] },
   { id: 17, name: 'Menang Sendiri', v: 1 },
   { id: 18, name: 'Tangan Tertutup', v: 1 },
   { id: 19, name: 'Menang dari Dinding Seluruhnya', v: 3, x: [17, 18] },
@@ -92,8 +92,8 @@ export const COMBOS: Combo[] = [
   { id: 24, name: 'Pasangan 2 atau 8', v: 1 },
   { id: 25, name: 'Setiap Joker', v: 1, per: true },
   { id: 26, name: 'Tanpa Joker', v: 2 },
-  { id: 27, name: 'Pasangan Joker', v: 10, x: [24, 25] },
-  { id: 28, name: 'Trio Joker', v: 20, x: [25] },
+  { id: 27, name: 'Pasangan Joker', v: 10, x: [24] },
+  { id: 28, name: 'Trio Joker', v: 20 },
   { id: 29, name: '4 Joker', v: 10, x: [25] },
   { id: 30, name: 'Bunga Merah', v: 1, per: true },
   { id: 31, name: 'Bunga Sesuai Kursi', v: 1, per: true },
@@ -186,10 +186,14 @@ export const combosFor = (rule: string): Record<number, Combo> => (rule === 'hk1
 interface Ruleset { name: string, minFaan: number, maxFaan: number, hands: number, kong: Record<string, number> | null, penalty: number }
 export const RULESETS: Record<string, Ruleset> = {
   orama108: { name: 'Poin 108 PB ORAMA', minFaan: 5, maxFaan: 0, hands: 8, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 },
+  orama108_pemula: { name: 'Poin 108 pemula', minFaan: 0, maxFaan: 0, hands: 8, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 },
   hk18: { name: 'HK New 18 ½ pedas', minFaan: 3, maxFaan: 13, hands: 4, kong: null, penalty: 0 },
   chicken: { name: 'Chicken Hand', minFaan: 0, maxFaan: 0, hands: 8, kong: null, penalty: 0 },
   manual: { name: 'Skor bebas', minFaan: 0, maxFaan: 0, hands: 0, kong: null, penalty: 0 },
 }
+
+/** Poin 108, versi lanjutan (minimal 5 poin) atau pemula (tanpa minimum). Bedanya hanya batas minimum. */
+export const isOrama = (rule?: string): boolean => rule === 'orama108' || rule === 'orama108_pemula'
 
 /** Faan yang dipakai untuk skor: dipotong di batas aturan bila ada. */
 export function capFaan(rule: string, faan: number): number {
@@ -215,7 +219,7 @@ export function handScores(rule: string, { winner, from, faan, players = 4, deal
       out[winner] = (out[winner] ?? 0) + base * times
     }
   }
-  else if (key === 'orama108') {
+  else if (isOrama(key)) {
     if (selfDrawn) {
       out[winner] = 8 * faan
     }
@@ -285,10 +289,38 @@ export function scoreCombos(picks: Picks, { jokers = 0, rule = 'orama108' }: { j
       continue
     }
     const unit = c.vj && jokers > 0 ? c.vj : c.v
-    const n = c.per ? (picks[id] ?? 0) : 1
+    let n = c.per ? (picks[id] ?? 0) : 1
+    if (id === 25) {
+      // Joker yang jadi pasangan atau trio joker tidak dapat poin Setiap Joker lagi.
+      const used = (ids.includes(27) ? 2 : 0) + (ids.includes(28) ? 3 : 0)
+      n = Math.min(n, Math.max(jokers, n) - used)
+      if (n <= 0) {
+        blocked.add(id)
+        continue
+      }
+    }
     lines.push({ id, name: c.name, n, points: unit * n })
   }
   return { lines, faan: lines.reduce((a, l) => a + l.points, 0), dropped: ids.filter(id => blocked.has(id)) }
+}
+
+/** Tangan Poin 108 yang pasti tertutup: Tujuh Pasangan, 13 Pusaka, 9 Pintu. */
+const CLOSED_HANDS = [7, 14, 15]
+
+/** Tangan tertutup yang menang sendiri menjadi Menang dari Dinding Seluruhnya. Sama dengan Scoring::withWinType di api/. */
+function withWinType(picks: Picks, selfDrawn: boolean): Picks {
+  const closed = [18, 19, ...CLOSED_HANDS].some(id => picks[id])
+  const out = { ...picks }
+  delete out[17]
+  delete out[18]
+  delete out[19]
+  if (closed) {
+    out[selfDrawn ? 19 : 18] = 1
+  }
+  else if (selfDrawn) {
+    out[17] = 1
+  }
+  return out
 }
 
 /** Sah untuk cara menang dan kursi ini? Sama dengan HandComputer::picks di api/. */
@@ -312,14 +344,10 @@ export function effectivePicks(rule: string, picks: Picks, selfDrawn: boolean, i
     }
     return out
   }
-  if (selfDrawn && !out[19]) {
-    out[17] = 1
-  }
   if (!selfDrawn) {
-    delete out[17]
     delete out[19]
   }
-  return out
+  return withWinType(out, selfDrawn)
 }
 
 // ---------- baca tangan dari ubin ----------
@@ -368,19 +396,7 @@ export function evaluateTiles(tiles: string[], ctx: HandContext = {}): HandResul
   const base = flowerCombos(flowers, ctx.seatWind ?? 0)
   const candidates: (ComboScore & { picks: Picks, form: string })[] = []
   const add = (picks: Picks, form: string): void => {
-    const all: Picks = { ...picks, ...base }
-    if (ctx.selfDrawn) {
-      all[17] = 1
-    }
-    const closedForm = form === 'pairs' || form === 'orphans' || picks[15]
-    if (ctx.concealed && !closedForm) {
-      if (ctx.selfDrawn) {
-        all[19] = 1
-      }
-      else {
-        all[18] = 1
-      }
-    }
+    const all = withWinType({ ...picks, ...base, 18: ctx.concealed ? 1 : 0 }, !!ctx.selfDrawn)
     if (jokers > 0) {
       all[25] = jokers
     }
@@ -393,17 +409,20 @@ export function evaluateTiles(tiles: string[], ctx: HandContext = {}): HandResul
     candidates.push({ ...scoreCombos(all, { jokers }), picks: all, form })
   }
 
+  const standard = decompose(counts, jokers, quads).map(d => structurePicks(d, real, counts, jokers, ctx))
   if (quads === 0) {
     const pairs = sevenPairs(counts, jokers)
     if (pairs) {
-      add({ 7: 1, ...flushPicks(real, pairs.honorsOnly) }, 'pairs')
+      // Pasangan yang juga terbaca sebagai empat deret (223344 667788 99) ikut dapat 4 Deret Urut.
+      const runs: Picks = standard.some(p => p[1]) ? { 1: 1 } : {}
+      add({ 7: 1, ...runs, ...flushPicks(real, pairs.honorsOnly) }, 'pairs')
     }
     if (thirteenOrphans(counts, jokers)) {
-      add({ 14: 1, 5: 1 }, 'orphans')
+      add({ 14: 1 }, 'orphans')
     }
   }
-  for (const d of decompose(counts, jokers, quads)) {
-    add(structurePicks(d, real, counts, jokers, ctx), 'standard')
+  for (const picks of standard) {
+    add(picks, 'standard')
   }
 
   const best = [...candidates].sort((a, b) => b.faan - a.faan)[0]

@@ -64,11 +64,11 @@ class PaymentService
 
         $this->calculator->recalc($billId);
         $b = DB::table('bills')->where('id', $billId)->first();
-        $list = $this->normalise($list, $b);
-
-        $paid = array_sum(array_column($list, 'amount'));
         $prepaid = (int) $this->advances($billId)->sum('amount');
         $due = (int) $b->total - $prepaid;
+        $list = $this->normalise($list, $b, $due);
+
+        $paid = array_sum(array_column($list, 'amount'));
         if ($due < 0) {
             throw DomainFail::conflict('Sudah dibayar duluan '.$this->rp($prepaid).', lebih dari tagihan '.$this->rp((int) $b->total).'. Kembalikan salah satu bayar duluan, lalu catat lagi dengan nominal yang benar.');
         }
@@ -149,7 +149,7 @@ class PaymentService
         $day = $this->journals->assertOpen();
         $this->calculator->recalc($billId);
         $b = DB::table('bills')->where('id', $billId)->first() ?? throw DomainFail::notFound('Tagihan tidak ditemukan.');
-        $list = $this->normalise($list, $b);
+        $list = $this->normalise($list, $b, (int) $b->total);
         $perMember = $this->memberTotals($list);
         $this->verifyPins($perMember);
 
@@ -307,7 +307,7 @@ class PaymentService
      * @param  list<PaymentInput>  $list
      * @return list<array{method: string, amount: int, member_id: int|null, payer_name: string|null, minutes: int, reservation_id: int|null, pin: string|null, cash_received: int|null}>
      */
-    private function normalise(array $list, object $b): array
+    private function normalise(array $list, object $b, int $due): array
     {
         $out = [];
         foreach ($list as $in) {
@@ -331,10 +331,10 @@ class PaymentService
             }
             if ($p['method'] === 'dp') {
                 $r = DB::table('reservations')->where('id', $p['reservation_id'])->where('dp_status', 'dibayar')->first();
-                if ($r === null) {
+                if ($r === null || (int) $r->id !== (int) $b->reservation_id) {
                     throw DomainFail::conflict('DP reservasi tidak ditemukan atau sudah dipakai.');
                 }
-                $p['amount'] = min((int) $r->dp_amount, (int) $b->total);
+                $p['amount'] = min((int) $r->dp_amount, $due);
             }
             if ($p['amount'] <= 0) {
                 throw new DomainFail('Nominal pembayaran harus lebih dari 0.', 422, 'validasi');

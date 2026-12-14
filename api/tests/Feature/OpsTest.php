@@ -34,14 +34,8 @@ it('opens and closes a cashier shift against the cash journal and demands a note
     $this->postJson('/api/v1/pos/shifts/close', ['counted' => 0])->assertStatus(409);
     $this->getJson('/api/v1/pos/shifts')->assertStatus(403);
 
-    $this->postJson('/api/v1/pos/attendance/clock')->assertOk()->assertJsonPath('data.in', true);
-    $this->postJson('/api/v1/pos/attendance/clock')->assertOk()->assertJsonPath('data.in', false);
-    $this->getJson('/api/v1/pos/attendance')->assertOk()->assertJsonCount(1, 'data.rows');
-
     financeActAs(financeStaff('owner', 'Bu Owner'));
     $this->getJson('/api/v1/pos/shifts')->assertOk()->assertJsonCount(1, 'data');
-    $today = $this->getJson('/api/v1/pos/attendance')->json('data.day');
-    $this->getJson("/api/v1/pos/attendance/summary?from={$today}&to={$today}")->assertOk()->assertJsonPath('data.0.name', 'Sari');
 });
 
 it('takes guest orders from the phone and lets staff accept or reject them', function (): void {

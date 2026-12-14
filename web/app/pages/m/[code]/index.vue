@@ -362,7 +362,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
         </nav>
 
         <section
-          v-if="canRecord && g?.rule.key === 'orama108'"
+          v-if="canRecord && g && isOrama(g.rule.key)"
           class="mt-5"
         >
           <div class="flex items-baseline justify-between">
@@ -567,7 +567,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
             <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-book-open" /></span><span class="flex-1">Aturan main</span>
           </NuxtLink>
         </li>
-        <li v-if="canRecord && g?.rule.key === 'orama108'">
+        <li v-if="canRecord && g && isOrama(g.rule.key)">
           <button
             class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
             @click="sheet = { kind: 'penalty' }"

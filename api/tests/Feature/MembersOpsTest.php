@@ -82,6 +82,44 @@ it('books reservations without clashes and handles a down payment', function ():
     $this->postJson("/api/v1/pos/reservations/{$id}/status", ['status' => 'oops'])->assertStatus(422);
 });
 
+it('does not reactivate a reservation whose table was booked by someone else', function (): void {
+    financeActAs(financeStaff('kasir', 'Sari'));
+    $table = (int) DB::table('venue_tables')->orderBy('id')->value('id');
+    $body = ['name' => 'Pak Andi', 'table_id' => $table, 'date' => '2030-05-01', 'time' => '19:00', 'duration_min' => 120];
+    $this->postJson('/api/v1/pos/reservations', $body)->assertOk();
+    $id = (int) DB::table('reservations')->value('id');
+    $this->postJson("/api/v1/pos/reservations/{$id}/status", ['status' => 'batal'])->assertOk();
+    $this->postJson('/api/v1/pos/reservations', [...$body, 'name' => 'Bu Rina'])->assertOk();
+
+    $this->postJson("/api/v1/pos/reservations/{$id}/status", ['status' => 'aktif'])->assertStatus(409);
+    expect(DB::table('reservations')->where('id', $id)->value('status'))->toBe('batal');
+});
+
+it('offers the reservation down payment only on the bill opened for that reservation', function (): void {
+    financeActAs(financeStaff('kasir', 'Sari'));
+    [$table, $other] = DB::table('venue_tables')->orderBy('id')->limit(2)->pluck('id')->all();
+    $this->postJson('/api/v1/pos/reservations', ['name' => 'Pak Andi', 'date' => now('Asia/Jakarta')->format('Y-m-d'), 'time' => now('Asia/Jakarta')->format('H:i')])->assertOk();
+    $id = (int) DB::table('reservations')->value('id');
+    $this->postJson("/api/v1/pos/reservations/{$id}/dp", ['amount' => 20000, 'method' => 'tunai'])->assertOk();
+
+    $bill = (int) $this->postJson("/api/v1/pos/tables/{$table}/start", ['reservation_id' => $id])->assertSuccessful()->json('data.bill_id');
+    $stranger = (int) $this->postJson("/api/v1/pos/tables/{$other}/start", [])->assertSuccessful()->json('data.bill_id');
+    expect(DB::table('reservations')->where('id', $id)->first(['status', 'table_id']))->toMatchObject(['status' => 'datang', 'table_id' => $table]);
+    $this->getJson("/api/v1/pos/bills/{$bill}")->assertOk()->assertJsonPath('data.dp_available.0.dp_amount', 20000);
+    $this->getJson("/api/v1/pos/bills/{$stranger}")->assertOk()->assertJsonPath('data.dp_available', []);
+
+    foreach ([$bill, $stranger] as $b) {
+        $this->postJson('/api/v1/pos/sessions/'.DB::table('bills')->where('id', $b)->value('session_id').'/stop')->assertOk();
+    }
+    $total = fn (int $b): int => (int) DB::table('bills')->where('id', $b)->value('total');
+    $pay = fn (int $b): array => ['payments' => [['method' => 'dp', 'reservation_id' => $id], ['method' => 'tunai', 'amount' => $total($b) - 20000]]];
+    $this->postJson("/api/v1/pos/bills/{$stranger}/pay", $pay($stranger))->assertStatus(409);
+    $this->postJson("/api/v1/pos/bills/{$bill}/pay", $pay($bill))->assertOk();
+
+    expect(DB::table('reservations')->where('id', $id)->value('dp_status'))->toBe('dipakai')
+        ->and((int) DB::table('journal_lines')->sum('debit'))->toBe((int) DB::table('journal_lines')->sum('credit'));
+});
+
 it('lets only the owner change settings and read the audit trail', function (): void {
     financeActAs(financeStaff('kasir', 'Sari'));
     $this->getJson('/api/v1/pos/settings')->assertOk()->assertJsonPath('data.venue_name', 'Huhuhaha Mahjong House');

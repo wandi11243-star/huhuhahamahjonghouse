@@ -32,7 +32,7 @@ class PartnerController extends Controller
     {
         /** @var Staff $staff */
         $staff = $request->user('staff');
-        $this->partners->settle($partner, (string) $request->validated('method', 'tunai'), $staff);
+        $this->partners->settle($partner, (string) ($request->validated('method') ?? 'tunai'), $staff);
 
         return ApiResponse::ok($this->partners->overview());
     }

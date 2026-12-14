@@ -258,7 +258,7 @@ const printAll = () => window.print()
         <PosSettingsForm
           title="Aturan skor permainan"
           :s="s"
-          :fields="[['game_ruleset', 'Aturan utama (orama108, chicken, manual)', 'text'], ['big_hand_faan', 'Hand besar ditahan mulai (poin)', 'num', 'Dicatat pemain dari HP, perlu disetujui staf.'], ['min_games_season', 'Minimal game untuk juara musim'], ['beginner_max', 'Batas game kategori pemula'], ['check_min_hands', 'Cek pola: minimal hand 30 hari'], ['check_win_pct', 'Cek pola: tingkat menang (%)']]"
+          :fields="[['game_ruleset', 'Aturan utama (orama108, orama108_pemula, hk18, chicken, manual)', 'text'], ['big_hand_faan', 'Hand besar ditahan mulai (poin)', 'num', 'Dicatat pemain dari HP, perlu disetujui staf.'], ['min_games_season', 'Minimal game untuk juara musim'], ['beginner_max', 'Batas game kategori pemula'], ['check_min_hands', 'Cek pola: minimal hand 30 hari'], ['check_win_pct', 'Cek pola: tingkat menang (%)']]"
           note="Skor hanya untuk peringkat. Tidak terhubung ke deposit, poin belanja, atau uang."
           @saved="reloadSettings"
         />

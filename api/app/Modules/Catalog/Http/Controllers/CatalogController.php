@@ -53,7 +53,7 @@ class CatalogController extends Controller
         $staff = $request->user('staff');
         $cost = $this->stock->purchase(
             (int) $request->validated('product_id'), (int) $request->validated('qty'), (int) $request->validated('total'),
-            (string) $request->validated('method', 'tunai'), (string) $request->validated('supplier', ''), $staff,
+            (string) ($request->validated('method') ?? 'tunai'), (string) $request->validated('supplier', ''), $staff,
         );
 
         return ApiResponse::ok(['cost' => $cost], status: 201);

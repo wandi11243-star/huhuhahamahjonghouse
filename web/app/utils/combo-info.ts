@@ -69,7 +69,7 @@ export const COMBO_INFO: ComboInfo[] = [
       24,
       26,
     ],
-    desc: 'Tujuh pasangan. Empat ubin sama yang tidak dinyatakan kuartet dihitung dua pasangan.',
+    desc: 'Tujuh pasangan. Empat ubin sama yang tidak dinyatakan kuartet dihitung dua pasangan. Kalau pasangannya juga bisa dibaca empat deret dan satu pasangan, 4 Deret Urut ikut dihitung. Selalu dapat Tangan Tertutup.',
   },
   {
     id: 8,
@@ -79,6 +79,9 @@ export const COMBO_INFO: ComboInfo[] = [
     han: '清一色',
     v: 25,
     vj: 15,
+    x: [
+      26,
+    ],
     desc: 'Seluruh tangan satu jenis angka, tanpa angin dan naga.',
   },
   {
@@ -92,6 +95,7 @@ export const COMBO_INFO: ComboInfo[] = [
     x: [
       20,
       21,
+      26,
     ],
     desc: 'Tiga trio naga.',
   },
@@ -109,6 +113,7 @@ export const COMBO_INFO: ComboInfo[] = [
       21,
       22,
       23,
+      26,
     ],
     desc: 'Hanya angin dan naga.',
   },
@@ -120,6 +125,9 @@ export const COMBO_INFO: ComboInfo[] = [
     han: '清么九',
     v: 30,
     vj: 20,
+    x: [
+      26,
+    ],
     desc: 'Hanya ubin 1 dan 9.',
   },
   {
@@ -133,6 +141,7 @@ export const COMBO_INFO: ComboInfo[] = [
     x: [
       22,
       23,
+      26,
     ],
     desc: 'Tiga trio angin dan pasangan angin keempat.',
   },
@@ -148,6 +157,7 @@ export const COMBO_INFO: ComboInfo[] = [
       2,
       22,
       23,
+      26,
     ],
     desc: 'Empat trio angin dan pasangan apa saja.',
   },
@@ -159,7 +169,11 @@ export const COMBO_INFO: ComboInfo[] = [
     han: '十三么',
     v: 40,
     vj: 30,
-    desc: 'Satu dan sembilan tiap jenis, ketiga naga, keempat angin, dan satu kembaran.',
+    x: [
+      5,
+      26,
+    ],
+    desc: 'Satu dan sembilan tiap jenis, ketiga naga, keempat angin, dan satu kembaran. Selalu dapat Tangan Tertutup.',
   },
   {
     id: 15,
@@ -171,8 +185,9 @@ export const COMBO_INFO: ComboInfo[] = [
     vj: 30,
     x: [
       8,
+      26,
     ],
-    desc: '1112345678999 satu jenis dan satu ubin lagi dari jenis itu, tangan tertutup.',
+    desc: '1112345678999 satu jenis dan satu ubin lagi dari jenis itu, tangan tertutup. Selalu dapat Tangan Tertutup.',
   },
   {
     id: 16,
@@ -184,6 +199,7 @@ export const COMBO_INFO: ComboInfo[] = [
     vj: 40,
     x: [
       2,
+      26,
     ],
     desc: 'Empat kuartet dan satu pasangan.',
   },
@@ -281,7 +297,7 @@ export const COMBO_INFO: ComboInfo[] = [
     en: 'No Joker',
     han: '無百搭',
     v: 2,
-    desc: 'Tidak ada joker di tangan menang.',
+    desc: 'Tidak ada joker di tangan menang. Tangan istimewa no. 7 sampai 16 tidak dapat ini, karena nilainya sudah termasuk.',
   },
   {
     id: 27,
@@ -292,9 +308,8 @@ export const COMBO_INFO: ComboInfo[] = [
     v: 10,
     x: [
       24,
-      25,
     ],
-    desc: 'Dua joker sebagai pasangan.',
+    desc: 'Dua joker sebagai pasangan. Joker lain di tangan tetap dapat Setiap Joker.',
   },
   {
     id: 28,
@@ -303,10 +318,7 @@ export const COMBO_INFO: ComboInfo[] = [
     en: 'Joker Triplet',
     han: '百搭刻',
     v: 20,
-    x: [
-      25,
-    ],
-    desc: 'Tiga joker sebagai trio.',
+    desc: 'Tiga joker sebagai trio. Joker lain di tangan tetap dapat Setiap Joker.',
   },
   {
     id: 29,
@@ -982,6 +994,12 @@ export const RULE_INFO: RuleInfo[] = [
     name: 'Poin 108 PB ORAMA',
     short: 'Poin 108 · min 5 poin',
     summary: 'Semua poin kombinasi dijumlah, minimal 5 poin untuk menang. Menang sendiri: pemenang 8× poin. Makan buangan: pemenang 6×, pembuang 0, dua pemain lain 1×. Skor hanya bertambah.',
+  },
+  {
+    key: 'orama108_pemula',
+    name: 'Poin 108 pemula',
+    short: 'Poin 108 · tanpa minimum',
+    summary: 'Sama dengan Poin 108 PB ORAMA, tetapi boleh menang dengan poin berapa pun. Untuk pemain baru. Menang sendiri: pemenang 8× poin. Makan buangan: pemenang 6×, pembuang 0, dua pemain lain 1×. Skor hanya bertambah.',
   },
   {
     key: 'hk18',

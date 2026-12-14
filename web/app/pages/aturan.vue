@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { COMBO_INFO, HK_COMBO_INFO, RULE_INFO } from '~/utils/combo-info'
 import type { ComboInfo } from '~/utils/combo-info'
-import { HK_HALF_SPICY, evaluateTiles } from '~/utils/mahjong'
+import { HK_HALF_SPICY, evaluateTiles, isOrama } from '~/utils/mahjong'
 import type { HandContext } from '~/utils/mahjong'
 
 // wide: halaman bacaan, memakai seluruh lebar di dalam layout pemain.
@@ -135,7 +135,7 @@ const back = (): void => {
           </button>
         </div>
 
-        <template v-if="key === 'orama108'">
+        <template v-if="isOrama(key)">
           <section class="mt-8 grid gap-4 md:grid-cols-2">
             <div class="rounded-3xl bg-felt p-5 text-tile">
               <h2 class="text-2xl font-extrabold">
@@ -167,7 +167,7 @@ const back = (): void => {
                 </tbody>
               </table>
               <p class="mt-3 text-sm text-tile/80">
-                Skor hanya bertambah, tidak ada yang berkurang. Minimal 5 poin untuk menang. Semua poin kombinasi dijumlah tanpa batas.
+                Skor hanya bertambah, tidak ada yang berkurang. {{ key === 'orama108' ? 'Minimal 5 poin untuk menang.' : 'Boleh menang dengan poin berapa pun.' }} Semua poin kombinasi dijumlah tanpa batas.
               </p>
             </div>
             <div class="rounded-3xl bg-white p-5">

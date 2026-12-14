@@ -7,7 +7,7 @@ defineProps<{ title?: string }>()
   <section class="bg-white rounded-2xl p-4">
     <div
       v-if="title || $slots.right"
-      class="flex items-center justify-between gap-2 mb-2"
+      class="flex min-h-8 items-center justify-between gap-2 mb-2"
     >
       <h2 class="font-bold text-lg">
         {{ title }}

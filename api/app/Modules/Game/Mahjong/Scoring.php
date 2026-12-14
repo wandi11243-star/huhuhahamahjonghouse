@@ -23,15 +23,15 @@ final class Scoring
         5 => ['name' => 'Campuran Terminal', 'v' => 3],
         6 => ['name' => 'Tiga Surat Kecil', 'v' => 3],
         7 => ['name' => 'Tujuh Pasangan', 'v' => 20, 'vj' => 10, 'x' => [24, 26]],
-        8 => ['name' => 'Seragam Lengkap', 'v' => 25, 'vj' => 15],
-        9 => ['name' => 'Tiga Surat Besar', 'v' => 30, 'vj' => 20, 'x' => [20, 21]],
-        10 => ['name' => 'Semua Angin dan Surat', 'v' => 30, 'vj' => 20, 'x' => [2, 20, 21, 22, 23]],
-        11 => ['name' => 'Semua Terminal', 'v' => 30, 'vj' => 20],
-        12 => ['name' => 'Empat Angin Kecil', 'v' => 35, 'vj' => 25, 'x' => [22, 23]],
-        13 => ['name' => 'Empat Angin Besar', 'v' => 40, 'vj' => 30, 'x' => [2, 22, 23]],
-        14 => ['name' => '13 Pusaka', 'v' => 40, 'vj' => 30],
-        15 => ['name' => '9 Pintu', 'v' => 40, 'vj' => 30, 'x' => [8]],
-        16 => ['name' => 'Semua Kuartet', 'v' => 50, 'vj' => 40, 'x' => [2]],
+        8 => ['name' => 'Seragam Lengkap', 'v' => 25, 'vj' => 15, 'x' => [26]],
+        9 => ['name' => 'Tiga Surat Besar', 'v' => 30, 'vj' => 20, 'x' => [20, 21, 26]],
+        10 => ['name' => 'Semua Angin dan Surat', 'v' => 30, 'vj' => 20, 'x' => [2, 20, 21, 22, 23, 26]],
+        11 => ['name' => 'Semua Terminal', 'v' => 30, 'vj' => 20, 'x' => [26]],
+        12 => ['name' => 'Empat Angin Kecil', 'v' => 35, 'vj' => 25, 'x' => [22, 23, 26]],
+        13 => ['name' => 'Empat Angin Besar', 'v' => 40, 'vj' => 30, 'x' => [2, 22, 23, 26]],
+        14 => ['name' => '13 Pusaka', 'v' => 40, 'vj' => 30, 'x' => [5, 26]],
+        15 => ['name' => '9 Pintu', 'v' => 40, 'vj' => 30, 'x' => [8, 26]],
+        16 => ['name' => 'Semua Kuartet', 'v' => 50, 'vj' => 40, 'x' => [2, 26]],
         17 => ['name' => 'Menang Sendiri', 'v' => 1],
         18 => ['name' => 'Tangan Tertutup', 'v' => 1],
         19 => ['name' => 'Menang dari Dinding Seluruhnya', 'v' => 3, 'x' => [17, 18]],
@@ -42,8 +42,8 @@ final class Scoring
         24 => ['name' => 'Pasangan 2 atau 8', 'v' => 1],
         25 => ['name' => 'Setiap Joker', 'v' => 1, 'per' => true],
         26 => ['name' => 'Tanpa Joker', 'v' => 2],
-        27 => ['name' => 'Pasangan Joker', 'v' => 10, 'x' => [24, 25]],
-        28 => ['name' => 'Trio Joker', 'v' => 20, 'x' => [25]],
+        27 => ['name' => 'Pasangan Joker', 'v' => 10, 'x' => [24]],
+        28 => ['name' => 'Trio Joker', 'v' => 20],
         29 => ['name' => '4 Joker', 'v' => 10, 'x' => [25]],
         30 => ['name' => 'Bunga Merah', 'v' => 1, 'per' => true],
         31 => ['name' => 'Bunga Sesuai Kursi', 'v' => 1, 'per' => true],
@@ -52,6 +52,9 @@ final class Scoring
         34 => ['name' => '8 Bunga Lengkap', 'v' => 10, 'x' => [30, 31, 32, 33]],
         35 => ['name' => 'Tanpa Bunga, Surat, dan Angin', 'v' => 2],
     ];
+
+    /** Tangan Poin 108 yang pasti tertutup: Tujuh Pasangan, 13 Pusaka, 9 Pintu. */
+    private const CLOSED_HANDS = [7, 14, 15];
 
     /**
      * Combo HK New 18 (id 101 ke atas, supaya tidak bentrok dengan combo ORAMA di hand lama).
@@ -138,6 +141,7 @@ final class Scoring
      */
     public const RULESETS = [
         'orama108' => ['minFaan' => 5, 'maxFaan' => 0, 'hands' => 8, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5],
+        'orama108_pemula' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 8, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5],
         'hk18' => ['minFaan' => 3, 'maxFaan' => 13, 'hands' => 4, 'kong' => null, 'penalty' => 0],
         'chicken' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 8, 'kong' => null, 'penalty' => 0],
         'manual' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 0, 'kong' => null, 'penalty' => 0],
@@ -151,6 +155,37 @@ final class Scoring
     public static function combosFor(string $rule): array
     {
         return $rule === 'hk18' ? self::HK_COMBOS : self::COMBOS;
+    }
+
+    /**
+     * Poin 108, versi lanjutan (minimal 5 poin) atau pemula (tanpa minimum). Bedanya hanya batas minimum.
+     */
+    public static function isOrama(string $rule): bool
+    {
+        return $rule === 'orama108' || $rule === 'orama108_pemula';
+    }
+
+    /**
+     * Combo pilihan Poin 108 yang dilengkapi cara menangnya. Tujuh Pasangan, 13 Pusaka, dan 9 Pintu pasti tertutup.
+     * Tangan tertutup yang menang sendiri menjadi Menang dari Dinding Seluruhnya.
+     *
+     * @param  array<int, int>  $picks
+     * @return array<int, int>
+     */
+    public static function withWinType(array $picks, bool $selfDrawn): array
+    {
+        $closed = ! empty($picks[18]) || ! empty($picks[19]);
+        foreach (self::CLOSED_HANDS as $id) {
+            $closed = $closed || ! empty($picks[$id]);
+        }
+        unset($picks[17], $picks[18], $picks[19]);
+        if ($closed) {
+            $picks[$selfDrawn ? 19 : 18] = 1;
+        } elseif ($selfDrawn) {
+            $picks[17] = 1;
+        }
+
+        return $picks;
     }
 
     /**
@@ -184,7 +219,7 @@ final class Scoring
                 $out[$i] = -$base * $times;
                 $out[$winner] += $base * $times;
             }
-        } elseif ($key === 'orama108') {
+        } elseif (self::isOrama($key)) {
             if ($from === null) {
                 $out[$winner] = 8 * $faan;
             } else {
@@ -281,6 +316,16 @@ final class Scoring
             $combo = $catalog[$id];
             $unit = isset($combo['vj']) && $jokers > 0 ? $combo['vj'] : $combo['v'];
             $n = ($combo['per'] ?? false) ? $picks[$id] : 1;
+            if ($id === 25) {
+                // Joker yang jadi pasangan atau trio joker tidak dapat poin Setiap Joker lagi.
+                $used = (in_array(27, $ids, true) ? 2 : 0) + (in_array(28, $ids, true) ? 3 : 0);
+                $n = min($n, max($jokers, $n) - $used);
+                if ($n <= 0) {
+                    $dropped[] = $id;
+
+                    continue;
+                }
+            }
             $lines[] = ['id' => $id, 'name' => $combo['name'], 'n' => $n, 'points' => $unit * $n];
         }
 

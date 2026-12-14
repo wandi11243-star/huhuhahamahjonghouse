@@ -277,17 +277,18 @@ function setMethod(l: PayLine, k: string): void {
     reservation_id: k === 'dp' ? bill.value?.dp_available[0]?.id ?? null : null,
   })
 }
+/** Simpanan pembagian yang masih di jalan. Pembayaran menunggunya, supaya jawabannya tidak membawa pembagian lama. */
+let splitSaving: Promise<void> = Promise.resolve()
 /** Pembagian disimpan di tagihan, jadi tidak hilang saat halaman dimuat ulang dan sama di kasir lain. */
 async function saveSplit(state: SplitState | null): Promise<void> {
   if (bill.value) {
     bill.value.split = state
   }
-  try {
-    await post(`/pos/bills/${id.value}/split`, { split: state })
-  }
-  catch (e) {
-    err.value = (e as Error).message
-  }
+  const job = post(`/pos/bills/${id.value}/split`, { split: state }).then(() => {}, (e: Error) => {
+    err.value = e.message
+  })
+  splitSaving = job
+  await job
 }
 const splitEnd = computed(() => (running.value ? now.value : parseServerTime(bill.value?.ended_at)))
 const splitItems = computed(() => visibleItems.value.map(i => ({ id: i.id, name: `${i.qty}x ${i.name}`, amount: i.price * i.qty })))
@@ -304,8 +305,10 @@ async function refundShare(paymentId: number): Promise<void> {
   const ok = await callSup(`/prepay/${paymentId}/cancel`, {}, 'Pembayaran dikembalikan.')
   const state = bill.value?.split
   if (ok && share && state) {
-    await saveSplit(undoLeave(state, share))
+    // Jendelanya dimuat ulang sebelum simpanan selesai. Kalau ditunggu, tombol yang ditekan di sela itu menyimpan jam pulang lama.
+    const saving = saveSplit(undoLeave(state, share))
     splitKey.value++
+    await saving
   }
   if (err.value) {
     // Garis merah halaman tertutup jendela bagi tagihan.
@@ -341,6 +344,7 @@ async function submitPay(): Promise<void> {
   payErr.value = ''
   const who = early.value
   try {
+    await splitSaving
     bill.value = await post<Bill>(`/pos/bills/${id.value}/${who ? 'prepay' : 'pay'}`, {
       paid_before: who ? bill.value?.prepaid ?? 0 : undefined,
       payments: lines.value.map(l => ({

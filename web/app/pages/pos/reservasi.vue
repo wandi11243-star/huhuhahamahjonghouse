@@ -1,52 +1,51 @@
 <script setup lang="ts">
-import { jam, parseServerTime, rupiah, todayKey, ZONE } from '~/utils/format'
+import { durasi, jam, parseServerTime, rupiah, ZONE } from '~/utils/format'
+import type { Reservation } from '~/types/reservation'
+import type { Slot } from '~/utils/timeline'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
-interface Reservation {
-  id: number
-  name: string
-  phone: string | null
-  nickname: string | null
-  member_id: number | null
-  table_id: number | null
-  table_name: string | null
-  start_at: string
-  duration_min: number
-  pax: number
-  note: string
-  status: 'aktif' | 'datang' | 'batal' | 'tidak_datang'
-  dp_status: 'tidak' | 'dibayar' | 'dipakai' | 'hangus' | 'dikembalikan'
-  dp_amount: number
-}
 interface QueueRow { id: number, name: string, phone: string | null, pax: number, status: string, type_id: number | null, type_name: string | null, table_name: string | null, created_at: string }
 interface Queue { rows: QueueRow[], free: number, next_free: number | null, ends: number[] }
-interface TableRow { id: number, name: string, type_id: number | null, type_name: string | null, session_id: number | null, needs_clean: boolean }
+interface TableRow { id: number, name: string, type_id: number | null, type_name: string | null, session_id: number | null, needs_clean: boolean | number, bill_id: number | null, started_at: string | null, mode: string | null, planned_min: number | null, label: string | null, guest_name: string | null, member: string | null }
 interface MemberRow { id: number, nickname: string, name: string, phone: string }
 
 const route = useRoute()
 const router = useRouter()
-const { staff } = useSession()
+const { staff, staffStatus } = useSession()
 const { get, post } = useApi()
 const err = ref('')
 const tab = computed(() => (route.query.tab === 'antrian' ? 'antrian' : 'reservasi'))
 const money = computed(() => staff.value?.role !== 'floor')
 const now = useNow(30000)
 
-const STATUS: Record<string, [string, 'gold' | 'green' | 'soft' | 'red']> = {
-  aktif: ['Menunggu', 'gold'],
-  datang: ['Sudah datang', 'green'],
-  batal: ['Batal', 'soft'],
-  tidak_datang: ['Tidak datang', 'red'],
-}
-const DP: Record<string, string> = { dibayar: 'DP dibayar', dipakai: 'DP terpakai', hangus: 'DP hangus', dikembalikan: 'DP dikembalikan' }
 const wa = (p: string): string => p.replace(/\D/g, '').replace(/^0/, '62')
 
-const day = ref(todayKey())
-const days = ref(1)
-const { data: reservations, reload: reloadRes } = usePoll<Reservation[]>(computed(() => `/pos/reservations?day=${day.value}&days=${days.value}`), 30000)
+const cutoff = computed(() => Number(staffStatus.value?.cutoff ?? 4))
+const today = computed(() => businessDay(now.value, cutoff.value))
+const VIEWS = [['kalender', 'Per meja'], ['minggu', '7 hari'], ['daftar', 'Daftar']] as const
+const view = ref<typeof VIEWS[number][0]>('kalender')
+const day = ref(today.value)
+const days = computed(() => (view.value === 'minggu' ? 7 : 1))
+watch(tab, (k) => {
+  // Antrian selalu soal malam ini.
+  if (k === 'antrian') {
+    day.value = today.value
+    view.value = 'kalender'
+  }
+}, { immediate: true })
+function pickDay(e: Event): void {
+  const v = (e.target as HTMLInputElement).value
+  if (v) {
+    day.value = v
+  }
+}
+// Diambil satu hari lebih, karena jam lewat tengah malam masih milik hari usaha sebelumnya.
+const { data: fetched, reload: reloadRes } = usePoll<Reservation[]>(computed(() => `/pos/reservations?day=${day.value}&days=${days.value + 1}`), 30000)
+const dayOf = (r: Reservation): string => businessDay(parseServerTime(r.start_at), cutoff.value)
+const reservations = computed(() => fetched.value?.filter(r => dayOf(r) >= day.value && dayOf(r) < addDay(day.value, days.value)))
 const { data: queue, reload: reloadQueue } = usePoll<Queue>('/pos/queue', 8000)
-const { data: board } = usePoll<{ tables: TableRow[] }>('/pos/tables', 15000)
+const { data: board, reload: reloadBoard } = usePoll<{ tables: TableRow[] }>('/pos/tables', 15000)
 const settings = ref<Record<string, string | number>>({})
 onMounted(async () => {
   try {
@@ -79,20 +78,111 @@ function wib(ms: number): { date: string, time: string } {
   const v = (t: string): string => p.find(x => x.type === t)?.value ?? ''
   return { date: `${v('year')}-${v('month')}-${v('day')}`, time: `${v('hour')}:${v('minute')}` }
 }
-const byDay = computed(() => {
-  const out = new Map<string, Reservation[]>()
-  for (const r of reservations.value ?? []) {
-    const k = wib(parseServerTime(r.start_at)).date
-    out.set(k, [...(out.get(k) ?? []), r])
-  }
-  return [...out]
-})
+const week = computed(() => Array.from({ length: 7 }, (_, i) => {
+  const key = addDay(day.value, i)
+  return { key, list: (reservations.value ?? []).filter(r => r.status !== 'batal' && dayOf(r) === key) }
+}))
 const dayTitle = (k: string): string => new Date(`${k}T00:00:00Z`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+// Kalender
+const upcoming = computed(() => (fetched.value ?? []).filter(r => r.status === 'aktif').map(r => ({ table: r.table_id, start: parseServerTime(r.start_at), end: parseServerTime(r.start_at) + r.duration_min * 60000 })))
+const forecast = computed(() => queueForecast(
+  waiting.value,
+  tables.value.map(t => ({ id: t.id, type_id: t.type_id, busyUntil: !t.session_id ? 0 : t.mode === 'terbuka' ? null : parseServerTime(t.started_at) + (t.planned_min ?? 0) * 60000 })),
+  upcoming.value,
+  now.value,
+))
+function liveSlot(t: TableRow): Slot {
+  const start = parseServerTime(t.started_at)
+  const open = t.mode === 'terbuka'
+  return {
+    key: `main-${t.id}`,
+    kind: 'main',
+    table: t.id,
+    start,
+    // Minimal satu jam supaya namanya terbaca.
+    end: Math.max(now.value, open ? start + HOUR : start + (t.planned_min ?? 0) * 60000),
+    title: t.member || t.guest_name || t.label || 'Sedang main',
+    sub: open ? 'jam terbuka' : durasi(t.planned_min ?? 0),
+  }
+}
+function bookedSlot(r: Reservation): Slot {
+  const start = parseServerTime(r.start_at)
+  return {
+    key: `res-${r.id}`,
+    kind: r.status === 'datang' ? 'datang' : 'reservasi',
+    table: r.table_id,
+    start,
+    end: start + r.duration_min * 60000,
+    title: r.name,
+    sub: `${r.pax} orang${r.dp_status === 'dibayar' ? ', DP' : ''}`,
+  }
+}
+const slots = computed<Slot[]>(() => {
+  const isToday = day.value === today.value
+  const live = isToday ? tables.value.filter(t => t.session_id).map(liveSlot) : []
+  // Reservasi yang tamunya sedang main sudah terwakili oleh blok mejanya.
+  const booked = (reservations.value ?? []).filter(r => r.status === 'aktif' || r.status === 'datang').map(bookedSlot)
+    .filter(s => s.kind !== 'datang' || !live.some(l => l.table === s.table && l.start < s.end && l.end > s.start))
+  const queued = isToday
+    ? forecast.value.map((f): Slot => ({ key: `antri-${f.guest.id}`, kind: 'antrian', table: f.table, start: f.start, end: f.end, title: `${waiting.value.findIndex(w => w.id === f.guest.id) + 1}. ${f.guest.name}`, sub: `${f.guest.pax} orang` }))
+    : []
+  return [...live, ...booked, ...queued]
+})
+const openId = ref(0)
+const opened = computed(() => fetched.value?.find(r => r.id === openId.value))
+function openRes(id: number): void {
+  err.value = ''
+  openId.value = id
+}
+function pickSlot(key: string): void {
+  const [kind, id] = key.split('-')
+  if (kind === 'res') {
+    openRes(Number(id))
+  }
+  else if (kind === 'antri') {
+    setTab('antrian')
+  }
+  else {
+    const bill = tables.value.find(t => t.id === Number(id))?.bill_id
+    if (bill) {
+      void navigateTo(`/pos/tagihan/${bill}`)
+    }
+  }
+}
+function createAt(table: number | null, at: number): void {
+  openNew({ ...wib(at), table_id: table ?? '' })
+}
+
+// Tamu datang: buka meja atas nama reservasi, supaya DP-nya ikut ke tagihan.
+const arriving = ref<Reservation | null>(null)
+const arriveTable = ref<number | ''>('')
+function openArrive(r: Reservation): void {
+  err.value = ''
+  arriving.value = r
+  arriveTable.value = free.value.find(t => t.id === r.table_id)?.id ?? ''
+}
+async function startReserved(): Promise<void> {
+  const r = arriving.value
+  if (!r || !arriveTable.value) {
+    return
+  }
+  err.value = ''
+  try {
+    const name = r.name.slice(0, 40)
+    const x = await post<{ bill_id: number }>(`/pos/tables/${arriveTable.value}/start`, { guest_name: name, label: name, member_id: r.member_id ?? undefined, reservation_id: r.id })
+    await navigateTo(`/pos/tagihan/${x.bill_id}`)
+  }
+  catch (e) {
+    err.value = (e as Error).message
+    await reloadBoard()
+  }
+}
 
 function setTab(k: 'reservasi' | 'antrian'): void {
   void router.replace({ query: k === 'reservasi' ? {} : { tab: k } })
 }
-async function run(fn: () => Promise<unknown>, _ok?: string): Promise<boolean> {
+async function run(fn: () => Promise<unknown>): Promise<boolean> {
   err.value = ''
   try {
     await fn()
@@ -111,7 +201,12 @@ const pick = ref(false)
 function blank(): NonNullable<typeof edit.value> {
   return { name: '', phone: '', date: day.value, time: '19:00', duration_min: 180, pax: 4, table_id: '', note: '', member_id: null }
 }
+function openNew(at: Partial<NonNullable<typeof edit.value>> = {}): void {
+  err.value = ''
+  edit.value = { ...blank(), ...at }
+}
 function openEdit(r: Reservation): void {
+  err.value = ''
   const w = wib(parseServerTime(r.start_at))
   edit.value = { id: r.id, name: r.name, phone: r.phone ?? '', date: w.date, time: w.time, duration_min: r.duration_min, pax: r.pax, table_id: r.table_id ?? '', note: r.note ?? '', member_id: r.member_id }
 }
@@ -123,7 +218,7 @@ function takeMember(m: MemberRow): void {
 }
 async function saveRes(): Promise<void> {
   const e = edit.value
-  if (e && await run(() => post('/pos/reservations', { ...e, phone: e.phone || undefined, note: e.note || undefined, table_id: e.table_id || undefined, member_id: e.member_id ?? undefined }), 'Reservasi disimpan')) {
+  if (e && await run(() => post('/pos/reservations', { ...e, phone: e.phone || undefined, note: e.note || undefined, table_id: e.table_id || undefined, member_id: e.member_id ?? undefined }))) {
     edit.value = null
   }
 }
@@ -140,13 +235,13 @@ function openDp(r: Reservation, mode: 'bayar' | 'akhir'): void {
 }
 async function payDp(): Promise<void> {
   const d = dp.value
-  if (d && await run(() => post(`/pos/reservations/${d.r.id}/dp`, { amount: d.amount, method: d.method }), 'DP dicatat')) {
+  if (d && await run(() => post(`/pos/reservations/${d.r.id}/dp`, { amount: d.amount, method: d.method }))) {
     dp.value = null
   }
 }
 async function endDp(action: 'hangus' | 'kembalikan', method?: 'tunai' | 'bank'): Promise<void> {
   const d = dp.value
-  if (d && await run(() => post(`/pos/reservations/${d.r.id}/dp`, { action, method }), action === 'hangus' ? 'DP hangus' : 'DP dikembalikan')) {
+  if (d && await run(() => post(`/pos/reservations/${d.r.id}/dp`, { action, method }))) {
     dp.value = null
   }
 }
@@ -158,7 +253,7 @@ const finished = computed(() => (queue.value?.rows ?? []).filter(r => !['menungg
 const addQueue = () => run(async () => {
   await post('/pos/queue', { name: f.name, phone: f.phone || undefined, pax: f.pax, type_id: f.type_id || undefined })
   Object.assign(f, { name: '', phone: '' })
-}, 'Masuk antrian')
+})
 const queueStatus = (r: QueueRow, status: string) => run(() => post(`/pos/queue/${r.id}/status`, { status }))
 async function seat(r: QueueRow, e: Event): Promise<void> {
   const el = e.target as HTMLSelectElement
@@ -175,6 +270,10 @@ async function seat(r: QueueRow, e: Event): Promise<void> {
   catch (e) {
     err.value = (e as Error).message
   }
+}
+const guess = (r: QueueRow): string => {
+  const f = forecast.value.find(x => x.guest.id === r.id)
+  return f ? `, perkiraan ${f.start <= now.value ? 'bisa sekarang' : `jam ${jam(f.start)}`} di ${tables.value.find(t => t.id === f.table)?.name}` : ''
 }
 const waitMin = (r: QueueRow): number => Math.max(0, Math.round((now.value - parseServerTime(r.created_at)) / 60000))
 </script>
@@ -205,36 +304,66 @@ const waitMin = (r: QueueRow): number => Math.max(0, Math.round((now.value - par
     <div v-if="tab === 'reservasi'">
       <KitErr :msg="err" />
       <div class="flex flex-wrap items-center gap-2 mb-4">
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            class="btn btn-soft !px-2.5 h-11"
+            aria-label="Sebelumnya"
+            @click="day = addDay(day, -days)"
+          >
+            <UIcon
+              name="i-lucide-chevron-left"
+              class="size-5"
+            />
+          </button>
+          <input
+            :value="day"
+            aria-label="Tanggal"
+            type="date"
+            class="field h-11 !py-1.5"
+            @change="pickDay"
+          >
+          <button
+            type="button"
+            class="btn btn-soft !px-2.5 h-11"
+            aria-label="Berikutnya"
+            @click="day = addDay(day, days)"
+          >
+            <UIcon
+              name="i-lucide-chevron-right"
+              class="size-5"
+            />
+          </button>
+        </div>
         <button
-          v-for="n in [0, 1, 2]"
-          :key="n"
           type="button"
-          class="btn py-1.5 text-sm"
-          :class="day === addDay(todayKey(), n) && days === 1 ? 'btn-main' : 'btn-soft'"
-          @click="day = addDay(todayKey(), n); days = 1"
+          class="btn btn-soft h-11 text-sm"
+          :disabled="day === today"
+          @click="day = today"
         >
-          {{ ['Hari ini', 'Besok', 'Lusa'][n] }}
+          Hari ini
         </button>
+        <div
+          class="flex gap-1"
+          role="group"
+          aria-label="Tampilan"
+        >
+          <button
+            v-for="[k, l] in VIEWS"
+            :key="k"
+            type="button"
+            class="btn h-11 text-sm"
+            :class="view === k ? 'bg-felt text-tile' : 'btn-soft'"
+            :aria-pressed="view === k"
+            @click="view = k"
+          >
+            {{ l }}
+          </button>
+        </div>
         <button
           type="button"
-          class="btn py-1.5 text-sm"
-          :class="days === 7 ? 'btn-main' : 'btn-soft'"
-          @click="day = todayKey(); days = 7"
-        >
-          7 hari
-        </button>
-        <input
-          v-model="day"
-          aria-label="Tanggal"
-          type="date"
-          class="field !w-auto !py-1.5"
-          @change="days = 1"
-        >
-        <span class="flex-1" />
-        <button
-          type="button"
-          class="btn btn-main"
-          @click="edit = blank()"
+          class="btn btn-main h-11 sm:ml-auto"
+          @click="openNew()"
         >
           <UIcon
             name="i-lucide-calendar-plus"
@@ -242,281 +371,315 @@ const waitMin = (r: QueueRow): number => Math.max(0, Math.round((now.value - par
           /> Reservasi baru
         </button>
       </div>
-
-      <section
-        v-for="[d, list] in byDay"
-        :key="d"
-        class="mb-5"
+      <h2
+        v-if="view !== 'minggu'"
+        class="font-bold text-lg mb-2"
       >
-        <h2
-          v-if="days > 1"
-          class="font-bold mb-2"
-        >
-          {{ dayTitle(d) }}
-        </h2>
-        <div class="space-y-2">
-          <div
-            v-for="r in list"
-            :key="r.id"
-            class="bg-white rounded-2xl p-3 flex flex-wrap items-center gap-3"
-            :class="r.status === 'batal' ? 'opacity-55' : ''"
+        {{ dayTitle(day) }}
+      </h2>
+
+      <template v-if="view === 'kalender'">
+        <PosTimeline
+          :day="day"
+          :cutoff="cutoff"
+          :tables="tables"
+          :slots="slots"
+          :now="now"
+          @pick="pickSlot"
+          @create="createAt"
+        />
+        <p class="text-xs mt-3 text-ink/70">
+          Klik bagian kosong untuk membuat reservasi di meja dan jam itu. Klik blok kuning untuk mengubah, mencatat DP, atau saat tamunya datang.
+        </p>
+      </template>
+
+      <div
+        v-else-if="view === 'minggu'"
+        class="scroll-thin overflow-x-auto bg-white rounded-2xl"
+      >
+        <div class="grid grid-cols-7 min-w-[980px] divide-x divide-line">
+          <section
+            v-for="d in week"
+            :key="d.key"
+            class="min-h-80 min-w-0"
           >
-            <div class="font-display text-2xl font-extrabold num w-20">
-              {{ jam(r.start_at) }}
-            </div>
-            <div class="flex-1 min-w-48">
-              <p class="font-bold">
-                {{ r.name }}{{ r.nickname ? ` (${r.nickname})` : '' }}, {{ r.pax }} orang
-              </p>
-              <p class="text-sm text-ink/70">
-                {{ r.table_name || 'Meja belum ditentukan' }}, {{ Math.round(r.duration_min / 6) / 10 }} jam{{ r.note ? `. ${r.note}` : '' }}
-              </p>
-              <div class="flex gap-1.5 mt-1">
-                <KitPill :tone="STATUS[r.status]?.[1] ?? 'soft'">
-                  {{ STATUS[r.status]?.[0] ?? r.status }}
-                </KitPill>
-                <KitPill
-                  v-if="r.dp_status !== 'tidak'"
-                  :tone="r.dp_status === 'dibayar' ? 'felt' : 'soft'"
-                >
-                  {{ DP[r.dp_status] }} {{ rupiah(r.dp_amount) }}
-                </KitPill>
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <a
-                v-if="r.phone"
-                class="btn btn-soft py-1.5"
-                target="_blank"
-                rel="noreferrer"
-                :href="reminder(r)"
+            <button
+              type="button"
+              class="w-full px-3 py-2.5 text-left border-b border-line hover:bg-pos"
+              :class="d.key === today ? 'bg-gold/25' : ''"
+              @click="day = d.key; view = 'kalender'"
+            >
+              <b class="block text-sm">{{ dayTitle(d.key) }}</b>
+              <span class="text-xs text-ink/70">{{ d.list.length ? `${d.list.length} reservasi` : 'Kosong' }}</span>
+            </button>
+            <ul class="p-1.5 space-y-1.5">
+              <li
+                v-for="r in d.list"
+                :key="r.id"
               >
-                <UIcon
-                  name="i-lucide-message-circle"
-                  class="size-4"
-                /> WA
-              </a>
-              <button
-                v-if="money && r.status === 'aktif' && r.dp_status === 'tidak'"
-                type="button"
-                class="btn btn-soft py-1.5"
-                @click="openDp(r, 'bayar')"
-              >
-                <UIcon
-                  name="i-lucide-wallet"
-                  class="size-4"
-                /> Catat DP
-              </button>
-              <button
-                v-if="money && r.dp_status === 'dibayar' && r.status !== 'datang'"
-                type="button"
-                class="btn btn-soft py-1.5"
-                @click="openDp(r, 'akhir')"
-              >
-                Urus DP
-              </button>
-              <template v-if="r.status === 'aktif'">
                 <button
                   type="button"
-                  class="btn btn-soft py-1.5"
-                  @click="openEdit(r)"
+                  class="w-full rounded-lg px-2 py-1.5 text-left text-xs"
+                  :class="r.status === 'aktif' ? 'bg-gold' : r.status === 'datang' ? 'bg-[#d3ebda]' : 'bg-pos line-through'"
+                  @click="openRes(r.id)"
                 >
-                  Ubah
+                  <b class="num">{{ jam(r.start_at) }}</b> {{ r.name }}
+                  <span class="block">{{ r.table_name || 'Belum ada meja' }}, {{ r.pax }} orang</span>
                 </button>
-                <button
-                  type="button"
-                  class="btn btn-soft py-1.5"
-                  @click="resStatus(r, 'tidak_datang')"
-                >
-                  Tidak datang
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-soft py-1.5"
-                  @click="resStatus(r, 'batal')"
-                >
-                  Batal
-                </button>
-              </template>
-              <button
-                v-if="r.status === 'batal' || r.status === 'tidak_datang'"
-                type="button"
-                class="btn btn-soft py-1.5"
-                @click="resStatus(r, 'aktif')"
-              >
-                Aktifkan lagi
-              </button>
-            </div>
-          </div>
+              </li>
+            </ul>
+          </section>
         </div>
-      </section>
-      <KitEmpty v-if="reservations && !reservations.length">
-        Belum ada reservasi di tanggal ini.
-        <template #action>
-          <button
-            type="button"
-            class="btn btn-main"
-            @click="edit = blank()"
-          >
-            Buat reservasi
-          </button>
-        </template>
-      </KitEmpty>
-      <p class="text-xs mt-4 text-ink/70">
-        Meja yang direservasi muncul di halaman Meja satu jam sebelumnya. Tekan Mulai di meja itu saat tamu datang, statusnya otomatis jadi Sudah datang dan DP bisa dipakai saat bayar.
-      </p>
+      </div>
+
+      <template v-else>
+        <div class="space-y-2">
+          <PosReservationCard
+            v-for="r in reservations ?? []"
+            :key="r.id"
+            class="bg-white"
+            :r="r"
+            :money="money"
+            :remind="reminder(r)"
+            @dp="openDp(r, $event)"
+            @edit="openEdit(r)"
+            @status="resStatus(r, $event)"
+            @arrive="openArrive(r)"
+          />
+        </div>
+        <KitEmpty v-if="reservations && !reservations.length">
+          Belum ada reservasi di tanggal ini.
+        </KitEmpty>
+      </template>
     </div>
 
     <div
       v-else-if="queue"
-      class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start"
+      class="space-y-5"
     >
-      <section>
-        <KitErr :msg="err" />
-        <p class="mb-3 text-sm rounded-xl bg-white p-3">
-          <b v-if="queue.free">{{ queue.free }} meja kosong sekarang.</b>
-          <template v-else>
-            Semua meja terpakai. Perkiraan meja berikutnya kosong <b>{{ queue.next_free ? jam(queue.next_free * 1000) : '-' }}</b>{{ queue.ends.length > 1 ? `, lalu ${queue.ends.slice(1, 4).map(x => jam(x * 1000)).join(', ')}` : '' }}.
-          </template>
-        </p>
-        <KitEmpty v-if="!waiting.length">
-          Tidak ada tamu yang antre.
-        </KitEmpty>
-        <ol class="space-y-2">
-          <li
-            v-for="(r, i) in waiting"
-            :key="r.id"
-            class="rounded-2xl p-3 flex flex-wrap items-center gap-3"
-            :class="r.status === 'dipanggil' ? 'bg-gold' : 'bg-white'"
-          >
-            <span class="size-10 rounded-full bg-felt text-tile grid place-items-center font-display text-xl font-extrabold">{{ i + 1 }}</span>
-            <div class="flex-1 min-w-40">
-              <p class="font-bold">
-                {{ r.name }}, {{ r.pax }} orang
-              </p>
-              <p class="text-sm text-ink/70">
-                {{ r.type_name || 'Meja apa saja' }}, antre {{ waitMin(r) }} menit{{ r.status === 'dipanggil' ? ', sudah dipanggil' : '' }}
-              </p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <a
-                v-if="r.phone"
-                class="btn btn-soft py-1.5"
-                target="_blank"
-                rel="noreferrer"
-                :href="`https://wa.me/${wa(r.phone)}?text=${encodeURIComponent(`Halo ${r.name}, meja mahjong untuk ${r.pax} orang sudah siap. Silakan ke kasir.`)}`"
-              >
-                <UIcon
-                  name="i-lucide-message-circle"
-                  class="size-[15px]"
-                /> Panggil lewat WA
-              </a>
-              <button
-                v-if="r.status === 'menunggu'"
-                type="button"
-                class="btn btn-soft py-1.5"
-                @click="queueStatus(r, 'dipanggil')"
-              >
-                Tandai dipanggil
-              </button>
-              <select
-                v-if="free.length"
-                aria-label="Dudukkan di meja"
-                class="field !w-auto !py-1.5"
-                @change="seat(r, $event)"
-              >
-                <option value="">
-                  Dudukkan di...
-                </option>
-                <option
-                  v-for="t in free.filter(x => !r.type_id || x.type_id === r.type_id)"
-                  :key="t.id"
-                  :value="t.id"
-                >
-                  {{ t.name }}
-                </option>
-              </select>
-              <button
-                type="button"
-                class="btn btn-soft py-1.5"
-                @click="queueStatus(r, 'batal')"
-              >
-                Batal
-              </button>
-            </div>
-          </li>
-        </ol>
-        <details
-          v-if="finished.length"
-          class="mt-4"
-        >
-          <summary class="text-sm font-semibold cursor-pointer">
-            Selesai hari ini ({{ finished.length }})
-          </summary>
-          <ul class="text-sm mt-2">
+      <div
+        class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start"
+      >
+        <section>
+          <KitErr :msg="err" />
+          <p class="mb-3 text-sm rounded-xl bg-white p-3">
+            <b v-if="queue.free">{{ queue.free }} meja kosong sekarang.</b>
+            <template v-else>
+              Semua meja terpakai. Perkiraan meja berikutnya kosong <b>{{ queue.next_free ? jam(queue.next_free * 1000) : '-' }}</b>{{ queue.ends.length > 1 ? `, lalu ${queue.ends.slice(1, 4).map(x => jam(x * 1000)).join(', ')}` : '' }}.
+            </template>
+          </p>
+          <KitEmpty v-if="!waiting.length">
+            Tidak ada tamu yang antre.
+          </KitEmpty>
+          <ol class="space-y-2">
             <li
-              v-for="r in finished"
+              v-for="(r, i) in waiting"
               :key="r.id"
-              class="py-1"
+              class="rounded-2xl p-3 flex flex-wrap items-center gap-3"
+              :class="r.status === 'dipanggil' ? 'bg-gold' : 'bg-white'"
             >
-              {{ r.name }}, {{ r.pax }} orang: {{ r.status === 'duduk' ? `duduk di ${r.table_name || 'meja'}` : 'batal' }}
+              <span class="size-10 rounded-full bg-felt text-tile grid place-items-center font-display text-xl font-extrabold">{{ i + 1 }}</span>
+              <div class="flex-1 min-w-40">
+                <p class="font-bold">
+                  {{ r.name }}, {{ r.pax }} orang
+                </p>
+                <p class="text-sm text-ink/70">
+                  {{ r.type_name || 'Meja apa saja' }}, antre {{ waitMin(r) }} menit{{ guess(r) }}{{ r.status === 'dipanggil' ? ', sudah dipanggil' : '' }}
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <a
+                  v-if="r.phone"
+                  class="btn btn-soft py-1.5"
+                  target="_blank"
+                  rel="noreferrer"
+                  :href="`https://wa.me/${wa(r.phone)}?text=${encodeURIComponent(`Halo ${r.name}, meja mahjong untuk ${r.pax} orang sudah siap. Silakan ke kasir.`)}`"
+                >
+                  <UIcon
+                    name="i-lucide-message-circle"
+                    class="size-[15px]"
+                  /> Panggil lewat WA
+                </a>
+                <button
+                  v-if="r.status === 'menunggu'"
+                  type="button"
+                  class="btn btn-soft py-1.5"
+                  @click="queueStatus(r, 'dipanggil')"
+                >
+                  Tandai dipanggil
+                </button>
+                <select
+                  v-if="free.length"
+                  aria-label="Dudukkan di meja"
+                  class="field !w-auto !py-1.5"
+                  @change="seat(r, $event)"
+                >
+                  <option value="">
+                    Dudukkan di...
+                  </option>
+                  <option
+                    v-for="t in free.filter(x => !r.type_id || x.type_id === r.type_id)"
+                    :key="t.id"
+                    :value="t.id"
+                  >
+                    {{ t.name }}
+                  </option>
+                </select>
+                <button
+                  type="button"
+                  class="btn btn-soft py-1.5"
+                  @click="queueStatus(r, 'batal')"
+                >
+                  Batal
+                </button>
+              </div>
             </li>
-          </ul>
-        </details>
-      </section>
-      <aside class="bg-white rounded-2xl p-5 space-y-4">
-        <h2 class="text-lg font-bold">
-          Tambah ke antrian
-        </h2>
-        <KitField label="Nama">
-          <input
-            v-model="f.name"
-            class="field"
+          </ol>
+          <details
+            v-if="finished.length"
+            class="mt-4"
           >
-        </KitField>
-        <KitField label="Nomor WhatsApp (opsional)">
-          <input
-            v-model="f.phone"
-            class="field num"
-            inputmode="tel"
-          >
-        </KitField>
-        <div class="grid grid-cols-2 gap-2">
-          <KitField label="Orang">
+            <summary class="text-sm font-semibold cursor-pointer">
+              Selesai hari ini ({{ finished.length }})
+            </summary>
+            <ul class="text-sm mt-2">
+              <li
+                v-for="r in finished"
+                :key="r.id"
+                class="py-1"
+              >
+                {{ r.name }}, {{ r.pax }} orang: {{ r.status === 'duduk' ? `duduk di ${r.table_name || 'meja'}` : 'batal' }}
+              </li>
+            </ul>
+          </details>
+        </section>
+        <aside class="bg-white rounded-2xl p-5 space-y-4">
+          <h2 class="text-lg font-bold">
+            Tambah ke antrian
+          </h2>
+          <KitField label="Nama">
             <input
-              v-model.number="f.pax"
-              class="field num"
-              inputmode="numeric"
-            >
-          </KitField>
-          <KitField label="Jenis meja">
-            <select
-              v-model="f.type_id"
+              v-model="f.name"
               class="field"
             >
-              <option value="">
-                Apa saja
-              </option>
-              <option
-                v-for="x in types"
-                :key="x.id"
-                :value="x.id"
-              >
-                {{ x.name }}
-              </option>
-            </select>
           </KitField>
-        </div>
+          <KitField label="Nomor WhatsApp (opsional)">
+            <input
+              v-model="f.phone"
+              class="field num"
+              inputmode="tel"
+            >
+          </KitField>
+          <div class="grid grid-cols-2 gap-2">
+            <KitField label="Orang">
+              <input
+                v-model.number="f.pax"
+                class="field num"
+                inputmode="numeric"
+              >
+            </KitField>
+            <KitField label="Jenis meja">
+              <select
+                v-model="f.type_id"
+                class="field"
+              >
+                <option value="">
+                  Apa saja
+                </option>
+                <option
+                  v-for="x in types"
+                  :key="x.id"
+                  :value="x.id"
+                >
+                  {{ x.name }}
+                </option>
+              </select>
+            </KitField>
+          </div>
+          <button
+            type="button"
+            class="btn btn-main w-full"
+            :disabled="f.name.length < 2"
+            @click="addQueue"
+          >
+            Masukkan antrian
+          </button>
+        </aside>
+      </div>
+      <section>
+        <h2 class="font-bold text-lg mb-2">
+          Jadwal meja hari ini
+        </h2>
+        <PosTimeline
+          :day="day"
+          :cutoff="cutoff"
+          :tables="tables"
+          :slots="slots"
+          :now="now"
+          @pick="pickSlot"
+          @create="createAt"
+        />
+        <p class="text-xs mt-3 text-ink/70">
+          Kotak putus-putus adalah perkiraan giliran tamu, dengan anggapan main {{ QUEUE_HOURS }} jam. Meja jam terbuka tidak ikut dihitung karena selesainya tidak diketahui.
+        </p>
+      </section>
+    </div>
+
+    <KitModal
+      v-if="opened && !edit && !dp && !arriving"
+      title="Reservasi"
+      @close="openId = 0"
+    >
+      <KitErr :msg="err" />
+      <PosReservationCard
+        class="!p-0"
+        :r="opened"
+        :money="money"
+        :remind="reminder(opened)"
+        @dp="openDp(opened, $event)"
+        @edit="openEdit(opened)"
+        @status="resStatus(opened, $event)"
+        @arrive="openArrive(opened)"
+      />
+    </KitModal>
+
+    <KitModal
+      v-if="arriving"
+      :title="`${arriving.name} datang`"
+      @close="arriving = null"
+    >
+      <KitErr :msg="err" />
+      <div class="space-y-3">
+        <KitField label="Meja">
+          <select
+            v-model="arriveTable"
+            class="field"
+          >
+            <option value="">
+              Pilih meja kosong
+            </option>
+            <option
+              v-for="t in free"
+              :key="t.id"
+              :value="t.id"
+            >
+              {{ t.name }}, {{ t.type_name }}
+            </option>
+          </select>
+        </KitField>
+        <p class="text-sm">
+          Waktu dihitung mulai sekarang dengan jam terbuka.{{ arriving.dp_status === 'dibayar' ? ` DP ${rupiah(arriving.dp_amount)} otomatis dipotong saat bayar.` : '' }} Kalau tamu mau jam tetap atau paket, tekan Mulai di halaman Meja.
+        </p>
         <button
           type="button"
           class="btn btn-main w-full"
-          :disabled="f.name.length < 2"
-          @click="addQueue"
+          :disabled="!arriveTable"
+          @click="startReserved"
         >
-          Masukkan antrian
+          Mulai meja
         </button>
-      </aside>
-    </div>
+      </div>
+    </KitModal>
 
     <KitModal
       v-if="edit"

@@ -1,2 +1,3 @@
 # Positif palsu ZAP yang sudah diperiksa: id_plugin<TAB>regex alamat<TAB>alasan. Hanya instance yang cocok yang diabaikan; plugin tetap aktif untuk alamat lain.
 40018	/api/v1/play/order$	SQL Injection palsu: kode meja dicari lewat query builder dengan binding (GameService::tableByCode), product_id divalidasi integer lalu di-cast. Varian AND/OR sama-sama dijawab 404 "Kode meja tidak dikenal", jadi ZAP salah membaca kesamaan respons sebagai manipulasi. Diperiksa 2026-12-07.
+40018	/api/v1/play/call$	SQL Injection palsu: kode meja lewat query builder dengan binding (GameService::tableByCode). Varian AND benar, AND salah, dan OR sama-sama dijawab 404 "Kode meja tidak dikenal" dengan isi yang sama. Diperiksa 2026-12-14.

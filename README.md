@@ -12,7 +12,8 @@ Domain: <https://huhuhahamahjonghouse.com> (hosting cPanel Rumahweb).
     terbuka, jam tetap dengan alarm, paket, happy hour otomatis, panggilan dari meja), Pesanan dan dapur, Reservasi
     dan antrian, Game dan skor, Member, Acara, Tutup hari.
   - **Uang dan laporan:** Laporan, Pembukuan, Perlu dicek (diskon besar, pembatalan, selisih laci, pola menang tidak biasa).
-  - **Atur venue:** Harga dan paket, Menu dan stok, Tetangga, Loyalty dan voucher, Staf dan absen, Pengaturan.
+  - **Atur venue:** Harga dan paket, Menu dan stok, Tetangga, Loyalty dan voucher, Staf, Pengaturan.
+  - **Bantuan:** Panduan pemakaian menurut peran (isinya di `web/app/utils/guide.ts`).
 - `/m/<kode>` halaman meja di HP pemain: duduk, catat hand, kong, penalti, pesan menu, lihat tagihan, panggil staf.
 - `/` profil pemain, `/kartu` kartu member (deposit, jam main, voucher, tukar poin), `/ranking`, `/acara`,
   `/aturan` (Poin 108 PB ORAMA), `/tv` papan skor, `/p/<nama>` profil publik, `/k/<kode>` tujuan tag NFC.

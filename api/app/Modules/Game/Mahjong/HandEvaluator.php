@@ -54,17 +54,10 @@ final class HandEvaluator
 
         $add = function (array $picks, string $form) use (&$candidates, $base, $ctx, $jokers, $flowers, $hasHonor): void {
             $all = array_replace($picks, $base);
-            if (! empty($ctx['selfDrawn'])) {
-                $all[17] = 1;
+            if (! empty($ctx['concealed'])) {
+                $all[18] = 1;
             }
-            $closedForm = $form === 'pairs' || $form === 'orphans' || ! empty($picks[15]);
-            if (! empty($ctx['concealed']) && ! $closedForm) {
-                if (! empty($ctx['selfDrawn'])) {
-                    $all[19] = 1;
-                } else {
-                    $all[18] = 1;
-                }
-            }
+            $all = Scoring::withWinType($all, ! empty($ctx['selfDrawn']));
             if ($jokers > 0) {
                 $all[25] = $jokers;
             } else {
@@ -77,17 +70,23 @@ final class HandEvaluator
             $candidates[] = [...$score, 'picks' => $all, 'form' => $form];
         };
 
+        $standard = [];
+        foreach (Decomposer::run($counts, $jokers, $quads) as $d) {
+            $standard[] = self::structurePicks($d, $real, $counts, $jokers, $ctx);
+        }
         if ($quads === 0) {
             $pairs = self::sevenPairs($counts, $jokers);
             if ($pairs !== null) {
-                $add([7 => 1] + self::flushPicks($real, $pairs['honorsOnly']), 'pairs');
+                // Pasangan yang juga terbaca sebagai empat deret (223344 667788 99) ikut dapat 4 Deret Urut.
+                $runs = array_filter($standard, fn (array $p): bool => ! empty($p[1])) === [] ? [] : [1 => 1];
+                $add([7 => 1] + $runs + self::flushPicks($real, $pairs['honorsOnly']), 'pairs');
             }
             if (self::thirteenOrphans($counts, $jokers)) {
-                $add([14 => 1, 5 => 1], 'orphans');
+                $add([14 => 1], 'orphans');
             }
         }
-        foreach (Decomposer::run($counts, $jokers, $quads) as $d) {
-            $add(self::structurePicks($d, $real, $counts, $jokers, $ctx), 'standard');
+        foreach ($standard as $picks) {
+            $add($picks, 'standard');
         }
 
         if ($candidates === []) {

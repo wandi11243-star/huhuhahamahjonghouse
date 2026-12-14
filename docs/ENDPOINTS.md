@@ -85,9 +85,6 @@ Bentuk respons berubah: `{"data": ...}` untuk sukses dan `{"error": {"code","mes
 | POST | `/pos/shifts/open` | `/api/v1/pos/shifts/open` | kasir | Ops/Shift open |
 | POST | `/pos/shifts/close` | `/api/v1/pos/shifts/close` | kasir | Ops/Shift close |
 | GET | `/pos/shifts` | `/api/v1/pos/shifts` | owner | Ops/Shift index |
-| GET | `/pos/attendance` | `/api/v1/pos/attendance` | staf | Ops/Shift attendance |
-| POST | `/pos/attendance/clock` | `/api/v1/pos/attendance/clock` | staf | Ops/Shift clock |
-| GET | `/pos/attendance/summary` | `/api/v1/pos/attendance/summary` | owner | Ops/Shift summary |
 | POST | `/play/call` | `/api/v1/play/call` | publik | Ops/Order call |
 | POST | `/pos/calls/{}/done` | `/api/v1/pos/calls/{call}/done` | staf | Ops/Order callDone |
 | GET | `/play/menu` | `/api/v1/play/menu` | publik | Ops/Order menu |

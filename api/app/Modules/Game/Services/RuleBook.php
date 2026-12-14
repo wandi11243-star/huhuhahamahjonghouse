@@ -22,6 +22,10 @@ final class RuleBook
             'name' => 'Poin 108 PB ORAMA', 'short' => 'Poin 108 · min 5 poin', 'faan' => true, 'manual' => false,
             'summary' => 'Semua poin kombinasi dijumlah, minimal 5 poin untuk menang. Menang sendiri: pemenang 8× poin. Makan buangan: pemenang 6×, pembuang 0, dua pemain lain 1×. Skor hanya bertambah.',
         ],
+        'orama108_pemula' => [
+            'name' => 'Poin 108 pemula', 'short' => 'Poin 108 · tanpa minimum', 'faan' => true, 'manual' => false,
+            'summary' => 'Sama dengan Poin 108 PB ORAMA, tetapi boleh menang dengan poin berapa pun. Untuk pemain baru. Menang sendiri: pemenang 8× poin. Makan buangan: pemenang 6×, pembuang 0, dua pemain lain 1×. Skor hanya bertambah.',
+        ],
         'hk18' => [
             'name' => 'HK New 18 ½ pedas', 'short' => 'HK New 18 · min 3 faan', 'faan' => true, 'manual' => false,
             'summary' => 'Minimal 3 faan, maksimal 13. Poin setengah pedas: 3 faan = 8, 5 faan = 24, 13 faan = 384. Tarik sendiri: tiap pemain lain bayar 1×. Makan buangan: pembuang 2×, dua lainnya 1×. Dealer (Timur) selalu bayar dan terima 2×.',

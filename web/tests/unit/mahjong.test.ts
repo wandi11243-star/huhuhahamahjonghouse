@@ -62,6 +62,10 @@ describe('combo yang dipakai server', () => {
     expect(effectivePicks('orama108', { 1: 1 }, true, false)).toEqual({ 1: 1, 17: 1 })
     expect(effectivePicks('orama108', { 19: 1 }, true, false)).toEqual({ 19: 1 })
     expect(effectivePicks('orama108', { 17: 1, 19: 1, 3: 9 }, false, false)).toEqual({ 3: 8 })
+    // Tujuh Pasangan, 13 Pusaka, dan 9 Pintu pasti tertutup; tertutup dan tarik sendiri jadi no. 19.
+    expect(effectivePicks('orama108_pemula', { 7: 1 }, false, false)).toEqual({ 7: 1, 18: 1 })
+    expect(effectivePicks('orama108', { 14: 1 }, true, false)).toEqual({ 14: 1, 19: 1 })
+    expect(effectivePicks('orama108', { 3: 1, 18: 1 }, true, false)).toEqual({ 3: 1, 19: 1 })
   })
 
   it('batas faan hanya untuk HK', () => {

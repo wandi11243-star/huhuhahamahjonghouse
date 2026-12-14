@@ -9,7 +9,7 @@ import type { Picks } from '~/utils/mahjong'
 definePageMeta({ layout: 'player' })
 
 /** Aturan yang punya hitungan faan. Bawaan: aturan utama venue. */
-const CHOICES = ['hk18', 'orama108'] as const
+const CHOICES = ['hk18', 'orama108', 'orama108_pemula'] as const
 type Choice = typeof CHOICES[number]
 const route = useRoute()
 const fromQuery = CHOICES.find(c => c === route.query.r)
@@ -90,7 +90,7 @@ function reset(): void {
       Kalkulator faan
     </h1>
     <p class="text-sm text-tile/80">
-      Aturan {{ rule.name }}, minimal {{ rule.minFaan }} {{ unit }} untuk menang.
+      Aturan {{ rule.name }}, {{ rule.minFaan ? `minimal ${rule.minFaan} ${unit} untuk menang` : 'tanpa minimum' }}.
       <NuxtLink
         :to="`/aturan?r=${key}`"
         class="underline"

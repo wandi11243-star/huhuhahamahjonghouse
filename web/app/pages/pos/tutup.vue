@@ -51,6 +51,7 @@ const history = ref<CloseRow[]>([])
 const blank = (): Record<Method, string> => ({ tunai: '', qris: '', transfer: '', edc: '' })
 const typed = ref(blank())
 const note = ref('')
+const handover = ref(false)
 const err = ref('')
 const msg = ref('')
 
@@ -218,6 +219,29 @@ const printNow = (): void => {
             v-if="day === today && !closed && !myShift"
             @changed="load"
           />
+          <section
+            v-else-if="day === today && !closed"
+            class="bg-white rounded-2xl p-4"
+          >
+            <button
+              type="button"
+              class="flex w-full items-center justify-between font-semibold"
+              :aria-expanded="handover"
+              @click="handover = !handover"
+            >
+              Ganti kasir di tengah hari
+              <UIcon
+                :name="handover ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+                class="size-5"
+              />
+            </button>
+            <template v-if="handover">
+              <p class="text-sm my-2">
+                Tutup shiftmu di sini, lalu kasir berikutnya membuka shift sendiri. Untuk akhir hari tidak perlu, shift ikut ditutup saat tutup kasir.
+              </p>
+              <PosShiftCard @changed="load" />
+            </template>
+          </section>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div
               v-for="[k, v, sub, cls] in ([

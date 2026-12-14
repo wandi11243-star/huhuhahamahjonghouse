@@ -49,7 +49,7 @@ class ReservationController extends Controller
         /** @var Staff $staff */
         $staff = $request->user('staff');
         $amount = $request->validated('amount');
-        $this->reservations->dp($reservation, $amount === null ? null : (int) $amount, (string) $request->validated('method', 'tunai'), $request->validated('action'), $staff);
+        $this->reservations->dp($reservation, $amount === null ? null : (int) $amount, (string) ($request->validated('method') ?? 'tunai'), $request->validated('action'), $staff);
 
         return ApiResponse::ok(['saved' => true]);
     }

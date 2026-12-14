@@ -1,5 +1,5 @@
 {
- "note": "Dibuat dari shared/mahjong.js aplikasi lama (ada di riwayat git, commit 053d66d). PHP (Pest) dan TS (Vitest) harus sama persis. Kasus hk18 (HK New 18 setengah pedas) ditambahkan dari panduan aturan venue di huhu.tilerank.id.",
+ "note": "Dibuat dari shared/mahjong.js aplikasi lama (ada di riwayat git, commit 053d66d). PHP (Pest) dan TS (Vitest) harus sama persis. Kasus hk18 (HK New 18 setengah pedas) ditambahkan dari panduan aturan venue di huhu.tilerank.id. Tangan istimewa Poin 108 disamakan dengan contoh di panduan yang sama pada 14 Des 2026.",
  "hands": [
   {
    "name": "4 Deret Urut",
@@ -229,12 +229,14 @@
     "concealed": true
    },
    "ok": true,
-   "faan": 20,
+   "faan": 21,
    "ids": [
-    7
+    7,
+    18
    ],
    "points": [
-    20
+    20,
+    1
    ],
    "jokers": 0,
    "flowers": 0
@@ -259,14 +261,12 @@
    ],
    "ctx": {},
    "ok": true,
-   "faan": 27,
+   "faan": 25,
    "ids": [
-    8,
-    26
+    8
    ],
    "points": [
-    25,
-    2
+    25
    ],
    "jokers": 0,
    "flowers": 0
@@ -291,14 +291,12 @@
    ],
    "ctx": {},
    "ok": true,
-   "faan": 32,
+   "faan": 30,
    "ids": [
-    9,
-    26
+    9
    ],
    "points": [
-    30,
-    2
+    30
    ],
    "jokers": 0,
    "flowers": 0
@@ -323,14 +321,12 @@
    ],
    "ctx": {},
    "ok": true,
-   "faan": 32,
+   "faan": 30,
    "ids": [
-    10,
-    26
+    10
    ],
    "points": [
-    30,
-    2
+    30
    ],
    "jokers": 0,
    "flowers": 0
@@ -355,16 +351,14 @@
    ],
    "ctx": {},
    "ok": true,
-   "faan": 35,
+   "faan": 33,
    "ids": [
     2,
-    11,
-    26
+    11
    ],
    "points": [
     3,
-    30,
-    2
+    30
    ],
    "jokers": 0,
    "flowers": 0
@@ -389,16 +383,14 @@
    ],
    "ctx": {},
    "ok": true,
-   "faan": 40,
+   "faan": 38,
    "ids": [
     3,
-    12,
-    26
+    12
    ],
    "points": [
     3,
-    35,
-    2
+    35
    ],
    "jokers": 0,
    "flowers": 0
@@ -423,16 +415,14 @@
    ],
    "ctx": {},
    "ok": true,
-   "faan": 45,
+   "faan": 43,
    "ids": [
     3,
-    13,
-    26
+    13
    ],
    "points": [
     3,
-    40,
-    2
+    40
    ],
    "jokers": 0,
    "flowers": 0
@@ -459,16 +449,14 @@
     "concealed": true
    },
    "ok": true,
-   "faan": 45,
+   "faan": 41,
    "ids": [
-    5,
     14,
-    26
+    18
    ],
    "points": [
-    3,
     40,
-    2
+    1
    ],
    "jokers": 0,
    "flowers": 0
@@ -495,16 +483,16 @@
     "concealed": true
    },
    "ok": true,
-   "faan": 45,
+   "faan": 44,
    "ids": [
     4,
     15,
-    26
+    18
    ],
    "points": [
     3,
     40,
-    2
+    1
    ],
    "jokers": 0,
    "flowers": 0
@@ -533,15 +521,13 @@
    ],
    "ctx": {},
    "ok": true,
-   "faan": 54,
+   "faan": 52,
    "ids": [
     16,
-    20,
-    26
+    20
    ],
    "points": [
     50,
-    2,
     2
    ],
    "jokers": 0,
@@ -714,15 +700,15 @@
     "concealed": true
    },
    "ok": true,
-   "faan": 34,
+   "faan": 32,
    "ids": [
-    5,
     14,
+    18,
     25
    ],
    "points": [
-    3,
     30,
+    1,
     1
    ],
    "jokers": 1,
@@ -748,13 +734,15 @@
    ],
    "ctx": {},
    "ok": true,
-   "faan": 11,
+   "faan": 12,
    "ids": [
     7,
+    18,
     25
    ],
    "points": [
     10,
+    1,
     1
    ],
    "jokers": 1,
@@ -783,14 +771,14 @@
     "selfDrawn": true
    },
    "ok": true,
-   "faan": 21,
+   "faan": 23,
    "ids": [
     7,
-    17
+    19
    ],
    "points": [
     20,
-    1
+    3
    ],
    "jokers": 0,
    "flowers": 0
@@ -1084,16 +1072,14 @@
     "selfDrawn": true
    },
    "ok": true,
-   "faan": 30,
+   "faan": 28,
    "ids": [
     8,
-    19,
-    26
+    19
    ],
    "points": [
     25,
-    3,
-    2
+    3
    ],
    "jokers": 0,
    "flowers": 0
@@ -1118,11 +1104,13 @@
    ],
    "ctx": {},
    "ok": true,
-   "faan": 20,
+   "faan": 21,
    "ids": [
+    25,
     28
    ],
    "points": [
+    1,
     20
    ],
    "jokers": 4,
@@ -1150,13 +1138,15 @@
     "concealed": true
    },
    "ok": true,
-   "faan": 31,
+   "faan": 32,
    "ids": [
     15,
+    18,
     25
    ],
    "points": [
     30,
+    1,
     1
    ],
    "jokers": 1,
@@ -1278,6 +1268,110 @@
    ],
    "ctx": {},
    "ok": false
+  },
+  {
+   "name": "Tujuh Pasangan yang juga 4 deret",
+   "tiles": [
+    "m2",
+    "m2",
+    "m3",
+    "m3",
+    "m4",
+    "m4",
+    "p6",
+    "p6",
+    "p7",
+    "p7",
+    "p8",
+    "p8",
+    "s9",
+    "s9"
+   ],
+   "ctx": {},
+   "ok": true,
+   "faan": 23,
+   "ids": [
+    1,
+    7,
+    18
+   ],
+   "points": [
+    2,
+    20,
+    1
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "13 Pusaka menang sendiri",
+   "tiles": [
+    "p1",
+    "p9",
+    "s1",
+    "s9",
+    "m1",
+    "m1",
+    "m9",
+    "dg",
+    "dr",
+    "dw",
+    "we",
+    "ws",
+    "ww",
+    "wn"
+   ],
+   "ctx": {
+    "selfDrawn": true
+   },
+   "ok": true,
+   "faan": 43,
+   "ids": [
+    14,
+    19
+   ],
+   "points": [
+    40,
+    3
+   ],
+   "jokers": 0,
+   "flowers": 0
+  },
+  {
+   "name": "Pasangan Joker dan satu joker lain",
+   "tiles": [
+    "m1",
+    "jk",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "we",
+    "we",
+    "we",
+    "jk",
+    "jk"
+   ],
+   "ctx": {
+    "seatWind": 1
+   },
+   "ok": true,
+   "faan": 12,
+   "ids": [
+    22,
+    25,
+    27
+   ],
+   "points": [
+    1,
+    1,
+    10
+   ],
+   "jokers": 3,
+   "flowers": 0
   }
  ],
  "handScores": [
@@ -1500,6 +1594,34 @@
     -8,
     0
    ]
+  },
+  {
+   "rule": "orama108_pemula",
+   "args": {
+    "winner": 1,
+    "from": 0,
+    "faan": 2
+   },
+   "scores": [
+    0,
+    12,
+    2,
+    2
+   ]
+  },
+  {
+   "rule": "orama108_pemula",
+   "args": {
+    "winner": 1,
+    "from": null,
+    "faan": 2
+   },
+   "scores": [
+    0,
+    16,
+    0,
+    0
+   ]
   }
  ],
  "kongScores": [
@@ -1546,6 +1668,17 @@
     0,
     0
    ]
+  },
+  {
+   "rule": "orama108_pemula",
+   "seat": 0,
+   "kind": "tertutup",
+   "scores": [
+    6,
+    0,
+    0,
+    0
+   ]
   }
  ],
  "penaltyScores": [
@@ -1581,6 +1714,17 @@
     0,
     0
    ]
+  },
+  {
+   "rule": "orama108_pemula",
+   "seat": 1,
+   "players": 4,
+   "scores": [
+    5,
+    0,
+    5,
+    5
+   ]
   }
  ],
  "combos": [
@@ -1592,14 +1736,14 @@
     "26": 1
    },
    "jokers": 0,
-   "faan": 32,
+   "faan": 30,
    "ids": [
-    9,
-    26
+    9
    ],
    "dropped": [
     20,
-    21
+    21,
+    26
    ]
   },
   {
@@ -1685,13 +1829,13 @@
     "27": 1
    },
    "jokers": 3,
-   "faan": 10,
+   "faan": 11,
    "ids": [
+    25,
     27
    ],
    "dropped": [
-    24,
-    25
+    24
    ]
   },
   {
@@ -1840,6 +1984,61 @@
    "faan": 1,
    "ids": [
     17
+   ],
+   "dropped": []
+  },
+  {
+   "picks": {
+    "25": 4,
+    "28": 1
+   },
+   "jokers": 4,
+   "faan": 21,
+   "ids": [
+    25,
+    28
+   ],
+   "dropped": []
+  },
+  {
+   "picks": {
+    "25": 2,
+    "27": 1
+   },
+   "jokers": 2,
+   "faan": 10,
+   "ids": [
+    27
+   ],
+   "dropped": [
+    25
+   ]
+  },
+  {
+   "picks": {
+    "5": 1,
+    "14": 1,
+    "26": 1
+   },
+   "jokers": 0,
+   "faan": 40,
+   "ids": [
+    14
+   ],
+   "dropped": [
+    5,
+    26
+   ]
+  },
+  {
+   "rule": "orama108_pemula",
+   "picks": {
+    "26": 1
+   },
+   "jokers": 0,
+   "faan": 2,
+   "ids": [
+    26
    ],
    "dropped": []
   }

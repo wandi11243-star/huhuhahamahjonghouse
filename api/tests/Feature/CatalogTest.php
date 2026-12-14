@@ -54,6 +54,7 @@ it('buys stock with a weighted cost and a balanced journal, then adjusts it', fu
     expect((int) DB::table('products')->where('id', $id)->value('stock'))->toBe(18)
         ->and((int) DB::table('journal_lines')->sum('debit'))->toBe((int) DB::table('journal_lines')->sum('credit'));
     $this->getJson('/api/v1/pos/purchases')->assertOk()->assertJsonCount(1, 'data');
+    $this->postJson('/api/v1/pos/purchases', ['product_id' => $id, 'qty' => 1, 'total' => 5000, 'method' => null])->assertCreated();
 });
 
 it('settles a neighbour once and zeroes the balance', function (): void {

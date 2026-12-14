@@ -63,7 +63,7 @@ class EventController extends Controller
 
     public function player(EventPlayerRequest $request, int $event): JsonResponse
     {
-        return ApiResponse::ok($this->events->setPlayer($event, (int) $request->validated('member_id'), (string) $request->validated('status', 'daftar')));
+        return ApiResponse::ok($this->events->setPlayer($event, (int) $request->validated('member_id'), (string) ($request->validated('status') ?? 'daftar')));
     }
 
     public function status(EventStatusRequest $request, int $event): JsonResponse

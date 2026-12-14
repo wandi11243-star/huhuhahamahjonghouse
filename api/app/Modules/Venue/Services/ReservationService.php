@@ -46,14 +46,7 @@ class ReservationService
         $id = (int) ($x['id'] ?? 0);
 
         DB::transaction(function () use ($x, $start, $duration, $tableId, $id, $staff): void {
-            if ($tableId !== null) {
-                $clash = DB::table('reservations')->where('table_id', $tableId)->where('status', 'aktif')->where('id', '!=', $id)
-                    ->where('start_at', '<', $start->addMinutes($duration))
-                    ->whereRaw('DATE_ADD(start_at, INTERVAL duration_min MINUTE) > ?', [$start])->lockForUpdate()->first();
-                if ($clash !== null) {
-                    throw DomainFail::conflict("Meja itu sudah dipesan {$clash->name} di jam yang bertabrakan.");
-                }
-            }
+            $this->assertFree($tableId, $start, $duration, $id);
             $row = [
                 'table_id' => $tableId, 'member_id' => ! empty($x['member_id']) ? (int) $x['member_id'] : null, 'name' => trim($x['name']),
                 'phone' => $x['phone'] ?? '', 'start_at' => $start, 'duration_min' => $duration, 'pax' => max(1, (int) ($x['pax'] ?? 4)), 'note' => (string) ($x['note'] ?? ''),
@@ -70,8 +63,26 @@ class ReservationService
 
     public function setStatus(int $id, string $status): void
     {
-        DB::table('reservations')->where('id', $id)->exists() || throw DomainFail::notFound('Reservasi tidak ditemukan.');
-        DB::table('reservations')->where('id', $id)->update(['status' => $status]);
+        DB::transaction(function () use ($id, $status): void {
+            $r = DB::table('reservations')->where('id', $id)->lockForUpdate()->first() ?? throw DomainFail::notFound('Reservasi tidak ditemukan.');
+            if ($status === 'aktif') {
+                $this->assertFree($r->table_id === null ? null : (int) $r->table_id, CarbonImmutable::parse($r->start_at, 'UTC'), (int) $r->duration_min, $id);
+            }
+            DB::table('reservations')->where('id', $id)->update(['status' => $status]);
+        });
+    }
+
+    private function assertFree(?int $tableId, CarbonImmutable $start, int $duration, int $exceptId): void
+    {
+        if ($tableId === null) {
+            return;
+        }
+        $clash = DB::table('reservations')->where('table_id', $tableId)->where('status', 'aktif')->where('id', '!=', $exceptId)
+            ->where('start_at', '<', $start->addMinutes($duration))
+            ->whereRaw('DATE_ADD(start_at, INTERVAL duration_min MINUTE) > ?', [$start])->lockForUpdate()->first();
+        if ($clash !== null) {
+            throw DomainFail::conflict("Meja itu sudah dipesan {$clash->name} di jam yang bertabrakan.");
+        }
     }
 
     /**
