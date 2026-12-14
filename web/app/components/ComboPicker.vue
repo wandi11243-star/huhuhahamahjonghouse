@@ -1,24 +1,38 @@
 <script setup lang="ts">
-import { COMBO_INFO } from '~/utils/combo-info'
+import { COMBO_INFO, HK_COMBO_INFO } from '~/utils/combo-info'
+import { HK_SELF_DRAW, comboAllowed, combosFor } from '~/utils/mahjong'
 import type { Picks } from '~/utils/mahjong'
 
-const props = defineProps<{ selfDrawn: boolean | null }>()
+const props = withDefaults(defineProps<{ selfDrawn: boolean | null, rule?: string, isDealer?: boolean }>(), { rule: 'orama108', isDealer: false })
 const picks = defineModel<Picks>('picks', { required: true })
 const jokers = defineModel<number>('jokers', { required: true })
 
-const GROUPS = [...new Set(COMBO_INFO.map(c => c.group))]
+const isHk = computed(() => props.rule === 'hk18')
+const list = computed(() => (isHk.value ? HK_COMBO_INFO : COMBO_INFO))
+const GROUPS = computed(() => [...new Set(list.value.map(c => c.group))])
 const toggle = (id: number): void => {
   picks.value = { ...picks.value, [id]: picks.value[id] ? 0 : 1 }
 }
 const step = (id: number, d: number): void => {
   picks.value = { ...picks.value, [id]: Math.max(0, Math.min(8, (picks.value[id] ?? 0) + d)) }
 }
-const visible = (g: string) => COMBO_INFO.filter(c => c.group === g && !(props.selfDrawn === false && [17, 19].includes(c.id)))
+function shown(id: number): boolean {
+  if (!isHk.value) {
+    return !(props.selfDrawn === false && [17, 19].includes(id))
+  }
+  const c = combosFor(props.rule)[id]
+  // Tarik sendiri HK ditambahkan otomatis, jadi tidak perlu dicentang.
+  return !!c && id !== HK_SELF_DRAW && (props.selfDrawn === null || comboAllowed(c, props.selfDrawn, props.isDealer))
+}
+const visible = (g: string) => list.value.filter(c => c.group === g && shown(c.id))
 </script>
 
 <template>
   <div class="space-y-4">
-    <div class="flex items-center justify-between gap-3 rounded-2xl bg-pos p-3">
+    <div
+      v-if="!isHk"
+      class="flex items-center justify-between gap-3 rounded-2xl bg-pos p-3"
+    >
       <span class="text-sm font-semibold">Joker di tangan menang</span>
       <span class="flex items-center gap-2">
         <button

@@ -472,7 +472,7 @@ const print = (): void => {
       </p>
       <KitErr :msg="err" />
 
-      <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
         <section class="min-w-0">
           <div class="flex flex-wrap gap-2 mb-3">
             <label class="relative flex-1 min-w-48">
@@ -1115,7 +1115,7 @@ const print = (): void => {
                 />
               </button>
             </div>
-            <div class="grid sm:grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <KitField
                 v-if="l.method === 'jam'"
                 :label="`Menit dipakai, sewa meja ${durasi(bill.table_minutes)}`"

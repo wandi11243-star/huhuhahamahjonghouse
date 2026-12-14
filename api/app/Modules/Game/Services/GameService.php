@@ -8,6 +8,7 @@ use App\Exceptions\DomainFail;
 use App\Modules\Venue\Services\SettingsService;
 use App\Support\AuditLogger;
 use App\Support\BusinessDay;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -109,14 +110,14 @@ class GameService
      *
      * @param  array{member?: int|null, staff?: int|null}  $by
      */
-    public function end(int $gameId, array $by = []): void
+    public function end(int $gameId, array $by = [], ?CarbonImmutable $endedAt = null): void
     {
-        DB::transaction(function () use ($gameId, $by): void {
+        DB::transaction(function () use ($gameId, $by, $endedAt): void {
             $game = DB::table('games')->where('id', $gameId)->lockForUpdate()->first();
             if ($game === null || $game->status !== 'main') {
                 return;
             }
-            $at = now();
+            $at = $endedAt ?? CarbonImmutable::now();
             DB::table('games')->where('id', $gameId)->update(['status' => 'selesai', 'ended_at' => $at]);
             $seats = DB::table('game_seats')->where('game_id', $gameId)->whereNull('left_at')->get();
             DB::table('game_seats')->where('game_id', $gameId)->whereNull('left_at')->update(['left_at' => $at]);

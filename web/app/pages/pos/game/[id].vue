@@ -142,7 +142,7 @@ async function seatTo(body: Record<string, unknown>): Promise<void> {
       </template>
     </KitTitle>
     <KitErr :msg="err" />
-    <div class="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
       <div class="space-y-4">
         <section class="grid grid-cols-2 gap-3">
           <div

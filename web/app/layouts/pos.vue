@@ -9,6 +9,7 @@ const find = ref(false)
 const { name: venueName } = useVenue()
 
 const groups = computed(() => (staff.value ? navGroups(staff.value.role, badges.value) : []))
+const tabs = computed(() => bottomTabs(groups.value, staffStatus.value?.tabs))
 const current = computed(() => groups.value.flatMap(g => g.items).filter(i => (i.exact ? route.path === i.to : route.path.startsWith(i.to))).pop())
 
 watch(() => route.path, () => {
@@ -104,10 +105,18 @@ async function logout(): Promise<void> {
           </button>
         </div>
       </header>
-      <main class="flex-1 min-w-0 p-4 md:p-6">
+      <!-- Ruang bawah di HP dan tablet supaya tombol terakhir tidak tertutup tab bawah. -->
+      <main class="flex-1 min-w-0 p-4 md:p-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-6">
         <slot />
       </main>
     </div>
+
+    <PosTabbar
+      v-if="staff"
+      :tabs="tabs"
+      :all="groups.flatMap(g => g.items)"
+      @more="open = true"
+    />
 
     <MemberPicker
       v-if="find"

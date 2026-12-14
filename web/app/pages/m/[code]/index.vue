@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { jam, parseServerTime } from '~/utils/format'
+import { durasi, jam, parseServerTime, rupiah } from '~/utils/format'
 import type { GameView, HandInput, HandRow, Seat, TablePage } from '~/types/game'
 
 definePageMeta({ layout: false })
@@ -80,6 +80,12 @@ async function saveSetup(dealer: number, rule: string): Promise<void> {
   }
 }
 const sit = (seat?: number) => act(() => post('/play/join', { code, ...(seat !== undefined ? { seat } : {}) }))
+const starting = ref(false)
+async function startTable(): Promise<void> {
+  starting.value = true
+  await act(() => post('/play/start', { code }))
+  starting.value = false
+}
 const callStaff = () => act(() => post('/play/call', { code, kind: 'staf' }))
 const cancelHand = (h: HandRow) => act(() => post(`/play/hand/${h.id}/cancel`))
 const draw = () => act(() => post('/play/hand', { code, kind: 'seri' }))
@@ -153,12 +159,50 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
           {{ err }}
         </p>
 
-        <p
-          v-if="!data.running && !g"
+        <div
+          v-if="!data.running && (!g || data.self_start?.allowed)"
           class="mt-4 rounded-2xl bg-felt-deep p-4"
         >
-          Meja ini belum dibuka. Minta kasir membuka meja, lalu scan lagi.
-        </p>
+          <p class="font-semibold">
+            Meja ini belum dibuka.
+          </p>
+          <template v-if="data.self_start?.allowed">
+            <p class="mt-1 text-sm text-tile/80">
+              Kamu bisa memulainya sendiri. Waktu dan tagihan meja langsung berjalan, dibayar di kasir setelah selesai.
+            </p>
+            <p
+              v-if="data.self_start.rate"
+              class="num mt-3 text-lg font-bold"
+            >
+              {{ rupiah(data.self_start.rate) }} per jam<span
+                v-if="data.self_start.min_minutes"
+                class="block text-sm font-normal text-tile/80"
+              >Minimal {{ durasi(data.self_start.min_minutes) }}</span>
+            </p>
+            <button
+              v-if="data.me"
+              type="button"
+              class="btn btn-gold mt-3 min-h-12 w-full"
+              :disabled="starting"
+              @click="startTable"
+            >
+              {{ starting ? 'Memulai meja...' : 'Mulai meja dan duduk' }}
+            </button>
+            <NuxtLink
+              v-else
+              :to="`/masuk?next=/m/${code}`"
+              class="btn btn-gold mt-3 min-h-12 w-full"
+            >
+              Masuk untuk mulai meja
+            </NuxtLink>
+          </template>
+          <p
+            v-else
+            class="mt-1 text-sm text-tile/80"
+          >
+            {{ data.self_start?.reason ?? 'Minta kasir membuka meja.' }} Halaman ini berubah sendiri, tidak perlu scan ulang.
+          </p>
+        </div>
 
         <section
           v-if="g"

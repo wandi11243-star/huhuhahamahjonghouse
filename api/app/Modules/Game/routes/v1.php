@@ -12,6 +12,7 @@ Route::prefix('play')->group(function (): void {
 
     Route::middleware('member')->group(function (): void {
         Route::post('join', [PlayController::class, 'join']);
+        Route::post('start', [PlayController::class, 'start'])->middleware('throttle:10,1,play-start');
         Route::post('guest', [PlayController::class, 'guest']);
         Route::post('leave', [PlayController::class, 'leave']);
         Route::post('setup', [PlayController::class, 'setup']);

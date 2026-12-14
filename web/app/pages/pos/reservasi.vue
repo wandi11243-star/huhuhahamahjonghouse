@@ -369,7 +369,7 @@ const waitMin = (r: QueueRow): number => Math.max(0, Math.round((now.value - par
 
     <div
       v-else-if="queue"
-      class="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start"
+      class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start"
     >
       <section>
         <KitErr :msg="err" />

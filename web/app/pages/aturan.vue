@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { COMBO_INFO, RULE_INFO } from '~/utils/combo-info'
+import { COMBO_INFO, HK_COMBO_INFO, RULE_INFO } from '~/utils/combo-info'
 import type { ComboInfo } from '~/utils/combo-info'
-import { evaluateTiles } from '~/utils/mahjong'
+import { HK_HALF_SPICY, evaluateTiles } from '~/utils/mahjong'
 import type { HandContext } from '~/utils/mahjong'
 
-definePageMeta({ layout: false })
+// wide: halaman bacaan, memakai seluruh lebar di dalam layout pemain.
+definePageMeta({ layout: 'player', wide: true })
 
 const x = (t: string, n: number): string[] => Array.from({ length: n }, () => t)
 // Contoh tangan per kombinasi. Dihitung oleh mesin yang sama dengan meja, jadi totalnya pasti sesuai.
@@ -62,6 +63,8 @@ onMounted(async () => {
 
 const rule = computed(() => RULE_INFO.find(r => r.key === key.value) ?? RULE_INFO[0]!)
 const groups = [...new Set(COMBO_INFO.map(c => c.group))]
+const hkGroups = [...new Set(HK_COMBO_INFO.map(c => c.group))]
+const hkName = (id: number): string => HK_COMBO_INFO.find(c => c.id === id)?.name ?? String(id)
 const sample = (c: ComboInfo) => {
   const ex = EX[c.id]
   const flat = ex?.flat() ?? []
@@ -83,7 +86,7 @@ const back = (): void => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-pos print:bg-white">
+  <div class="min-h-screen bg-pos text-ink print:bg-white">
     <div class="mx-auto max-w-6xl px-4 py-5">
       <div class="flex items-center justify-between gap-3 print:hidden">
         <UButton
@@ -93,6 +96,13 @@ const back = (): void => {
           @click="back"
         >
           Kembali
+        </UButton>
+        <span class="flex-1" />
+        <UButton
+          to="/hitung"
+          icon="i-lucide-calculator"
+        >
+          Hitung poin
         </UButton>
         <UButton
           color="neutral"
@@ -232,6 +242,97 @@ const back = (): void => {
                   class="mt-3 rounded-xl bg-pos px-3 py-2 text-sm"
                 >
                   <b>Contoh ini: {{ sample(c)!.faan }} poin.</b> <span class="text-ink/70">{{ sample(c)!.lines.map(l => `${l.name} ${l.points}`).join(', ') }}</span>
+                </p>
+              </article>
+            </div>
+          </section>
+        </template>
+        <template v-else-if="key === 'hk18'">
+          <section class="mt-8 grid gap-4 md:grid-cols-2">
+            <div class="rounded-3xl bg-felt p-5 text-tile">
+              <h2 class="text-2xl font-extrabold">
+                Faan jadi poin
+              </h2>
+              <table class="mt-3 w-full text-sm">
+                <thead>
+                  <tr class="text-left text-tile/70">
+                    <th class="py-1">
+                      Faan
+                    </th><th>Poin</th><th class="pl-4">
+                      Faan
+                    </th><th>Poin</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="i in 7"
+                    :key="i"
+                    class="border-t border-tile/15"
+                    :class="{ 'opacity-60': i - 1 < 3 }"
+                  >
+                    <td class="num py-1.5">
+                      {{ i - 1 }}
+                    </td><td class="num font-bold">
+                      {{ HK_HALF_SPICY[i - 1] }}
+                    </td><td class="num pl-4">
+                      {{ i + 6 }}
+                    </td><td class="num font-bold">
+                      {{ HK_HALF_SPICY[i + 6] }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <p class="mt-3 text-sm text-tile/80">
+                Minimal 3 faan untuk menang (yang redup belum boleh menang). Lebih dari 13 faan tetap dihitung 13.
+              </p>
+            </div>
+            <div class="rounded-3xl bg-white p-5">
+              <h2 class="text-2xl font-extrabold">
+                Siapa bayar berapa
+              </h2>
+              <ul class="mt-2 list-disc space-y-2 pl-5 text-sm">
+                <li>Tarik sendiri 自摸: tiap pemain lain bayar 1× poin.</li>
+                <li>Makan buangan: yang membuang bayar 2×, dua pemain lain 1×.</li>
+                <li>Dealer (Timur) selalu bayar dan terima 2×. Dealer yang membuang bayar 4×.</li>
+                <li>Contoh 5 faan (24 poin) dari buangan, dealer tidak ikut: pemenang +96, pembuang −48, dua lainnya −24.</li>
+                <li>Satu putaran angin 4 hand. Dealer pindah ke pemain di kanannya setiap hand.</li>
+                <li>Bunga dan Musim tidak masuk set. Nilainya ada di kelompok Bunga.</li>
+              </ul>
+            </div>
+          </section>
+          <section
+            v-for="g in hkGroups"
+            :key="g"
+            class="mt-8"
+          >
+            <h2 class="mb-3 text-2xl font-extrabold">
+              {{ g }}
+            </h2>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <article
+                v-for="c in HK_COMBO_INFO.filter(i => i.group === g)"
+                :key="c.id"
+                class="break-inside-avoid rounded-3xl border-2 border-line bg-white p-4"
+              >
+                <div class="flex items-start gap-3">
+                  <div class="min-w-0 flex-1">
+                    <h3 class="text-lg font-extrabold leading-tight">
+                      {{ c.name }}
+                    </h3>
+                    <p class="text-xs text-ink/60">
+                      {{ c.en }} {{ c.han }}
+                    </p>
+                  </div>
+                  <span class="shrink-0 rounded-full bg-ink px-2.5 py-0.5 text-sm font-bold text-tile">{{ c.v }} faan</span>
+                </div>
+                <p class="mt-2 text-sm">
+                  {{ c.desc }}
+                </p>
+                <p
+                  v-if="c.x"
+                  class="mt-1 text-xs text-ink/60"
+                >
+                  Menggantikan {{ c.x.map(hkName).join(', ') }}
                 </p>
               </article>
             </div>

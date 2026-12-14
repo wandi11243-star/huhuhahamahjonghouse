@@ -166,7 +166,7 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
           />
         </div>
       </div>
-      <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-4">
+      <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-4">
         <li
           v-for="c in data.checklist"
           :key="c.key"
@@ -221,7 +221,7 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
 
     <section
       v-if="t"
-      class="grid lg:grid-cols-3 gap-3"
+      class="grid grid-cols-1 lg:grid-cols-3 gap-3"
     >
       <div class="rounded-2xl p-4 bg-felt text-tile">
         <p class="text-sm text-tile/80">
@@ -258,7 +258,7 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
       </div>
     </section>
 
-    <div class="grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-4 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-4 items-start">
       <div class="space-y-4">
         <section
           v-if="data.sales && data.sales.days > 1"

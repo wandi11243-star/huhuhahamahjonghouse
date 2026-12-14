@@ -22,6 +22,10 @@ final class RuleBook
             'name' => 'Poin 108 PB ORAMA', 'short' => 'Poin 108 · min 5 poin', 'faan' => true, 'manual' => false,
             'summary' => 'Semua poin kombinasi dijumlah, minimal 5 poin untuk menang. Menang sendiri: pemenang 8× poin. Makan buangan: pemenang 6×, pembuang 0, dua pemain lain 1×. Skor hanya bertambah.',
         ],
+        'hk18' => [
+            'name' => 'HK New 18 ½ pedas', 'short' => 'HK New 18 · min 3 faan', 'faan' => true, 'manual' => false,
+            'summary' => 'Minimal 3 faan, maksimal 13. Poin setengah pedas: 3 faan = 8, 5 faan = 24, 13 faan = 384. Tarik sendiri: tiap pemain lain bayar 1×. Makan buangan: pembuang 2×, dua lainnya 1×. Dealer (Timur) selalu bayar dan terima 2×.',
+        ],
         'chicken' => [
             'name' => 'Chicken Hand', 'short' => 'Chicken · poin tetap', 'faan' => false, 'manual' => false,
             'summary' => 'Menang dengan bentuk apa saja, faan tidak dihitung. Menang sendiri: +6 dari tiap pemain lain. Makan buangan: pembuang -6, dua pemain lain -4.',
@@ -40,7 +44,7 @@ final class RuleBook
     /**
      * Aturan satu kunci (kunci tak dikenal jatuh ke aturan bawaan).
      *
-     * @return array{key: string, name: string, short: string, faan: bool, manual: bool, summary: string, minFaan: int, hands: int, kong: array<string, int>|null, penalty: int}
+     * @return array{key: string, name: string, short: string, faan: bool, manual: bool, summary: string, minFaan: int, maxFaan: int, hands: int, kong: array<string, int>|null, penalty: int}
      */
     public static function get(string $key): array
     {
@@ -50,7 +54,7 @@ final class RuleBook
     }
 
     /**
-     * @return list<array{key: string, name: string, short: string, faan: bool, manual: bool, summary: string, minFaan: int, hands: int, kong: array<string, int>|null, penalty: int}>
+     * @return list<array{key: string, name: string, short: string, faan: bool, manual: bool, summary: string, minFaan: int, maxFaan: int, hands: int, kong: array<string, int>|null, penalty: int}>
      */
     public static function all(): array
     {

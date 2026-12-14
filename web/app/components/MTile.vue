@@ -2,7 +2,7 @@
 import { tileFace, tileLabel } from '~/utils/mahjong'
 
 const props = withDefaults(defineProps<{ t: string, size?: number, dim?: boolean, badge?: number | string, label?: string }>(), { size: 44, dim: false, badge: undefined, label: undefined })
-defineEmits<{ click: [] }>()
+// "click" sengaja tidak dideklarasikan: listener dari luar masuk ke $attrs, dan ubin yang bisa diklik dirender sebagai tombol.
 
 // Ubin mahjong digambar dengan SVG: karakter, bulat, bambu, angin, naga, bunga, joker.
 const DOTS: Record<number, number[][]> = {
@@ -44,7 +44,6 @@ const aria = computed(() => props.label ?? tileLabel(props.t))
     :aria-label="aria"
     class="inline-flex"
     :class="$attrs.onClick ? 'transition-transform active:translate-y-0.5' : ''"
-    @click="$emit('click')"
   >
     <span
       class="relative inline-flex shrink-0 items-center justify-center border border-[#EBDCC4] bg-tile"

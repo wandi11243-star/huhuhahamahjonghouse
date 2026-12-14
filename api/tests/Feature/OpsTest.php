@@ -128,3 +128,15 @@ it('serves public venue, tv and player pages without private data, and lets a me
     $this->postJson('/api/v1/member/redeem', ['reward_id' => $rewardId])->assertOk();
     expect(DB::table('vouchers')->where('member_id', $m->id)->count())->toBe(1);
 });
+
+it('shows guests how many tables are free, as numbers only', function (): void {
+    $total = DB::table('venue_tables')->where('active', true)->count();
+    $this->getJson('/api/v1/public/home')->assertOk()->assertExactJson(['data' => ['tables' => $total, 'free' => $total, 'rule' => 'orama108']]);
+
+    $table = (int) DB::table('venue_tables')->where('active', true)->value('id');
+    DB::table('table_sessions')->insert(['table_id' => $table, 'started_at' => now()]);
+    $this->getJson('/api/v1/public/home')->assertOk()->assertJsonPath('data.free', $total - 1);
+
+    DB::table('table_sessions')->where('table_id', $table)->update(['ended_at' => now()]);
+    $this->getJson('/api/v1/public/home')->assertOk()->assertJsonPath('data.free', $total);
+});

@@ -40,6 +40,11 @@ class QueueController extends Controller
         return ApiResponse::ok($this->queue->publicBoard());
     }
 
+    public function home(): JsonResponse
+    {
+        return ApiResponse::ok($this->public->home());
+    }
+
     public function venue(): JsonResponse
     {
         return ApiResponse::ok($this->public->venue());

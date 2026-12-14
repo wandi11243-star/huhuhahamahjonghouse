@@ -234,7 +234,7 @@ const asMoney = (v: number): number | '' => (v ? v : '')
         :sub="m.tier.next ? `Kurang ${rupiah(m.tier.next.need)} ke ${m.tier.next.name}` : 'Tier tertinggi'"
       />
     </div>
-    <div class="grid xl:grid-cols-2 gap-4 mt-4 items-start">
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4 items-start">
       <div class="space-y-4">
         <section
           v-if="money"
@@ -314,7 +314,7 @@ const asMoney = (v: number): number | '' => (v ? v : '')
           <h3 class="font-bold text-lg">
             Jual paket jam main
           </h3>
-          <div class="grid sm:grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               v-for="x in m.packs"
               :key="x.id"

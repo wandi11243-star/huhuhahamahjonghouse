@@ -1,19 +1,34 @@
 <script setup lang="ts">
-import { seasonLabel } from '~/utils/format'
+import { durasi, seasonLabel } from '~/utils/format'
 
 definePageMeta({ layout: 'player' })
 
-interface Row { member_id: number, nickname: string, avatar: string, points: number, games: number, wins: number, best: number, rank: number, playing: boolean }
-interface Board { rule: string, rows: Row[], key?: string, min_games?: number, prizes?: string[], awards?: { rank?: number, place?: number, nickname: string, prize: string }[] }
+/** Papan skor mengisi points/wins/best; papan jam bermain mengisi minutes. */
+interface Row { member_id: number, nickname: string, avatar: string, points?: number, minutes?: number, games: number, wins?: number, best?: number, rank: number, playing: boolean }
+interface Board { rule: string, board: string, boards: { key: string, label: string }[], rows: Row[], key?: string, min_games?: number, prizes?: string[], awards?: { rank?: number, place?: number, nickname: string, prize: string }[] }
 
 const { member, memberLoaded, loadMember } = useSession()
 const PERIODS = [['malam', 'Malam ini'], ['minggu', 'Minggu ini'], ['bulan', 'Bulan ini'], ['musim', 'Musim']] as const
 const period = ref<'malam' | 'minggu' | 'bulan' | 'musim'>('minggu')
+/** Kosong berarti aturan utama venue. */
+const board = ref('')
 const { get } = useApi()
 const data = ref<Board | null>(null)
+const isHours = computed(() => data.value?.board === 'jam')
 
 async function load(): Promise<void> {
-  data.value = await get<Board>('/public/leaderboard', { period: period.value })
+  const [p, b] = [period.value, board.value]
+  const result = await get<Board>('/public/leaderboard', b ? { period: p, board: b } : { period: p })
+  // Jawaban yang datang terlambat untuk pilihan lama diabaikan.
+  if (p !== period.value || b !== board.value) {
+    return
+  }
+  // Aturan yang dipilih tidak dimainkan di periode ini: kembali ke aturan utama.
+  if (b && !result.boards.some(c => c.key === b)) {
+    board.value = ''
+    return
+  }
+  data.value = result
 }
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(async () => {
@@ -24,7 +39,7 @@ onMounted(async () => {
   timer = setInterval(load, 20000)
 })
 onBeforeUnmount(() => clearInterval(timer))
-watch(period, load)
+watch([period, board], load)
 const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString('id-ID')
 </script>
 
@@ -34,7 +49,7 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
       Peringkat
     </h1>
     <p class="text-sm text-tile/80">
-      {{ data?.rule }}. Skor hanya bertambah, tanpa taruhan.
+      {{ data?.rule }}. Hanya untuk peringkat, tanpa taruhan.
     </p>
     <div
       class="mt-4 flex gap-1 overflow-x-auto"
@@ -50,6 +65,24 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
         @click="period = k"
       >
         {{ l }}
+      </button>
+    </div>
+    <div
+      v-if="data"
+      class="mt-2 flex flex-wrap gap-2"
+      role="group"
+      aria-label="Jenis peringkat"
+    >
+      <button
+        v-for="c in data.boards"
+        :key="c.key"
+        type="button"
+        class="min-h-11 rounded-xl border-2 px-3 text-sm font-semibold"
+        :class="data.board === c.key ? 'border-gold bg-felt-deep text-gold' : 'border-tile/20 text-tile/80'"
+        :aria-pressed="data.board === c.key"
+        @click="board = c.key"
+      >
+        {{ c.label }}
       </button>
     </div>
     <section
@@ -101,15 +134,15 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
             class="ml-1.5 inline-block size-2 rounded-full bg-gold align-middle"
             title="Sedang main"
           /></b>
-          <span class="text-xs text-tile/70">{{ r.games }} game, {{ r.wins }} menang<template v-if="r.best">, terbaik {{ r.best }} poin</template></span>
+          <span class="text-xs text-tile/70">{{ r.games }} game<template v-if="!isHours">, {{ r.wins }} menang<template v-if="r.best">, terbaik {{ r.best }} poin</template></template></span>
         </NuxtLink>
-        <b class="num text-lg">{{ fmt(Number(r.points)) }}</b>
+        <b class="num text-lg">{{ isHours ? durasi(r.minutes ?? 0) : fmt(Number(r.points)) }}</b>
       </li>
       <li
         v-if="!data.rows.length"
         class="py-3 text-sm text-tile/75"
       >
-        Belum ada skor di periode ini.
+        {{ isHours ? 'Belum ada yang main di periode ini.' : 'Belum ada skor di periode ini.' }}
       </li>
     </ol>
   </div>

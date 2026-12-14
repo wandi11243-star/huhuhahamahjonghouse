@@ -17,6 +17,12 @@ use Illuminate\Support\Facades\DB;
  */
 class Standings
 {
+    /** Papan jam bermain, di samping satu papan skor per aturan main. */
+    public const HOURS_BOARD = 'jam';
+
+    /** Satu kali duduk dihitung paling lama 12 jam, supaya game yang lupa ditutup tidak menguasai papan jam. */
+    private const MAX_SEAT_SECONDS = 43200;
+
     public function __construct(private readonly SettingsService $settings, private readonly AuditLogger $audit) {}
 
     /**
@@ -76,6 +82,57 @@ class Standings
     }
 
     /**
+     * Lama duduk di meja per member, untuk game yang mulai di rentang ini. Member diblokir atau dikeluarkan tidak ikut.
+     *
+     * @return list<array{member_id: int, nickname: string, avatar: string, minutes: int, games: int, rank: int}>
+     */
+    public function hours(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $rows = DB::table('games as g')->join('game_seats as gs', 'gs.game_id', '=', 'g.id')->join('members as m', 'm.id', '=', 'gs.member_id')
+            ->where('g.started_at', '>=', $from)->where('g.started_at', '<', $to)->where('g.status', '!=', 'batal')->where('m.blocked', false)
+            ->whereNotIn('m.id', DB::table('rank_exclusions')->where('season', Season::key($from))->select('member_id'))
+            ->groupBy('m.id', 'm.nickname', 'm.avatar')->orderByDesc('seconds')->orderBy('games')->orderBy('m.id')->limit(100)
+            ->selectRaw('m.id AS member_id, m.nickname, m.avatar, COUNT(DISTINCT gs.game_id) AS games,
+                SUM(LEAST(GREATEST(TIMESTAMPDIFF(SECOND, gs.joined_at, COALESCE(gs.left_at, g.ended_at, ?)), 0), ?)) AS seconds', [now(), self::MAX_SEAT_SECONDS])
+            ->get();
+
+        $rank = 0;
+        $prev = null;
+        $out = [];
+        foreach ($rows as $i => $r) {
+            $minutes = intdiv((int) $r->seconds, 60);
+            if ($minutes !== $prev) {
+                $rank = $i + 1;
+                $prev = $minutes;
+            }
+            $out[] = ['member_id' => (int) $r->member_id, 'nickname' => $r->nickname, 'avatar' => $r->avatar, 'minutes' => $minutes, 'games' => (int) $r->games, 'rank' => $rank];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Papan yang bisa dipilih: aturan utama venue, aturan lain yang dimainkan di rentang ini, lalu jam bermain.
+     *
+     * @return list<array{key: string, label: string}>
+     */
+    private function boardChoices(string $main, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $played = DB::table('games')->where('started_at', '>=', $from)->where('started_at', '<', $to)->where('status', '!=', 'batal')->distinct()->pluck('ruleset')->all();
+        $choices = [];
+        foreach (array_column(RuleBook::all(), 'name', 'key') as $key => $name) {
+            if ($key === $main) {
+                array_unshift($choices, ['key' => $key, 'label' => $name]);
+            } elseif (in_array($key, $played, true)) {
+                $choices[] = ['key' => $key, 'label' => $name];
+            }
+        }
+        $choices[] = ['key' => self::HOURS_BOARD, 'label' => 'Jam bermain'];
+
+        return $choices;
+    }
+
+    /**
      * @return list<int>
      */
     public function playingMembers(): array
@@ -115,19 +172,25 @@ class Standings
     }
 
     /**
-     * Peringkat satu periode untuk halaman publik.
+     * Peringkat satu periode untuk halaman publik. Tanpa $board, yang tampil adalah aturan utama venue.
      *
      * @return array<string, mixed>
      */
-    public function leaderboard(string $period, ?string $key): array
+    public function leaderboard(string $period, ?string $key, ?string $board = null): array
     {
         $p = $this->period($period, $key);
-        $rows = $this->standings(...$p['range']);
+        [$from, $to] = $p['range'];
+        $main = RuleBook::get((string) $this->settings->get('game_ruleset', 'orama108'))['key'];
+        $board ??= $main;
+        $isHours = $board === self::HOURS_BOARD;
+        $rows = $isHours ? $this->hours($from, $to) : $this->standings($from, $to, $board);
         $on = $this->playingMembers();
-        $out = ['period' => $period, 'label' => $p['label'], 'from' => $p['range'][0]->toDateTimeString(), 'to' => $p['range'][1]->toDateTimeString(),
-            'rule' => RuleBook::get((string) $this->settings->get('game_ruleset', 'orama108'))['short'],
+        $out = ['period' => $period, 'label' => $p['label'], 'from' => $from->toDateTimeString(), 'to' => $to->toDateTimeString(),
+            'board' => $board, 'boards' => $this->boardChoices($main, $from, $to),
+            'rule' => $isHours ? 'Lama duduk di meja' : RuleBook::get($board)['short'],
             'rows' => array_map(fn (array $r): array => $r + ['playing' => in_array($r['member_id'], $on, true)], $rows)];
-        if ($p['season'] !== null) {
+        // Hadiah musim hanya untuk papan aturan utama.
+        if ($p['season'] !== null && $board === $main) {
             $out['key'] = $p['season'];
             $out['awards'] = DB::table('season_awards as a')->join('members as m', 'm.id', '=', 'a.member_id')->where('a.season', $p['season'])
                 ->orderBy('a.place')->get(['a.place', 'a.prize', 'a.points', 'm.nickname'])->all();

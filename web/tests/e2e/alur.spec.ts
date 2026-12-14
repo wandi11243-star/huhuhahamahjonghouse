@@ -157,7 +157,7 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await expect(pos.getByText('Staf disimpan', { exact: true })).toBeVisible()
     const floor = await open(browser, { viewport: { width: 1280, height: 800 } })
     await floor.goto('/pos/masuk')
-    await floor.getByLabel('Staf', { exact: true }).selectOption({ label: 'Joko, Staf lantai' })
+    await floor.locator('form select').selectOption({ label: 'Joko, Staf lantai' })
     await floor.getByLabel('PIN 6 angka').fill('444444')
     await floor.getByRole('button', { name: 'Masuk', exact: true }).click()
     await expect(floor).toHaveURL(/\/pos\/?$/)

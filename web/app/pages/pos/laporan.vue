@@ -213,7 +213,7 @@ async function refreshReport(): Promise<void> {
 
       <div
         v-if="tab === 'ringkas'"
-        class="grid lg:grid-cols-3 gap-4"
+        class="grid grid-cols-1 lg:grid-cols-3 gap-4"
       >
         <KitPanel
           :title="single ? 'Omzet per jam' : 'Omzet per hari'"
@@ -358,7 +358,7 @@ async function refreshReport(): Promise<void> {
       </div>
 
       <template v-if="tab === 'meja'">
-        <div class="grid lg:grid-cols-3 gap-4 mb-4">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
           <KitPanel
             title="Peta jam ramai"
             class="lg:col-span-3"
@@ -433,7 +433,7 @@ async function refreshReport(): Promise<void> {
       </template>
 
       <template v-if="tab === 'produk'">
-        <div class="grid lg:grid-cols-3 gap-4 mb-4">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
           <KitPanel title="Per kategori">
             <KitRow
               v-for="x in r.categories"

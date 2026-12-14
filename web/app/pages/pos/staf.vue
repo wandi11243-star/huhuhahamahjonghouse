@@ -107,7 +107,7 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at ? Number(s.counted_cash) - Numbe
       :msg="msg"
       ok
     />
-    <div class="grid xl:grid-cols-2 gap-4 items-start">
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
       <KitPanel title="Absen hari ini">
         <template #right>
           <button
