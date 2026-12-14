@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Exceptions\DomainFail;
+use App\Modules\Game\Services\HandComputer;
 use App\Modules\Venue\Services\SettingsService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
@@ -201,6 +203,18 @@ it('scores HK New 18 half spicy hands with the dealer paying and receiving doubl
 
     $rules = $this->getJson('/api/v1/public/rules')->assertOk()->json('data.rules');
     expect(collect($rules)->firstWhere('key', 'hk18'))->toMatchArray(['minFaan' => 3, 'maxFaan' => 13, 'faan' => true]);
+});
+
+it('lets beginners win below 5 points and keeps special hands closed', function (): void {
+    $computer = app(HandComputer::class);
+    $pos = ['round_wind' => 0, 'dealer' => 0];
+    $win = fn (string $rule, ?int $from, array $picks): array => $computer->compute($rule, $pos, ['kind' => 'menang', 'winner' => 1, 'from' => $from, 'input' => ['mode' => 'combos', 'picks' => $picks]]);
+
+    expect($win('orama108_pemula', 0, [26 => 1]))->toMatchArray(['faan' => 2, 'scores' => [0, 12, 2, 2]])
+        ->and($win('orama108', 0, [7 => 1, 26 => 1])['faan'])->toBe(21)
+        ->and($win('orama108', null, [14 => 1, 26 => 1])['faan'])->toBe(43)
+        ->and(fn () => $win('orama108', 0, [26 => 1]))->toThrow(DomainFail::class)
+        ->and(fn () => $win('orama108_pemula', 0, []))->toThrow(DomainFail::class);
 });
 
 function seatFor(int $gameId, int $seat, int $memberId, string $joined, ?string $left): void

@@ -6,7 +6,7 @@ import { encode } from 'uqr'
 // Jalan setelah alur.spec.ts (butuh pemilik, shift terbuka, dan data meja).
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 const PUBLIC_PAGES = ['/', '/ranking', '/acara', '/aturan', '/hitung', '/scan', '/masuk']
-const POS_PAGES = ['', '/meja', '/pesanan', '/reservasi', '/game', '/member', '/acara', '/tutup', '/laporan', '/pembukuan', '/cek', '/harga', '/menu', '/tetangga', '/loyalty', '/staf', '/pengaturan']
+const POS_PAGES = ['', '/meja', '/pesanan', '/reservasi', '/game', '/member', '/acara', '/tutup', '/laporan', '/pembukuan', '/cek', '/harga', '/menu', '/tetangga', '/loyalty', '/staf', '/pengaturan', '/panduan']
 
 test.use(PHONE)
 

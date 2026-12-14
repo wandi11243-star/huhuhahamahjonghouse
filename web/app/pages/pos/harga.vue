@@ -59,7 +59,7 @@ const BILLING = [
   ['bill_block', 'Pembulatan (menit)', `Contoh 15: 1j 7m jadi ${durasi(75)}`],
   ['grace_min', 'Toleransi lewat waktu (menit)', 'Meja jam tetap, lewat sebentar tidak ditagih'],
   ['alarm_min', 'Alarm sebelum habis (menit)', 'Kartu meja berubah kuning dan berbunyi'],
-  ['kasir_discount_pct', 'Diskon tanpa supervisor (%)', undefined],
+  ['kasir_discount_pct', 'Diskon tanpa supervisor (%)', 'Lebih dari ini perlu PIN supervisor'],
   ['max_discount_pct', 'Diskon maksimal kasir (%)', 'Di atas ini hanya pemilik'],
 ] as const
 
@@ -73,8 +73,11 @@ function toggle<T>(list: T[], x: T): T[] {
     <KitTitle sub="Harga dikunci saat meja dibuka. Perubahan di sini berlaku untuk meja yang dibuka sesudahnya.">
       Harga &amp; paket
     </KitTitle>
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-      <KitPanel title="Jenis meja dan tarif per jam">
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+      <KitPanel
+        title="Jenis meja dan tarif per jam"
+        class="flex flex-col"
+      >
         <template #right>
           <button
             class="btn btn-soft py-1.5 text-sm"
@@ -86,6 +89,9 @@ function toggle<T>(list: T[], x: T): T[] {
             /> Jenis
           </button>
         </template>
+        <p class="text-sm text-ink/70 mb-3">
+          Tarif sewa per jam untuk tiap jenis meja.
+        </p>
         <KitErr :msg="status.types?.err" />
         <KitErr
           :msg="status.types?.ok"
@@ -98,32 +104,32 @@ function toggle<T>(list: T[], x: T): T[] {
             class="rounded-xl border-2 border-pos p-3"
             :class="{ 'opacity-50': !on(t.active) }"
           >
-            <div class="flex gap-2 items-center">
+            <div class="flex gap-3 items-center">
               <input
                 v-model="t.name"
                 aria-label="Nama jenis"
-                class="field font-bold"
+                class="field flex-1 font-bold"
                 placeholder="Misalnya VIP"
               >
-              <label class="text-sm flex gap-1.5 whitespace-nowrap"><input
+              <label class="text-sm flex items-center gap-1.5 whitespace-nowrap"><input
                 v-model="t.active"
                 type="checkbox"
               > Aktif</label>
             </div>
             <div class="grid grid-cols-3 gap-2 mt-2">
-              <KitField label="Senin-Jumat">
+              <KitField label="Sen-Jum">
                 <KitMoney
                   v-model="t.rate_weekday"
                   label="Tarif hari kerja"
                 />
               </KitField>
-              <KitField label="Sabtu-Minggu">
+              <KitField label="Sab-Min">
                 <KitMoney
                   v-model="t.rate_weekend"
                   label="Tarif akhir pekan"
                 />
               </KitField>
-              <KitField label="Hari libur">
+              <KitField label="Libur">
                 <KitMoney
                   v-model="t.rate_holiday"
                   label="Tarif hari libur"
@@ -132,21 +138,30 @@ function toggle<T>(list: T[], x: T): T[] {
             </div>
           </div>
         </div>
-        <button
-          class="btn btn-main w-full mt-3"
-          @click="save('types')"
-        >
-          Simpan jenis meja
-        </button>
+        <div class="mt-auto pt-4">
+          <button
+            type="button"
+            class="btn btn-main w-full"
+            @click="save('types')"
+          >
+            Simpan jenis meja
+          </button>
+        </div>
       </KitPanel>
 
-      <KitPanel title="Aturan hitung sewa">
+      <KitPanel
+        title="Aturan hitung sewa"
+        class="flex flex-col"
+      >
+        <p class="text-sm text-ink/70 mb-3">
+          Berlaku untuk semua jenis meja.
+        </p>
         <KitErr :msg="status.billing?.err" />
         <KitErr
           :msg="status.billing?.ok"
           ok
         />
-        <div class="grid grid-cols-2 gap-3">
+        <div class="field-rows grid grid-cols-2 gap-x-3 gap-y-2">
           <KitField
             v-for="[k, label, hint] in BILLING"
             :key="k"
@@ -161,15 +176,21 @@ function toggle<T>(list: T[], x: T): T[] {
             >
           </KitField>
         </div>
-        <button
-          class="btn btn-main w-full mt-3"
-          @click="save('billing')"
-        >
-          Simpan aturan
-        </button>
+        <div class="mt-auto pt-4">
+          <button
+            type="button"
+            class="btn btn-main w-full"
+            @click="save('billing')"
+          >
+            Simpan aturan
+          </button>
+        </div>
       </KitPanel>
 
-      <KitPanel title="Paket meja">
+      <KitPanel
+        title="Paket meja"
+        class="flex flex-col"
+      >
         <template #right>
           <button
             class="btn btn-soft py-1.5 text-sm"
@@ -196,14 +217,14 @@ function toggle<T>(list: T[], x: T): T[] {
             class="rounded-xl border-2 border-pos p-3 space-y-2"
             :class="{ 'opacity-50': !on(p.active) }"
           >
-            <div class="flex gap-2 items-center">
+            <div class="flex gap-3 items-center">
               <input
                 v-model="p.name"
                 aria-label="Nama paket"
-                class="field font-bold"
+                class="field flex-1 font-bold"
                 placeholder="Paket 3 jam"
               >
-              <label class="text-sm flex gap-1.5 whitespace-nowrap"><input
+              <label class="text-sm flex items-center gap-1.5 whitespace-nowrap"><input
                 v-model="p.active"
                 type="checkbox"
               > Aktif</label>
@@ -252,15 +273,21 @@ function toggle<T>(list: T[], x: T): T[] {
             </KitField>
           </div>
         </div>
-        <button
-          class="btn btn-main w-full mt-3"
-          @click="save('packages')"
-        >
-          Simpan paket
-        </button>
+        <div class="mt-auto pt-4">
+          <button
+            type="button"
+            class="btn btn-main w-full"
+            @click="save('packages')"
+          >
+            Simpan paket
+          </button>
+        </div>
       </KitPanel>
 
-      <KitPanel title="Happy hour">
+      <KitPanel
+        title="Happy hour"
+        class="flex flex-col"
+      >
         <template #right>
           <button
             class="btn btn-soft py-1.5 text-sm"
@@ -287,23 +314,23 @@ function toggle<T>(list: T[], x: T): T[] {
             class="rounded-xl border-2 border-pos p-3 space-y-2"
             :class="{ 'opacity-50': !on(h.active) }"
           >
-            <div class="flex gap-2 items-center">
+            <div class="flex gap-3 items-center">
               <input
                 v-model="h.name"
                 aria-label="Nama"
-                class="field font-bold"
+                class="field flex-1 font-bold"
               >
-              <label class="text-sm flex gap-1.5 whitespace-nowrap"><input
+              <label class="text-sm flex items-center gap-1.5 whitespace-nowrap"><input
                 v-model="h.active"
                 type="checkbox"
               > Aktif</label>
             </div>
-            <div class="flex flex-wrap gap-1">
+            <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
               <button
                 v-for="(d, k) in DAYS"
                 :key="k"
                 type="button"
-                class="size-10 rounded-lg text-sm font-semibold"
+                class="h-11 min-w-0 rounded-lg text-xs sm:text-sm font-semibold"
                 :class="h.days.includes(k) ? 'bg-felt text-tile' : 'bg-pos'"
                 @click="h.days = toggle(h.days, k)"
               >
@@ -328,7 +355,7 @@ function toggle<T>(list: T[], x: T): T[] {
                 >
               </KitField>
             </div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="field-rows grid grid-cols-2 gap-2">
               <KitField
                 v-for="t in data.types"
                 :key="t.id"
@@ -343,15 +370,21 @@ function toggle<T>(list: T[], x: T): T[] {
             </div>
           </div>
         </div>
-        <button
-          class="btn btn-main w-full mt-3"
-          @click="save('happy')"
-        >
-          Simpan happy hour
-        </button>
+        <div class="mt-auto pt-4">
+          <button
+            type="button"
+            class="btn btn-main w-full"
+            @click="save('happy')"
+          >
+            Simpan happy hour
+          </button>
+        </div>
       </KitPanel>
 
-      <KitPanel title="Paket jam member (prabayar)">
+      <KitPanel
+        title="Paket jam member (prabayar)"
+        class="flex flex-col"
+      >
         <template #right>
           <button
             class="btn btn-soft py-1.5 text-sm"
@@ -371,56 +404,66 @@ function toggle<T>(list: T[], x: T): T[] {
           :msg="status.packs?.ok"
           ok
         />
-        <div class="space-y-2">
+        <div class="space-y-3">
           <div
             v-for="(p, i) in rows.packs"
             :key="i"
-            class="grid grid-cols-2 gap-2 items-end sm:grid-cols-[1fr_80px_1fr_70px_auto]"
+            class="rounded-xl border-2 border-pos p-3 space-y-2"
             :class="{ 'opacity-50': !on(p.active) }"
           >
-            <KitField label="Nama">
+            <div class="flex gap-3 items-center">
               <input
                 v-model="p.name"
-                class="field"
+                aria-label="Nama paket jam"
+                class="field flex-1 font-bold"
+                placeholder="Paket 10 jam"
               >
-            </KitField>
-            <KitField label="Jam">
-              <input
-                :value="Math.round(p.minutes / 60)"
-                class="field num"
-                inputmode="numeric"
-                @input="p.minutes = (Number(digits($event)) || 0) * 60"
-              >
-            </KitField>
-            <KitField label="Harga">
-              <KitMoney
-                v-model="p.price"
-                label="Harga"
-              />
-            </KitField>
-            <KitField label="Bonus poin">
-              <input
-                :value="p.bonus_points"
-                class="field num"
-                inputmode="numeric"
-                @input="p.bonus_points = digits($event)"
-              >
-            </KitField>
-            <label class="text-sm flex gap-1 pb-3"><input
-              v-model="p.active"
-              type="checkbox"
-            > Aktif</label>
+              <label class="text-sm flex items-center gap-1.5 whitespace-nowrap"><input
+                v-model="p.active"
+                type="checkbox"
+              > Aktif</label>
+            </div>
+            <div class="grid grid-cols-[3.5rem_minmax(0,1fr)_5.25rem] gap-2 sm:grid-cols-3">
+              <KitField label="Jam">
+                <input
+                  :value="Math.round(p.minutes / 60)"
+                  class="field num"
+                  inputmode="numeric"
+                  @input="p.minutes = (Number(digits($event)) || 0) * 60"
+                >
+              </KitField>
+              <KitField label="Harga">
+                <KitMoney
+                  v-model="p.price"
+                  label="Harga"
+                />
+              </KitField>
+              <KitField label="Bonus poin">
+                <input
+                  :value="p.bonus_points"
+                  class="field num"
+                  inputmode="numeric"
+                  @input="p.bonus_points = digits($event)"
+                >
+              </KitField>
+            </div>
           </div>
         </div>
-        <button
-          class="btn btn-main w-full mt-3"
-          @click="save('packs')"
-        >
-          Simpan paket jam
-        </button>
+        <div class="mt-auto pt-4">
+          <button
+            type="button"
+            class="btn btn-main w-full"
+            @click="save('packs')"
+          >
+            Simpan paket jam
+          </button>
+        </div>
       </KitPanel>
 
-      <KitPanel title="Hari libur">
+      <KitPanel
+        title="Hari libur"
+        class="flex flex-col"
+      >
         <template #right>
           <button
             class="btn btn-soft py-1.5 text-sm"
@@ -444,18 +487,18 @@ function toggle<T>(list: T[], x: T): T[] {
           <li
             v-for="(h, i) in rows.holidays"
             :key="i"
-            class="flex gap-2"
+            class="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto]"
           >
             <input
               v-model="h.day"
               aria-label="Tanggal"
               type="date"
-              class="field !w-auto"
+              class="field !px-2.5"
             >
             <input
               v-model="h.name"
               aria-label="Nama hari libur"
-              class="field"
+              class="field order-last col-span-2 sm:order-none sm:col-span-1"
               placeholder="Nama hari libur"
             >
             <button
@@ -470,15 +513,21 @@ function toggle<T>(list: T[], x: T): T[] {
             </button>
           </li>
         </ul>
-        <button
-          class="btn btn-main w-full mt-3"
-          @click="save('holidays')"
-        >
-          Simpan hari libur
-        </button>
+        <div class="mt-auto pt-4">
+          <button
+            type="button"
+            class="btn btn-main w-full"
+            @click="save('holidays')"
+          >
+            Simpan hari libur
+          </button>
+        </div>
       </KitPanel>
 
-      <KitPanel title="Tombol diskon cepat">
+      <KitPanel
+        title="Tombol diskon cepat"
+        class="flex flex-col xl:col-span-2"
+      >
         <template #right>
           <button
             class="btn btn-soft py-1.5 text-sm"
@@ -498,17 +547,17 @@ function toggle<T>(list: T[], x: T): T[] {
           :msg="status.discounts?.ok"
           ok
         />
-        <ul class="space-y-2">
+        <ul class="grid grid-cols-1 gap-x-6 gap-y-2 xl:grid-cols-2">
           <li
             v-for="(d, i) in rows.discounts"
             :key="i"
-            class="flex gap-2 items-center"
+            class="flex flex-wrap sm:flex-nowrap gap-2 items-center"
             :class="{ 'opacity-50': !on(d.active) }"
           >
             <input
               v-model="d.name"
               aria-label="Nama diskon"
-              class="field"
+              class="field basis-full sm:basis-0 sm:flex-1"
               placeholder="Misalnya Pelajar"
             >
             <input
@@ -517,18 +566,21 @@ function toggle<T>(list: T[], x: T): T[] {
               class="field num !w-20"
               inputmode="decimal"
             ><span>%</span>
-            <label class="text-sm flex gap-1"><input
+            <label class="text-sm flex items-center gap-1.5 whitespace-nowrap"><input
               v-model="d.active"
               type="checkbox"
             > Aktif</label>
           </li>
         </ul>
-        <button
-          class="btn btn-main w-full mt-3"
-          @click="save('discounts')"
-        >
-          Simpan diskon
-        </button>
+        <div class="mt-auto pt-4">
+          <button
+            type="button"
+            class="btn btn-main w-full"
+            @click="save('discounts')"
+          >
+            Simpan diskon
+          </button>
+        </div>
       </KitPanel>
     </div>
   </div>

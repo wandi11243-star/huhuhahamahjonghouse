@@ -139,6 +139,9 @@ class HandComputer
         }
 
         $unit = $rule['key'] === 'hk18' ? 'faan' : 'poin';
+        if ($result['faan'] < 1) {
+            throw new DomainFail('Pilih kombinasinya dulu.', 422, 'validasi');
+        }
         if ($result['faan'] < $rule['minFaan']) {
             throw new DomainFail("Baru {$result['faan']} {$unit}. Minimal {$rule['minFaan']} {$unit} untuk menang. Kalau ini salah hu, catat sebagai penalti.", 422, 'validasi');
         }
@@ -182,14 +185,11 @@ class HandComputer
 
             return $picks;
         }
-        if ($selfDrawn && empty($picks[19])) {
-            $picks[17] = 1;
-        }
         if (! $selfDrawn) {
-            unset($picks[17], $picks[19]);
+            unset($picks[19]);
         }
 
-        return $picks;
+        return Scoring::withWinType($picks, $selfDrawn);
     }
 
     private function seat(mixed $value, string $message): int

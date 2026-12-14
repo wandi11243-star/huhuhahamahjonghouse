@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { jam, rupiah, todayKey } from '~/utils/format'
+import { rupiah, todayKey } from '~/utils/format'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
@@ -24,7 +24,6 @@ interface Dashboard {
   next_event: { id: number, name: string, starts_at: string, players: number } | null
   games: { games: number, players: number } | null
   board: { member_id: number, rank: number, nickname: string, avatar?: string, points?: number }[]
-  staff: { name: string, clock_in: string, clock_out: string | null }[]
   alerts: { pending_hands: number, low_stock: number }
   checklist: { key: string, label: string, done: boolean, to: string, must: boolean }[]
 }
@@ -442,7 +441,7 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
 
         <NuxtLink
           v-if="data.next_event"
-          :to="`/pos/acara/${data.next_event.id}`"
+          :to="`/pos/acara?id=${data.next_event.id}`"
           class="block rounded-2xl bg-gold p-4"
         >
           <p class="text-sm font-semibold flex items-center gap-1.5">
@@ -458,37 +457,6 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
             {{ new Date(data.next_event.starts_at.replace(' ', 'T') + 'Z').toLocaleString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) }}, {{ data.next_event.players }} pendaftar
           </p>
         </NuxtLink>
-
-        <section class="rounded-2xl bg-white p-4">
-          <div class="flex items-center justify-between mb-2">
-            <h2 class="font-display text-lg font-extrabold">
-              Staf hari ini
-            </h2>
-            <NuxtLink
-              to="/pos/staf"
-              class="text-sm underline"
-            >Absen</NuxtLink>
-          </div>
-          <ul class="text-sm space-y-1">
-            <li
-              v-for="s in data.staff"
-              :key="s.name + s.clock_in"
-              class="flex justify-between"
-            >
-              <span class="flex items-center gap-1.5"><UIcon
-                name="i-lucide-users"
-                class="size-3.5"
-              /> {{ s.name }}</span>
-              <span class="num text-ink/70">{{ jam(s.clock_in) }}{{ s.clock_out ? `-${jam(s.clock_out)}` : ', masih di venue' }}</span>
-            </li>
-          </ul>
-          <p
-            v-if="!data.staff.length"
-            class="text-sm text-ink/60"
-          >
-            Belum ada yang absen masuk.
-          </p>
-        </section>
 
         <section
           v-if="owner && ((data.alerts.low_stock > 0 && !off.includes('menu')) || data.vouchers > 0)"

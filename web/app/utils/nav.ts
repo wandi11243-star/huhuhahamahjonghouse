@@ -69,11 +69,11 @@ export function navGroups(role: StaffRole, b: Badges | null, off: string[] = [])
         item('/pos/menu', 'Menu & stok', 'i-lucide-boxes'),
         item('/pos/tetangga', 'Tetangga', 'i-lucide-soup'),
         item('/pos/loyalty', 'Loyalty & voucher', 'i-lucide-gift'),
-        item('/pos/staf', 'Staf & absen', 'i-lucide-user-cog'),
+        item('/pos/staf', 'Staf', 'i-lucide-user-cog'),
         item('/pos/pengaturan', 'Pengaturan', 'i-lucide-settings'),
       ],
     },
-    !owner && { title: 'Saya', items: [item('/pos/staf', 'Absen & shift', 'i-lucide-clock')] },
+    { title: 'Bantuan', items: [item('/pos/panduan', 'Panduan', 'i-lucide-circle-help')] },
   ]
 
   return groups

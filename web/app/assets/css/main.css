@@ -84,6 +84,9 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
   .field::placeholder { color: rgb(42 21 18 / 0.4); }
   /* Label di atas, kotak isian selebar kolom di bawahnya, dengan jarak yang lega. */
   .field-box { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  /* Isian bersebelahan: label, kotak, dan petunjuk tetap segaris walau salah satu labelnya turun dua baris. */
+  .field-rows > .field-box { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; }
+  .field-rows > .field-box > span:first-child { align-self: end; }
   .field-sm { padding: 6px 10px; font-size: 0.875rem; border-radius: 10px; }
 
   /* Tombol versi lama: merah utama dengan "punggung" lebih gelap, krem lembut, emas. */

@@ -68,7 +68,6 @@ class Dashboard
             'games' => DB::table('games')->where('status', 'selesai')->where('ended_at', '>=', $rs)->where('ended_at', '<', $re)
                 ->selectRaw('COUNT(*) AS games, (SELECT COUNT(DISTINCT gs.member_id) FROM game_seats gs JOIN games g2 ON g2.id = gs.game_id WHERE g2.started_at >= ? AND g2.started_at < ?) AS players', [$rs, $re])->first(),
             'board' => array_slice($this->standings->boards()['malam'], 0, 3),
-            'staff' => DB::table('attendance as a')->join('staff as st', 'st.id', '=', 'a.staff_id')->where('a.business_day', $d0)->orderBy('a.clock_in')->get(['st.name', 'a.clock_in', 'a.clock_out'])->all(),
             'alerts' => [
                 'pending_hands' => DB::table('hands')->where('status', 'tunda')->count(),
                 'low_stock' => DB::table('products')->where('active', true)->whereNotNull('stock')->whereColumn('stock', '<=', 'low_stock')->count(),
@@ -196,7 +195,7 @@ class Dashboard
             ['key' => 'stok', 'label' => 'Stok minuman dicatat', 'done' => $has('products WHERE stock > 0'), 'to' => '/pos/menu', 'must' => true],
             ['key' => 'qris', 'label' => 'Gambar QRIS dipasang', 'done' => (string) ($s['qris_image'] ?? '') !== '', 'to' => '/pos/pengaturan', 'must' => true],
             ['key' => 'modal', 'label' => 'Modal awal dicatat di pembukuan', 'done' => $has("journals WHERE ref_type = 'modal'"), 'to' => '/pos/pembukuan', 'must' => true],
-            ['key' => 'venue', 'label' => 'Alamat dan WhatsApp venue', 'done' => (string) ($s['venue_address'] ?? '') !== '' && (string) ($s['venue_whatsapp'] ?? '') !== '', 'to' => '/pos/tampilan', 'must' => false],
+            ['key' => 'venue', 'label' => 'Alamat dan WhatsApp venue', 'done' => (string) ($s['venue_address'] ?? '') !== '' && (string) ($s['venue_whatsapp'] ?? '') !== '', 'to' => '/pos/pengaturan', 'must' => false],
             ['key' => 'hadiah', 'label' => 'Hadiah tukar poin', 'done' => $has('rewards WHERE active = 1'), 'to' => '/pos/loyalty', 'must' => false],
             ['key' => 'paket', 'label' => 'Paket jam member', 'done' => $has('hour_packs WHERE active = 1'), 'to' => '/pos/harga', 'must' => false],
             ['key' => 'acara', 'label' => 'Acara pertama', 'done' => $has('events'), 'to' => '/pos/acara', 'must' => false],

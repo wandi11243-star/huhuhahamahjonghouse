@@ -241,6 +241,20 @@ Sumber: panduan aturan venue di huhu.tilerank.id (aturan yang ditandai "Dipakai 
 | Tanpa kong/penalti poin | Kong sudah masuk faan tangan. Salah hu tidak punya penalti poin di aturan ini. |
 | Belum | "Menang 7 bunga" sebagai menang instan, varian HK klasik dan HK New 18 tanpa pangkat, dan pemeriksaan hand besar (`big_hand_faan` = 30 tidak pernah tercapai di HK yang maks 13). |
 
+## Poin 108: tangan istimewa dan versi pemula
+
+Diminta pemilik 14 Des 2026. Sumber: panduan Poin 108 PB ORAMA 2026 di huhu.tilerank.id, dibaca 14 Des 2026. Panduan itu sendiri menyebut beberapa tafsirannya menunggu konfirmasi panitia.
+
+| Hal | Keputusan |
+| --- | --- |
+| Tanpa Joker | Tidak ditambahkan ke tangan no. 7 sampai 16, karena nilainya sudah termasuk. |
+| Selalu tertutup | Tujuh Pasangan, 13 Pusaka, dan 9 Pintu otomatis dapat Tangan Tertutup (+1), atau Menang dari Dinding Seluruhnya (+3) bila menang sendiri. |
+| 13 Pusaka | Tidak digabung dengan Campuran Terminal. |
+| Tujuh Pasangan | Ditambah 4 Deret Urut bila pasangannya juga terbaca empat deret dan satu pasangan. |
+| Pasangan dan Trio Joker | Joker lain di tangan tetap dapat Setiap Joker. |
+| Pemula (`orama108_pemula`) | Sama persis, hanya tanpa minimum 5 poin. Peringkatnya terpisah dari Poin 108 biasa. |
+| Hand lama | Tidak dihitung ulang. Skor yang sudah tersimpan tetap. |
+
 ## Pemain memulai meja sendiri dari QR (`guest_start`)
 
 Diminta pemilik 14 Des 2026. Versi lama mewajibkan kasir membuka meja.
@@ -316,3 +330,16 @@ Beranda, Laporan, dan Pembukuan bisa menampilkan satu bulan, sampai 36 bulan ke 
 ## Papan TV
 
 Satu papan besar yang berganti tiap 15 detik, bisa diubah di Pengaturan, Layanan tamu (permintaan pemilik, susunannya mengikuti layar TV TileRank; warna, teks, dan gambar milik sendiri). Aturan utama bulan ini selalu tampil. Aturan lain, jam bermain, malam ini, juara musim, dan hand terbesar hanya tampil bila ada isinya, supaya TV tidak menayangkan papan kosong.
+
+## Kalender reservasi, DP, panduan, dan absensi
+
+Diminta pemilik 14 Des 2026.
+
+| Hal | Keputusan |
+|---|---|
+| Jadwal | Meja ke bawah, jam ke kanan, satu hari usaha (mulai jam pergantian hari). Meja yang sedang main dan perkiraan antrian ikut tampil. Ada juga tampilan 7 hari dan daftar. |
+| Perkiraan antrian | Menurut urutan, dengan anggapan main 2 jam, melewati meja yang direservasi. Meja jam terbuka tidak ditebak. |
+| DP reservasi | Meja yang dimulai dari reservasi mencatat `bills.reservation_id`. Hanya tagihan itu yang bisa memakai DP-nya. Sebelumnya DP tidak pernah muncul di layar bayar. |
+| Aktifkan lagi | Ditolak bila mejanya sudah dipesan orang lain di jam yang sama. |
+| Panduan | Halaman `/pos/panduan`, isinya mengikuti peran dan fitur yang menyala. Tombol tanda tanya di atas layar membuka topik halaman itu. |
+| Absensi | Dihapus dari layar dan API. Tabel `attendance` dibiarkan supaya catatan lama tidak hilang. Shift kasir tetap ada di Tutup kasir. |

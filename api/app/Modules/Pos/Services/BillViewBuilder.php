@@ -64,7 +64,9 @@ class BillViewBuilder
             'split' => $b->split === null ? null : json_decode((string) $b->split, true),
             'live' => $live,
             'game' => $this->game($b->session_id),
-            'dp_available' => [],
+            'dp_available' => $b->reservation_id === null || $b->status !== 'open' ? [] : DB::table('reservations')
+                ->where('id', $b->reservation_id)->where('dp_status', 'dibayar')->get(['id', 'name', 'dp_amount'])
+                ->map(fn (object $r): array => (array) $r)->all(),
             'member' => $b->member_id === null ? null : $this->wallet->brief((int) $b->member_id),
             'seated' => $this->seated($sitters),
             'sitters' => $sitters,

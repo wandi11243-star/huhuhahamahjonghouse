@@ -13,6 +13,8 @@ const groups = computed(() => (staff.value ? navGroups(staff.value.role, badges.
 const tabs = computed(() => bottomTabs(groups.value, staffStatus.value?.tabs))
 const current = computed(() => groups.value.flatMap(g => g.items).filter(i => (i.exact ? route.path === i.to : route.path.startsWith(i.to))).pop())
 
+const help = computed(() => (staff.value ? guideOf(guideFor(staff.value.role, off.value), route.path) : undefined))
+
 watch(() => route.path, () => {
   open.value = false
 })
@@ -91,6 +93,18 @@ async function logout(): Promise<void> {
             class="inline-flex items-center gap-1.5 rounded-full bg-red-dot text-white px-3 py-1 text-xs font-bold motion-safe:animate-pulse"
           >
             {{ badges.calls }} panggilan
+          </NuxtLink>
+          <NuxtLink
+            v-if="route.path !== '/pos/panduan'"
+            :to="{ path: '/pos/panduan', query: help ? { topik: help.id } : {} }"
+            class="grid size-10 shrink-0 place-items-center rounded-xl bg-white border border-line"
+            aria-label="Panduan halaman ini"
+            title="Panduan halaman ini"
+          >
+            <UIcon
+              name="i-lucide-circle-help"
+              class="size-5"
+            />
           </NuxtLink>
           <button
             type="button"

@@ -34,14 +34,11 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
     Route::post('queue', [QueueController::class, 'store']);
     Route::post('queue/{entry}/status', [QueueController::class, 'status'])->whereNumber('entry');
 
-    Route::get('attendance', [ShiftController::class, 'attendance']);
-    Route::post('attendance/clock', [ShiftController::class, 'clock']);
     Route::get('shifts/me', [ShiftController::class, 'mine'])->middleware('cashier');
     Route::post('shifts/open', [ShiftController::class, 'open'])->middleware('cashier');
     Route::post('shifts/close', [ShiftController::class, 'close'])->middleware('cashier');
 
     Route::middleware('owner')->group(function (): void {
         Route::get('shifts', [ShiftController::class, 'index']);
-        Route::get('attendance/summary', [ShiftController::class, 'summary']);
     });
 });

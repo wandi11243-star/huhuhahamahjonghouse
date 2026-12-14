@@ -183,8 +183,12 @@ class TableService
             ]);
             DB::table('venue_tables')->where('id', $tableId)->update(['needs_clean' => false]);
             if (! empty($in['reservation_id'])) {
-                DB::table('reservations')->where('id', $in['reservation_id'])
-                    ->update(['status' => 'datang', 'table_id' => DB::raw("COALESCE(table_id, {$tableId})")]);
+                // Meja di reservasi ikut meja yang benar-benar dipakai. Tautan ke tagihan membuat DP-nya bisa dipakai saat bayar.
+                $came = DB::table('reservations')->where('id', $in['reservation_id'])->where('status', 'aktif')
+                    ->update(['status' => 'datang', 'table_id' => $tableId]);
+                if ($came > 0) {
+                    DB::table('bills')->where('id', $billId)->update(['reservation_id' => $in['reservation_id']]);
+                }
             }
             $this->calculator->recalc($billId);
 

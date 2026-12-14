@@ -6,7 +6,7 @@ const labels = (role: 'owner' | 'kasir' | 'floor') => navGroups(role, null).flat
 
 describe('navGroups', () => {
   it('memberi pemilik semua kelompok menu', () => {
-    expect(navGroups('owner', null).map(g => g.title)).toEqual(['Tiap hari', 'Uang & laporan', 'Atur venue'])
+    expect(navGroups('owner', null).map(g => g.title)).toEqual(['Tiap hari', 'Uang & laporan', 'Atur venue', 'Bantuan'])
     expect(labels('owner')).toContain('Perlu dicek')
   })
 
@@ -14,7 +14,8 @@ describe('navGroups', () => {
     const l = labels('floor')
     expect(l).not.toContain('Laporan')
     expect(l).not.toContain('Tutup kasir')
-    expect(l).toContain('Absen & shift')
+    expect(l).not.toContain('Staf')
+    expect(l).toContain('Panduan')
   })
 
   it('memberi kasir laporan tapi bukan pengaturan venue', () => {
