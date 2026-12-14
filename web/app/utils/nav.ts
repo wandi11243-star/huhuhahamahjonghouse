@@ -14,8 +14,28 @@ export interface NavGroup {
   items: NavItem[]
 }
 
+export interface Feature {
+  key: string
+  to: string
+  label: string
+  note: string
+}
+
+/** Fitur yang bisa ditahan pemilik. Kuncinya sama dengan SettingsService::FEATURES di API. */
+export const FEATURES: Feature[] = [
+  { key: 'pesanan', to: '/pos/pesanan', label: 'Pesanan & dapur', note: 'Termasuk layar dapur dan tombol Pesan di HP pemain.' },
+  { key: 'menu', to: '/pos/menu', label: 'Menu & stok', note: 'Termasuk daftar makanan dan minuman di tagihan kasir.' },
+  { key: 'tetangga', to: '/pos/tetangga', label: 'Tetangga', note: 'Titipan dan setoran warung tetangga.' },
+  { key: 'cek', to: '/pos/cek', label: 'Perlu dicek', note: 'Daftar diskon besar, pembatalan, dan selisih kas.' },
+]
+
+export const featureList = (setting: string | null | undefined): string[] => (setting ?? '').split(',').filter(Boolean)
+
+/** Halaman ini milik fitur yang sedang ditahan? */
+export const heldPath = (path: string, off: string[]): boolean => FEATURES.some(f => off.includes(f.key) && (path === f.to || path.startsWith(`${f.to}/`)))
+
 /** Menu samping kasir menurut peran. Urutan dan pengelompokan mengikuti aplikasi lama. */
-export function navGroups(role: StaffRole, b: Badges | null): NavGroup[] {
+export function navGroups(role: StaffRole, b: Badges | null, off: string[] = []): NavGroup[] {
   const owner = role === 'owner'
   const money = role !== 'floor'
   const item = (to: string, label: string, icon: string, o: Partial<NavItem> = {}): NavItem => ({ to, label, icon, ...o })
@@ -31,7 +51,7 @@ export function navGroups(role: StaffRole, b: Badges | null): NavGroup[] {
         item('/pos/game', 'Game & skor', 'i-lucide-dices', { badge: b?.hands ?? 0 }),
         item('/pos/member', 'Member', 'i-lucide-users'),
         item('/pos/acara', 'Acara', 'i-lucide-trophy'),
-        ...(money ? [item('/pos/tutup', 'Tutup hari', 'i-lucide-lock')] : []),
+        ...(money ? [item('/pos/tutup', 'Tutup kasir', 'i-lucide-lock')] : []),
       ],
     },
     money && {
@@ -56,7 +76,10 @@ export function navGroups(role: StaffRole, b: Badges | null): NavGroup[] {
     !owner && { title: 'Saya', items: [item('/pos/staf', 'Absen & shift', 'i-lucide-clock')] },
   ]
 
-  return groups.filter((g): g is NavGroup => g !== false && g.items.length > 0)
+  return groups
+    .filter((g): g is NavGroup => g !== false)
+    .map(g => ({ ...g, items: g.items.filter(i => !heldPath(i.to, off)) }))
+    .filter(g => g.items.length > 0)
 }
 
 export const ROLE_LABEL: Record<StaffRole, string> = { owner: 'Pemilik', kasir: 'Kasir', floor: 'Staf lantai' }
@@ -76,7 +99,7 @@ export const TAB_CHOICES: TabChoice[] = [
   { key: 'game', to: '/pos/game', label: 'Game' },
   { key: 'member', to: '/pos/member', label: 'Member' },
   { key: 'acara', to: '/pos/acara', label: 'Acara' },
-  { key: 'tutup', to: '/pos/tutup', label: 'Tutup hari' },
+  { key: 'tutup', to: '/pos/tutup', label: 'Tutup kasir' },
   { key: 'laporan', to: '/pos/laporan', label: 'Laporan' },
   { key: 'staf', to: '/pos/staf', label: 'Staf' },
 ]
@@ -107,20 +130,20 @@ const PLAYER = {
   events: { to: '/acara', label: 'Acara', icon: 'i-lucide-calendar-days' },
   card: { to: '/kartu', label: 'Kartu', icon: 'i-lucide-credit-card' },
   rules: { to: '/aturan', label: 'Aturan', icon: 'i-lucide-book-open' },
-  count: { to: '/hitung', label: 'Hitung poin', icon: 'i-lucide-calculator' },
-  login: { to: '/masuk', label: 'Masuk', icon: 'i-lucide-log-in' },
+  count: { to: '/hitung', label: 'Kalkulator', icon: 'i-lucide-calculator' },
+  scan: { to: '/scan', label: 'Scan meja', icon: 'i-lucide-qr-code' },
 } satisfies Record<string, NavItem>
 
-/** Tab bawah di HP: paling banyak lima, beda untuk tamu dan member. */
+/** Tab bawah di HP: lima, dengan Scan meja di tengah. Tombol masuk tamu ada di pojok kanan atas. */
 export function playerTabs(member: boolean): NavItem[] {
   return member
-    ? [PLAYER.home, PLAYER.table, PLAYER.ranking, PLAYER.events, PLAYER.card]
-    : [PLAYER.home, PLAYER.ranking, PLAYER.events, PLAYER.rules, PLAYER.login]
+    ? [PLAYER.home, PLAYER.ranking, PLAYER.scan, PLAYER.count, PLAYER.card]
+    : [PLAYER.home, PLAYER.ranking, PLAYER.scan, PLAYER.count, PLAYER.rules]
 }
 
 /** Menu samping di tablet dan desktop: ruangnya cukup untuk semua halaman. */
 export function playerMenu(member: boolean): NavItem[] {
   return member
-    ? [PLAYER.home, PLAYER.table, PLAYER.ranking, PLAYER.events, PLAYER.card, PLAYER.rules, PLAYER.count]
-    : [PLAYER.home, PLAYER.ranking, PLAYER.events, PLAYER.rules, PLAYER.count, PLAYER.login]
+    ? [PLAYER.home, PLAYER.scan, PLAYER.table, PLAYER.ranking, PLAYER.events, PLAYER.card, PLAYER.rules, PLAYER.count]
+    : [PLAYER.home, PLAYER.scan, PLAYER.ranking, PLAYER.events, PLAYER.rules, PLAYER.count]
 }

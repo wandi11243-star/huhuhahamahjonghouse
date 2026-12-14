@@ -87,7 +87,7 @@ function reset(): void {
 <template>
   <div class="pt-5">
     <h1 class="mt-4 font-display text-4xl font-extrabold">
-      Hitung poin
+      Kalkulator faan
     </h1>
     <p class="text-sm text-tile/80">
       Aturan {{ rule.name }}, minimal {{ rule.minFaan }} {{ unit }} untuk menang.

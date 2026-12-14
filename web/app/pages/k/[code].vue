@@ -72,7 +72,7 @@ async function enter(): Promise<void> {
         <p class="font-bold">
           Ini gantungan kamu, {{ tag.nickname }}?
         </p>
-        <label class="block space-y-1 text-sm font-semibold"><span>PIN</span>
+        <label class="field-box text-sm font-semibold"><span>PIN</span>
           <UInput
             v-model="pin"
             type="password"

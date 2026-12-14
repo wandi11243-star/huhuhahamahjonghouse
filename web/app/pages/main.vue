@@ -28,6 +28,12 @@ onMounted(async () => {
         Kamu belum duduk di meja
       </h2>
       <p>Tempel HP ke stiker NFC di meja, atau scan QR di meja, lalu pilih kursi.</p>
+      <NuxtLink
+        to="/scan"
+        class="btn btn-main"
+      >
+        Scan QR meja
+      </NuxtLink>
     </div>
   </div>
 </template>

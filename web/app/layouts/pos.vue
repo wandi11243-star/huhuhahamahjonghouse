@@ -8,7 +8,8 @@ const open = ref(false)
 const find = ref(false)
 const { name: venueName } = useVenue()
 
-const groups = computed(() => (staff.value ? navGroups(staff.value.role, badges.value) : []))
+const off = computed(() => featureList(staffStatus.value?.features_off))
+const groups = computed(() => (staff.value ? navGroups(staff.value.role, badges.value, off.value) : []))
 const tabs = computed(() => bottomTabs(groups.value, staffStatus.value?.tabs))
 const current = computed(() => groups.value.flatMap(g => g.items).filter(i => (i.exact ? route.path === i.to : route.path.startsWith(i.to))).pop())
 
@@ -27,8 +28,8 @@ async function logout(): Promise<void> {
     <aside class="hidden lg:block w-64 shrink-0 bg-festive-side text-tile h-screen sticky top-0 print:hidden border-r-4 border-cinnabar">
       <PosSidebar
         :groups="groups"
+        :kitchen="!off.includes('pesanan')"
         :venue="staffStatus?.venue || venueName"
-        :day="staffStatus?.today ?? ''"
         :staff="staff"
         @logout="logout"
       />
@@ -44,8 +45,8 @@ async function logout(): Promise<void> {
         <div class="h-full bg-festive-side text-tile">
           <PosSidebar
             :groups="groups"
+            :kitchen="!off.includes('pesanan')"
             :venue="staffStatus?.venue || venueName"
-            :day="staffStatus?.today ?? ''"
             :staff="staff"
             @logout="logout"
           />

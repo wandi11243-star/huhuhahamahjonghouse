@@ -13,11 +13,12 @@ export interface StaffStatus {
   needs_setup: boolean
   setup_key_required?: boolean
   me: StaffMe | null
-  names: Array<{ id: number, name: string, role: StaffRole }>
   today: string
   venue: string | null
   cutoff: number | string | null
   tabs?: string
+  /** Fitur yang sedang ditahan pemilik, dipisah koma. */
+  features_off?: string
 }
 
 export interface MemberMe {

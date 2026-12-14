@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { jam, rupiah } from '~/utils/format'
+import { jam, rupiah, todayKey } from '~/utils/format'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
@@ -33,14 +33,33 @@ const { staff, staffStatus } = useSession()
 const { get } = useApi()
 const toast = useToast()
 const owner = computed(() => staff.value?.role === 'owner')
-const period = ref<'hari' | 'kemarin' | '7' | 'bulan'>('hari')
+/** hari, kemarin, 7, bulan, atau satu bulan tertentu (YYYY-MM). */
+const period = ref('hari')
+const month = computed({
+  get: () => (period.value.includes('-') ? period.value : ''),
+  set: (m: string) => {
+    period.value = m
+  },
+})
+const today = computed(() => staffStatus.value?.today ?? todayKey())
+const off = computed(() => featureList(staffStatus.value?.features_off))
 const data = ref<Dashboard | null>(null)
 const failed = ref(false)
 const PERIODS = [{ v: 'hari', l: 'Hari ini' }, { v: 'kemarin', l: 'Kemarin' }, { v: '7', l: '7 hari' }, { v: 'bulan', l: 'Bulan ini' }] as const
 
+const periodLabel = computed(() => month.value
+  ? new Date(`${month.value}-01T00:00:00Z`).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  : (PERIODS.find(p => p.v === period.value)?.l ?? '').toLowerCase())
+
 async function load(): Promise<void> {
+  const asked = period.value
   try {
-    data.value = await get<Dashboard>('/pos/dashboard', { period: period.value })
+    const d = await get<Dashboard>('/pos/dashboard', { period: asked })
+    // Jawaban lama yang datang belakangan tidak boleh menimpa periode yang baru dipilih.
+    if (asked !== period.value) {
+      return
+    }
+    data.value = d
     failed.value = false
   }
   catch (e) {
@@ -80,7 +99,7 @@ const live = computed(() => {
     { label: 'Pesanan menunggu', value: d.now.pending_orders, icon: 'i-lucide-chef-hat', to: '/pos/pesanan', warn: d.now.late ? `${d.now.late} terlambat` : '' },
     { label: 'Reservasi sisa hari ini', value: d.now.reservations, icon: 'i-lucide-calendar-clock', to: '/pos/reservasi', warn: d.now.queue ? `${d.now.queue} antre` : '' },
     { label: 'Hand perlu disetujui', value: d.alerts.pending_hands, icon: 'i-lucide-triangle-alert', to: '/pos/game', warn: '' },
-  ]
+  ].filter(x => !heldPath(x.to, off.value))
 })
 
 function delta(a: number, b?: number | null): string {
@@ -127,22 +146,26 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
       </div>
       <div
         v-if="owner"
-        class="flex gap-1 overflow-x-auto mb-4"
-        role="tablist"
+        class="flex flex-wrap items-center gap-2 pb-1"
+        role="group"
         aria-label="Periode"
       >
         <button
           v-for="p in PERIODS"
           :key="p.v"
           type="button"
-          role="tab"
-          :aria-selected="period === p.v"
+          :aria-pressed="period === p.v"
           class="btn whitespace-nowrap"
           :class="period === p.v ? 'btn-main' : 'btn-soft'"
           @click="period = p.v"
         >
           {{ p.l }}
         </button>
+        <KitMonth
+          v-model="month"
+          :today="today"
+          :active="month !== ''"
+        />
       </div>
     </div>
 
@@ -196,7 +219,10 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
       </ul>
     </section>
 
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <section
+      class="grid grid-cols-2 gap-3"
+      :class="live.length > 3 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'"
+    >
       <NuxtLink
         v-for="x in live"
         :key="x.label"
@@ -225,7 +251,7 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
     >
       <div class="rounded-2xl p-4 bg-felt text-tile">
         <p class="text-sm text-tile/80">
-          Omzet
+          Omzet {{ periodLabel }}
         </p>
         <p class="font-display text-3xl font-extrabold num leading-tight mt-0.5">
           {{ rupiah(t.total) }}
@@ -321,7 +347,7 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
               </thead>
               <tbody>
                 <tr
-                  v-for="r in data.sales.heat.slice(-14)"
+                  v-for="r in data.sales.heat"
                   :key="r.day"
                 >
                   <th class="font-normal text-ink/60 pr-1 text-right whitespace-nowrap">
@@ -465,14 +491,14 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
         </section>
 
         <section
-          v-if="owner && (data.alerts.low_stock > 0 || data.vouchers > 0)"
+          v-if="owner && ((data.alerts.low_stock > 0 && !off.includes('menu')) || data.vouchers > 0)"
           class="rounded-2xl bg-white p-4"
         >
           <h2 class="font-display text-lg font-extrabold mb-2">
             Catatan
           </h2>
           <ul class="text-sm space-y-1">
-            <li v-if="data.alerts.low_stock > 0">
+            <li v-if="data.alerts.low_stock > 0 && !off.includes('menu')">
               <NuxtLink
                 to="/pos/menu"
                 class="underline"

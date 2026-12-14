@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Auth\Http\Requests;
 
-use App\Support\Phone;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StaffLoginRequest extends FormRequest
@@ -16,22 +15,19 @@ class StaffLoginRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        if ($this->filled('phone')) {
-            $this->merge(['phone' => Phone::normalize($this->input('phone'))]);
+        if (is_string($this->input('username'))) {
+            $this->merge(['username' => mb_strtolower(trim($this->input('username')))]);
         }
     }
 
     /**
-     * Masuk dengan memilih nama (id) atau dengan nomor HP.
-     *
      * @return array<string, array<int, string>>
      */
     public function rules(): array
     {
         return [
-            'id' => ['nullable', 'integer', 'required_without:phone'],
-            'phone' => ['nullable', 'string', 'max:32', 'required_without:id'],
-            'pin' => ['required', 'string'],
+            'username' => ['required', 'string', 'max:30'],
+            'password' => ['required', 'string', 'max:100'],
         ];
     }
 
@@ -41,9 +37,8 @@ class StaffLoginRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'id.*' => 'Pilih nama staf.',
-            'phone.*' => 'Isi nomor HP.',
-            'pin.*' => 'Isi PIN.',
+            'username.*' => 'Isi username.',
+            'password.*' => 'Isi password.',
         ];
     }
 }

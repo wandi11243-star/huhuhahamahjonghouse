@@ -4,15 +4,18 @@ import type { ReceiptRow } from '~/components/PosReceipt.vue'
 
 definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner', 'kasir'] })
 
+type Method = 'tunai' | 'qris' | 'transfer' | 'edc'
 interface Preview {
   day: string
-  cash_system: number
+  pos: Record<Method, number>
+  lines: { method: Method, pos: number, actual: number }[]
+  tolerance: number
+  opening_cash: number
   cash_moves: { ref_type: string, masuk: number, keluar: number }[]
-  qris_system: number
   running: { name: string, started_at: string }[]
   open_bills: { id: number, place: string | null, total: number }[]
-  open_shifts: { id: number, staff_name: string, opened_at: string }[]
-  record: { closed: number | boolean, cash_counted: number, cash_system: number, qris_counted: number, qris_system: number, note: string, staff_name: string | null, closed_at?: string, updated_at?: string } | null
+  open_shifts: { id: number, staff_id: number, staff_name: string, opened_at: string, opening_cash: number }[]
+  record: { closed: number | boolean, note: string, staff_name: string | null, occurred_at: string } | null
 }
 interface Sales {
   totals: { bills: number, tables: number, self: number, other: number, partner: number, discount: number, total: number }
@@ -20,13 +23,19 @@ interface Sales {
   deposit: { topup: number, bonus: number }
   voids: { n: number, total: number }
 }
-interface CloseRow { day: string, cash_system: number, cash_counted: number, closed: number | boolean }
+interface CloseRow { day: string, diff: number | string, closed: number | boolean }
 
-const NOTES = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500]
+/** Metode yang menghasilkan uang sungguhan. Deposit, jam main, dan DP sudah dibayar sebelumnya. */
+const METHODS: [Method, string, string][] = [
+  ['tunai', 'Tunai', 'Semua uang di laci, termasuk modal'],
+  ['qris', 'QRIS', 'Uang masuk di aplikasi QRIS'],
+  ['transfer', 'Transfer', 'Uang masuk di mutasi bank'],
+  ['edc', 'Kartu EDC', 'Total di struk settlement mesin EDC'],
+]
 const REF: Record<string, string> = {
   tagihan: 'Penjualan tunai', topup: 'Isi deposit tunai', refund: 'Pengembalian deposit', pembelian: 'Belanja bahan', biaya: 'Biaya',
   setor_tetangga: 'Setor tetangga', modal: 'Setor modal', prive: 'Ambil pemilik', pindah: 'Pindah ke atau dari bank', pendapatan: 'Pendapatan lain',
-  batal_tagihan: 'Batal tagihan', selisih_kas: 'Selisih kas', manual: 'Jurnal manual',
+  bayar_duluan: 'Bayar duluan', batal_tagihan: 'Batal tagihan', selisih_kas: 'Selisih kas', manual: 'Jurnal manual',
 }
 const METHOD: Record<string, string> = { tunai: 'Tunai', qris: 'QRIS', transfer: 'Transfer', edc: 'Kartu EDC', deposit: 'Deposit', jam: 'Jam main', dp: 'DP reservasi' }
 
@@ -39,9 +48,8 @@ const p = ref<Preview | null>(null)
 const sales = ref<Sales | null>(null)
 const settings = ref<Record<string, string | number> | null>(null)
 const history = ref<CloseRow[]>([])
-const count = reactive<Record<number, string>>({})
-const manual = ref<number | ''>('')
-const qris = ref<number | ''>('')
+const blank = (): Record<Method, string> => ({ tunai: '', qris: '', transfer: '', edc: '' })
+const typed = ref(blank())
 const note = ref('')
 const err = ref('')
 const msg = ref('')
@@ -64,16 +72,41 @@ onMounted(async () => {
 })
 watch(day, () => {
   msg.value = ''
+  note.value = ''
+  typed.value = blank()
   void load()
 })
 
-const counted = computed(() => (manual.value !== '' ? manual.value : NOTES.reduce((a, n) => a + n * (Number(count[n]) || 0), 0)))
-const hasCount = computed(() => manual.value !== '' || Object.values(count).some(v => v !== ''))
-const diff = computed(() => counted.value - (p.value?.cash_system ?? 0))
-const todayNet = computed(() => (p.value?.cash_moves ?? []).reduce((a, m) => a + m.masuk - m.keluar, 0))
 const closed = computed(() => Boolean(p.value?.record?.closed))
 const rec = computed(() => (closed.value ? p.value?.record ?? null : null))
-const recAt = computed(() => rec.value?.closed_at ?? rec.value?.updated_at ?? '')
+const myShift = computed(() => p.value?.open_shifts.some(x => x.staff_id === staff.value?.id) ?? false)
+
+function type(method: Method, raw: string): void {
+  typed.value[method] = raw.replace(/\D/g, '').slice(0, 12)
+}
+const shown = (v: string): string => (v === '' ? '' : Number(v).toLocaleString('id-ID'))
+const lines = computed(() => METHODS.flatMap(([method, label, hint]) => {
+  const saved = p.value?.lines.find(l => l.method === method)
+  if (closed.value) {
+    return saved ? [{ method, label, hint, pos: saved.pos, actual: saved.actual as number | null, diff: saved.actual - saved.pos }] : []
+  }
+  const pos = p.value?.pos[method] ?? 0
+  const v = typed.value[method]
+  // Metode tanpa transaksi dianggap nol. Yang ada transaksinya harus diisi, supaya kosong tidak terbaca sebagai uang hilang.
+  const actual = v === '' ? (pos === 0 ? 0 : null) : Number(v)
+  return [{ method, label, hint, pos, actual, diff: actual === null ? null : actual - pos }]
+}))
+const total = computed(() => ({
+  pos: lines.value.reduce((a, l) => a + l.pos, 0),
+  actual: lines.value.reduce((a, l) => a + (l.actual ?? 0), 0),
+}))
+const missing = computed(() => lines.value.filter(l => l.actual === null).map(l => l.label))
+const totalDiff = computed(() => (missing.value.length ? null : total.value.actual - total.value.pos))
+const tolerance = computed(() => p.value?.tolerance ?? 0)
+const needNote = computed(() => lines.value.some(l => l.diff !== null && Math.abs(l.diff) > tolerance.value))
+const signed = (n: number): string => (n > 0 ? `+${rupiah(n)}` : rupiah(n))
+const tone = (n: number | null): string => (n === null ? 'text-ink/50' : n === 0 ? 'text-bamboo' : Math.abs(n) > tolerance.value ? 'text-red-dot' : '')
+const prepaid = computed(() => (sales.value?.by_method ?? []).filter(m => ['deposit', 'jam', 'dp'].includes(m.method) && Number(m.amount) > 0))
 
 const z = computed<ReceiptRow[]>(() => {
   const s = sales.value
@@ -81,7 +114,6 @@ const z = computed<ReceiptRow[]>(() => {
   if (!pv) {
     return []
   }
-  const r = rec.value
   const rows: ReceiptRow[] = []
   if (s) {
     const t = s.totals
@@ -90,9 +122,16 @@ const z = computed<ReceiptRow[]>(() => {
       ...s.by_method.map(m => [METHOD[m.method] ?? m.method, rupiah(Number(m.amount))] as ReceiptRow),
       '-', ['Isi deposit', rupiah(s.deposit.topup)], ['Bonus deposit', rupiah(s.deposit.bonus)], '-')
   }
-  rows.push(['Kas menurut sistem', rupiah(r?.cash_system ?? pv.cash_system)])
-  if (r) {
-    rows.push(['Kas dihitung', rupiah(r.cash_counted)], ['Selisih', rupiah(r.cash_counted - r.cash_system), true], ['QRIS sistem', rupiah(r.qris_system)], ['QRIS di aplikasi', rupiah(r.qris_counted)])
+  for (const l of lines.value) {
+    if (l.pos || l.actual) {
+      rows.push([`${l.label} POS`, rupiah(l.pos)])
+      if (closed.value) {
+        rows.push([`${l.label} actual`, rupiah(l.actual)], ['Selisih', signed(l.diff ?? 0), true])
+      }
+    }
+  }
+  if (closed.value) {
+    rows.push('-', ['TOTAL SELISIH', signed(total.value.actual - total.value.pos), true])
   }
   if (s?.voids.n) {
     rows.push(['Dibatalkan', `${s.voids.n}, ${rupiah(Number(s.voids.total))}`])
@@ -116,11 +155,11 @@ function doClose(): void {
   if (!pv) {
     return
   }
-  if ((pv.running.length || pv.open_bills.length) && !window.confirm('Masih ada meja jalan atau tagihan belum dibayar. Tetap tutup hari? Tagihan itu akan masuk hari berikutnya.')) {
+  if ((pv.running.length || pv.open_bills.length) && !window.confirm('Masih ada meja jalan atau tagihan belum dibayar. Tetap tutup kasir? Tagihan itu akan masuk hari berikutnya.')) {
     return
   }
-  void act(() => post('/pos/finance/close', { day: day.value, cash_counted: counted.value, qris_counted: qris.value === '' ? pv.qris_system : qris.value, note: note.value || undefined }),
-    'Hari ditutup. Transaksi baru akan masuk hari usaha berikutnya setelah jam pergantian hari.')
+  void act(() => post('/pos/finance/close', { day: day.value, actual: Object.fromEntries(lines.value.map(l => [l.method, l.actual])), note: note.value || undefined }),
+    'Kasir ditutup. Transaksi baru akan masuk hari usaha berikutnya setelah jam pergantian hari.')
 }
 function reopen(): void {
   if (window.confirm(`Buka kembali hari ${day.value}? Transaksi bisa ditambah lagi.`)) {
@@ -135,7 +174,7 @@ const printNow = (): void => {
 <template>
   <div>
     <KitTitle :sub="`Hari usaha ${day}. Pergantian hari jam ${String(settings?.day_cutoff ?? 4).padStart(2, '0')}.00.`">
-      Tutup hari
+      Tutup kasir
       <template
         v-if="isOwner"
         #right
@@ -167,137 +206,143 @@ const printNow = (): void => {
           Tagihan belum dibayar: {{ p.open_bills.map(b => `#${b.id} ${b.place ?? ''} ${rupiah(b.total)}`).join(', ') }}.
         </p>
       </div>
-      <div
-        v-if="p.open_shifts.length"
+      <p
+        v-if="!closed && p.open_shifts.length"
         class="rounded-xl bg-white p-3 text-sm mb-4"
       >
-        Shift masih terbuka: {{ p.open_shifts.map(x => `${x.staff_name} sejak ${jam(x.opened_at)}`).join(', ') }}. Sebaiknya setiap kasir menutup shift dulu.
-      </div>
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-4">
+        Shift terbuka: {{ p.open_shifts.map(x => `${x.staff_name} sejak ${jam(x.opened_at)}, modal laci ${rupiah(x.opening_cash)}`).join('; ') }}. Ikut ditutup saat tutup kasir.
+      </p>
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-4">
         <div class="space-y-4">
           <PosShiftCard
-            v-if="day === today"
+            v-if="day === today && !closed && !myShift"
             @changed="load"
           />
-          <KitPanel title="Uang tunai di laci">
-            <KitRow
-              k="Saldo laci sebelum hari ini"
-              :v="rupiah(p.cash_system - todayNet)"
-              muted
-            />
-            <KitRow
-              v-for="m in p.cash_moves"
-              :key="m.ref_type"
-              :k="REF[m.ref_type] ?? m.ref_type"
-              :v="rupiah(m.masuk - m.keluar)"
-            />
-            <KitRow
-              k="Seharusnya ada di laci"
-              :v="rupiah(rec ? rec.cash_system : p.cash_system)"
-              strong
-            />
-            <template v-if="!closed">
-              <h3 class="font-bold mt-4 mb-2">
-                Hitung uang
-              </h3>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <label
-                  v-for="n in NOTES"
-                  :key="n"
-                  class="text-sm"
-                ><span class="num">{{ n >= 1000 ? `${n / 1000}rb` : n }}</span>
-                  <input
-                    :aria-label="`Lembar ${n}`"
-                    class="field num"
-                    inputmode="numeric"
-                    placeholder="0"
-                    :value="count[n] ?? ''"
-                    @input="manual = ''; count[n] = ($event.target as HTMLInputElement).value.replace(/\D/g, '')"
-                  ></label>
-              </div>
-              <KitField
-                label="Atau ketik total langsung"
-                class="mt-3 block"
-              >
-                <KitMoney
-                  v-model="manual"
-                  label="Total uang di laci"
-                />
-              </KitField>
-              <p
-                v-if="hasCount"
-                class="mt-3 rounded-xl p-3 font-bold"
-                :class="diff === 0 ? 'bg-bamboo/15' : 'bg-red-dot/10 text-red-dot'"
-              >
-                Dihitung {{ rupiah(counted) }}. {{ diff === 0 ? 'Pas.' : diff > 0 ? `Lebih ${rupiah(diff)}.` : `Kurang ${rupiah(-diff)}.` }}
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div
+              v-for="[k, v, sub, cls] in ([
+                ['Total POS', rupiah(total.pos), p.opening_cash && !closed ? `termasuk modal laci ${rupiah(p.opening_cash)}` : 'menurut sistem', ''],
+                ['Total Actual', rupiah(total.actual), 'uang yang benar-benar ada', ''],
+                ['Selisih', totalDiff === null ? '-' : signed(totalDiff), totalDiff === null ? 'isi Actual dulu' : totalDiff === 0 ? 'cocok' : totalDiff > 0 ? 'uang lebih' : 'uang kurang', tone(totalDiff)],
+              ] as const)"
+              :key="k"
+              class="rounded-2xl bg-white p-4 last:col-span-2 sm:last:col-span-1"
+            >
+              <p class="text-sm">
+                {{ k }}
               </p>
-            </template>
-            <template v-if="rec">
-              <KitRow
-                k="Dihitung saat tutup"
-                :v="rupiah(rec.cash_counted)"
-              />
-              <KitRow
-                k="Selisih"
-                :v="rupiah(rec.cash_counted - rec.cash_system)"
-                strong
-              />
-            </template>
-          </KitPanel>
-          <KitPanel title="QRIS">
-            <KitRow
-              k="QRIS menurut sistem (bayar dan isi deposit)"
-              :v="rupiah(p.qris_system)"
-            />
-            <KitField
-              v-if="!closed"
-              label="Total di aplikasi bank atau QRIS hari ini"
-              hint="Buka mutasi di aplikasi, jumlahkan uang masuk hari ini."
+              <p
+                class="num text-xl sm:text-2xl font-extrabold"
+                :class="cls"
+              >
+                {{ v }}
+              </p>
+              <p class="text-xs text-ink/70">
+                {{ sub }}
+              </p>
+            </div>
+          </div>
+          <KitPanel title="POS dan Actual per metode">
+            <div
+              class="hidden sm:grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)] gap-3 pb-2 text-sm font-semibold text-ink/70"
+              aria-hidden="true"
             >
-              <KitMoney
-                v-model="qris"
-                label="Total QRIS di aplikasi"
+              <span>Metode</span><span class="text-right">POS</span><span class="text-right">Actual</span><span class="text-right">Selisih</span>
+            </div>
+            <div
+              v-for="l in lines"
+              :key="l.method"
+              class="grid grid-cols-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-t border-pos py-3"
+            >
+              <div class="col-span-2 sm:col-span-1">
+                <b>{{ l.label }}</b>
+                <span class="block text-xs text-ink/70">{{ l.hint }}</span>
+              </div>
+              <p class="num sm:text-right">
+                <span class="block text-xs text-ink/70 sm:hidden">POS</span>{{ rupiah(l.pos) }}
+              </p>
+              <p
+                v-if="closed"
+                class="num text-right font-semibold"
+              >
+                <span class="block text-xs font-normal text-ink/70 sm:hidden">Actual</span>{{ rupiah(l.actual) }}
+              </p>
+              <label v-else>
+                <span class="block text-xs text-ink/70 sm:hidden">Actual</span>
+                <input
+                  :aria-label="`Actual ${l.label}`"
+                  class="field num w-full text-right"
+                  inputmode="numeric"
+                  :placeholder="l.pos === 0 ? '0' : 'Isi'"
+                  :value="shown(typed[l.method])"
+                  @input="type(l.method, ($event.target as HTMLInputElement).value)"
+                >
+              </label>
+              <p
+                class="num col-span-2 sm:col-span-1 text-right font-bold"
+                :class="tone(l.diff)"
+              >
+                <span class="text-xs font-normal text-ink/70 sm:hidden">Selisih </span>{{ l.diff === null ? '-' : signed(l.diff) }}
+              </p>
+            </div>
+            <div
+              v-if="p.cash_moves.length || p.opening_cash"
+              class="border-t border-pos pt-3 text-sm"
+            >
+              <h3 class="mb-1 font-semibold">
+                Rincian tunai menurut POS
+              </h3>
+              <KitRow
+                k="Modal laci"
+                :v="rupiah(p.opening_cash)"
               />
-            </KitField>
-            <KitRow
-              v-else
-              k="Di aplikasi saat tutup"
-              :v="rupiah(rec?.qris_counted)"
-            />
+              <KitRow
+                v-for="m in p.cash_moves"
+                :key="m.ref_type"
+                :k="REF[m.ref_type] ?? m.ref_type"
+                :v="rupiah(m.masuk - m.keluar)"
+              />
+            </div>
             <p
-              v-if="!closed && qris !== '' && qris !== p.qris_system"
-              class="text-sm text-red-dot font-semibold mt-2"
+              v-if="prepaid.length"
+              class="mt-3 text-xs text-ink/70"
             >
-              Beda {{ rupiah(qris - p.qris_system) }}. Cocokkan transaksi satu per satu sebelum tutup.
+              Tidak ikut dihitung karena uangnya sudah diterima sebelumnya: {{ prepaid.map(m => `${METHOD[m.method]} ${rupiah(Number(m.amount))}`).join(', ') }}.
             </p>
           </KitPanel>
           <KitPanel
             v-if="!closed"
-            title="Tutup"
+            title="Tutup kasir"
           >
             <KitField
               label="Catatan"
-              hint="Wajib diisi bila ada selisih."
+              :hint="`Wajib diisi bila ada metode yang selisihnya lebih dari ${rupiah(tolerance)}.`"
             >
               <textarea
                 v-model="note"
-                class="field"
+                class="field w-full"
                 rows="2"
               />
             </KitField>
             <button
               type="button"
               class="btn btn-main w-full mt-3"
-              :disabled="!hasCount || (diff !== 0 && note.trim().length < 3)"
+              :disabled="missing.length > 0 || (needNote && note.trim().length < 3)"
               @click="doClose"
             >
               <UIcon
                 name="i-lucide-lock"
                 class="size-[17px]"
-              /> Tutup hari {{ day }}
+              /> Tutup kasir {{ day }}
             </button>
+            <p
+              v-if="missing.length"
+              class="mt-2 text-sm font-semibold"
+            >
+              Isi Actual dulu: {{ missing.join(', ') }}.
+            </p>
             <p class="text-xs mt-2">
-              Setelah ditutup, transaksi hari ini terkunci. Selisih kas dicatat ke akun selisih kas. Hanya pemilik yang bisa membuka kembali.
+              Setelah ditutup, transaksi hari ini terkunci. Selisih tunai dicatat ke akun selisih kas. Hanya pemilik yang bisa membuka kembali.
             </p>
           </KitPanel>
           <KitPanel
@@ -305,7 +350,7 @@ const printNow = (): void => {
             title="Sudah ditutup"
           >
             <p class="text-sm">
-              Ditutup {{ rec?.staff_name }}{{ recAt ? ` pada ${tanggal(recAt)} ${jam(recAt)}` : '' }}.{{ rec?.note ? ` Catatan: ${rec.note}` : '' }}
+              Ditutup {{ rec?.staff_name }}{{ rec ? ` pada ${tanggal(rec.occurred_at)} ${jam(rec.occurred_at)}` : '' }}.{{ rec?.note ? ` Catatan: ${rec.note}` : '' }}
             </p>
             <button
               v-if="isOwner"
@@ -321,7 +366,7 @@ const printNow = (): void => {
           </KitPanel>
         </div>
         <div class="space-y-4">
-          <KitPanel title="Laporan tutup hari">
+          <KitPanel title="Laporan tutup kasir">
             <template #right>
               <button
                 type="button"
@@ -353,13 +398,13 @@ const printNow = (): void => {
           <PosReceipt
             hidden
             :settings="settings"
-            :title="`TUTUP HARI ${day}`"
+            :title="`TUTUP KASIR ${day}`"
             :meta="[rec ? `Ditutup ${rec.staff_name ?? ''}` : 'Belum ditutup']"
             :rows="z"
           />
           <KitPanel
             v-if="isOwner && history.length"
-            title="Riwayat tutup hari"
+            title="Riwayat tutup kasir"
           >
             <ul class="text-sm">
               <li
@@ -376,8 +421,8 @@ const printNow = (): void => {
                 </button>
                 <span
                   class="num"
-                  :class="h.cash_counted - h.cash_system ? 'text-red-dot font-semibold' : ''"
-                >{{ h.closed ? `selisih ${rupiah(h.cash_counted - h.cash_system)}` : 'dibuka lagi' }}</span>
+                  :class="Number(h.diff) ? 'text-red-dot font-semibold' : ''"
+                >{{ h.closed ? (Number(h.diff) ? `selisih ${signed(Number(h.diff))}` : 'cocok') : 'dibuka lagi' }}</span>
               </li>
             </ul>
           </KitPanel>

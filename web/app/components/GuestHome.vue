@@ -5,7 +5,6 @@ import { RULESETS } from '~/utils/mahjong'
 interface Home { tables: number, free: number, rule: string }
 interface Board { rows: { member_id: number, nickname: string, avatar: string, points: number, rank: number }[] }
 
-const { logo, name: venue } = useVenue()
 const { data: home } = usePoll<Home>('/public/home', 30000)
 const { data: board } = usePoll<Board>('/public/leaderboard?period=bulan', 60000)
 const rule = computed(() => (home.value ? RULESETS[home.value.rule] : undefined))
@@ -13,18 +12,8 @@ const top = computed(() => board.value?.rows.slice(0, 5) ?? [])
 </script>
 
 <template>
-  <div class="pt-6">
-    <header class="flex items-center gap-3 md:hidden">
-      <img
-        :src="logo"
-        alt=""
-        class="h-14 w-auto"
-      >
-      <p class="font-display text-lg font-extrabold leading-tight">
-        {{ venue }}
-      </p>
-    </header>
-    <h1 class="mt-5 font-display text-4xl font-extrabold">
+  <div class="pt-2">
+    <h1 class="font-display text-4xl font-extrabold">
       Main malam ini?
     </h1>
 
@@ -44,31 +33,19 @@ const top = computed(() => board.value?.rows.slice(0, 5) ?? [])
       </p>
     </section>
 
-    <section class="mt-4 flex items-start gap-3 rounded-2xl border-2 border-dashed border-tile/40 p-4">
+    <NuxtLink
+      to="/scan"
+      class="mt-4 flex items-start gap-3 rounded-2xl border-2 border-dashed border-tile/40 p-4"
+    >
       <UIcon
         name="i-lucide-qr-code"
         class="size-8 shrink-0 text-gold"
       />
       <p class="text-sm">
         <b class="block text-base">Sudah duduk? Scan QR di meja</b>
-        Pakai kamera HP, atau tempel HP ke stiker NFC. Skor langsung tercatat di keempat HP.
+        Ketuk di sini untuk membuka kamera, atau tempel HP ke stiker NFC. Skor langsung tercatat di keempat HP.
       </p>
-    </section>
-
-    <div class="mt-4 grid grid-cols-2 gap-2">
-      <NuxtLink
-        to="/masuk?mode=daftar"
-        class="btn btn-gold min-h-12 justify-center"
-      >
-        Daftar gratis
-      </NuxtLink>
-      <NuxtLink
-        to="/masuk"
-        class="btn btn-soft min-h-12 justify-center"
-      >
-        Sudah member
-      </NuxtLink>
-    </div>
+    </NuxtLink>
 
     <section class="mt-7">
       <div class="mb-2 flex items-center justify-between">

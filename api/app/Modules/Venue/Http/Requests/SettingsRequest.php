@@ -27,8 +27,18 @@ class SettingsRequest extends FormRequest
             'prize_1' => ['nullable', 'string', 'max:200'],
             'prize_2' => ['nullable', 'string', 'max:200'],
             'prize_3' => ['nullable', 'string', 'max:200'],
+            'tv_seconds' => ['sometimes', 'required', 'integer', 'between:5,120'],
             'pos_tabs' => ['sometimes', 'required', 'string', 'max:100', $this->posTabs(...)],
+            'features_off' => ['sometimes', 'nullable', 'string', 'max:100', $this->features(...)],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['tv_seconds.*' => 'Waktu ganti papan TV harus 5 sampai 120 detik.'];
     }
 
     /**
@@ -39,6 +49,17 @@ class SettingsRequest extends FormRequest
         $tabs = explode(',', (string) $value);
         if (count($tabs) > 4 || array_diff($tabs, SettingsService::POS_TABS) !== [] || count(array_unique($tabs)) !== count($tabs)) {
             $fail('Pilih 1 sampai 4 menu yang berbeda untuk tab bawah.');
+        }
+    }
+
+    /**
+     * Daftar fitur yang ditahan, dipisah koma. Kosong berarti semua fitur menyala.
+     */
+    private function features(string $attribute, mixed $value, Closure $fail): void
+    {
+        $off = explode(',', (string) $value);
+        if (array_diff($off, SettingsService::FEATURES) !== [] || count(array_unique($off)) !== count($off)) {
+            $fail('Fitur yang ditahan tidak dikenal.');
         }
     }
 }

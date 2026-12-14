@@ -53,6 +53,8 @@ export interface TablePage {
   me: { nickname: string, avatar: string } | null
   seated: boolean
   guest_order: boolean
+  /** Layar pesanan ditahan pemilik: tombol Pesan tidak ditampilkan. */
+  orders_held?: boolean
   calls: { kind: string, occurred_at: string }[]
   rules: { key: string, name: string, short: string }[]
   venue: string

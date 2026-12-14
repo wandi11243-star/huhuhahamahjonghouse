@@ -22,7 +22,7 @@ const TYPES: [string, string, string][] = [
   ['pendapatan', 'Pendapatan lain', 'Uang masuk di luar penjualan, misalnya sewa tempat untuk acara.'],
 ]
 const REF: Record<string, string> = {
-  tagihan: 'Penjualan', batal_tagihan: 'Batal tagihan', topup: 'Isi deposit', refund: 'Pengembalian deposit',
+  tagihan: 'Penjualan', bayar_duluan: 'Bayar duluan', batal_tagihan: 'Batal tagihan', topup: 'Isi deposit', refund: 'Pengembalian deposit',
   pembelian: 'Belanja bahan', stok: 'Koreksi stok', setor_tetangga: 'Setor tetangga', selisih_kas: 'Selisih kas',
   biaya: 'Biaya', modal: 'Modal', prive: 'Prive', pindah: 'Pindah kas', pendapatan: 'Pendapatan lain', manual: 'Jurnal manual',
 }

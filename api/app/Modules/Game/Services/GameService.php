@@ -66,7 +66,7 @@ class GameService
             'table' => ['id' => $t->id, 'name' => $t->name, 'code' => $t->code, 'type' => $t->type_name],
             'running' => $session !== null, 'started_at' => $session->started_at ?? null,
             'game' => $view, 'me' => $me, 'seated' => $view !== null && in_array(true, array_column($view['seats'], 'you'), true),
-            'guest_order' => (bool) $this->settings->get('guest_order', 0),
+            'guest_order' => $this->settings->guestCanOrder(), 'orders_held' => $this->settings->held('pesanan'),
             'calls' => DB::table('table_calls')->where('table_id', $t->id)->whereNull('done_at')->get(['kind', 'occurred_at'])->all(),
             'rules' => array_map(fn (array $r): array => ['key' => $r['key'], 'name' => $r['name'], 'short' => $r['short']], RuleBook::all()),
             'venue' => $this->settings->get('venue_name', ''),

@@ -49,6 +49,11 @@ it('takes guest orders from the phone and lets staff accept or reject them', fun
     [$tableId, $code] = opsTable();
     $water = (int) DB::table('products')->where('name', 'Air mineral')->value('id');
 
+    // Pesanan ditahan: tamu ditolak walau pengaturan pesan dari HP menyala.
+    $this->getJson('/api/v1/play/menu')->assertOk()->assertJsonPath('data.guest_order', false)->assertJsonPath('data.orders_held', true);
+    $this->postJson('/api/v1/play/order', ['code' => $code, 'items' => [['product_id' => $water, 'qty' => 2]]])->assertStatus(403);
+    app(SettingsService::class)->set('features_off', '');
+
     app(SettingsService::class)->set('guest_order', 0);
     $this->postJson('/api/v1/play/call', ['code' => $code, 'kind' => 'staf'])->assertStatus(409);
     $this->postJson('/api/v1/play/order', ['code' => $code, 'items' => [['product_id' => $water, 'qty' => 2]]])->assertStatus(403);
@@ -111,7 +116,13 @@ it('serves public venue, tv and player pages without private data, and lets a me
     $m = financeMember('Fani');
     $this->getJson('/api/v1/public/venue')->assertOk()->assertJsonStructure(['data' => ['name', 'tagline']]);
     $tv = $this->getJson('/api/v1/public/tv')->assertOk()->json('data');
-    expect($tv)->toHaveKeys(['malam', 'minggu', 'musim', 'live_info', 'season_key']);
+    expect($tv)->toHaveKeys(['malam', 'minggu', 'musim', 'live_info', 'season_key'])
+        ->and($tv['slides'])->toHaveCount(1)->and($tv['slides'][0]['key'])->toBe('bulan-orama108')->and($tv['slides'][0]['rows'])->toBe([]);
+    expect($tv['slide_seconds'])->toBe(15);
+    financeActAs(financeStaff('owner', 'Bu Owner'));
+    $this->postJson('/api/v1/pos/settings', ['tv_seconds' => 2])->assertStatus(422);
+    $this->postJson('/api/v1/pos/settings', ['tv_seconds' => 30])->assertOk();
+    $this->getJson('/api/v1/public/tv')->assertOk()->assertJsonPath('data.slide_seconds', 30);
     $this->getJson('/api/v1/public/player/Fani')->assertOk()->assertJsonPath('data.nickname', 'Fani')->assertJsonMissingPath('data.phone');
     $this->getJson('/api/v1/public/player/Hantu')->assertNotFound();
     DB::table('nfc_tags')->insert(['code' => 'TAG123', 'member_id' => $m->id, 'created_at' => now()]);

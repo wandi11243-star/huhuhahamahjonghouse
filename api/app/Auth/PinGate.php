@@ -29,14 +29,30 @@ class PinGate
      */
     public function verify(Staff|Member $account, ?string $pin, string $wrongMessage): void
     {
-        $result = DB::transaction(function () use ($account, $pin): array {
+        $this->attempt($account, $pin, 'pin_hash', $wrongMessage, 'PIN salah terlalu sering.');
+    }
+
+    /**
+     * Password staf. Akun lama yang belum punya password masih memakai PIN-nya. Hitungan percobaan sama dengan PIN.
+     *
+     * @throws DomainFail
+     */
+    public function verifyPassword(Staff $account, string $password, string $wrongMessage): void
+    {
+        $column = $account->password_hash === null ? 'pin_hash' : 'password_hash';
+        $this->attempt($account, $password, $column, $wrongMessage, 'Terlalu banyak percobaan salah.');
+    }
+
+    private function attempt(Staff|Member $account, ?string $secret, string $column, string $wrongMessage, string $lockedMessage): void
+    {
+        $result = DB::transaction(function () use ($account, $secret, $column): array {
             $row = $account::query()->lockForUpdate()->findOrFail($account->getKey());
 
             if ($row->locked_until !== null && $row->locked_until->isFuture()) {
                 return ['locked', (int) ceil(max(0, $row->locked_until->getTimestamp() - time()) / 60)];
             }
 
-            if ($this->hasher->check((string) $pin, $row->pin_hash)) {
+            if ($this->hasher->check((string) $secret, (string) $row->getAttribute($column))) {
                 if ($row->failed > 0 || $row->locked_until !== null) {
                     $row->forceFill(['failed' => 0, 'locked_until' => null])->save();
                 }
@@ -57,7 +73,7 @@ class PinGate
         [$status, $minutes] = $result;
 
         if ($status === 'locked') {
-            throw new DomainFail("PIN salah terlalu sering. Coba lagi {$minutes} menit lagi.", 429, 'terkunci');
+            throw new DomainFail("{$lockedMessage} Coba lagi {$minutes} menit lagi.", 429, 'terkunci');
         }
         if ($status === 'wrong') {
             throw new DomainFail($wrongMessage, 401, 'pin_salah');

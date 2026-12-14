@@ -184,7 +184,7 @@ const waitMin = (r: QueueRow): number => Math.max(0, Math.round((now.value - par
     <KitTitle>Reservasi &amp; antrian</KitTitle>
     <div
       role="tablist"
-      class="flex gap-1 overflow-x-auto mb-4"
+      class="flex gap-1 overflow-x-auto pb-1 mb-3"
     >
       <button
         v-for="[k, l] in ([['reservasi', 'Reservasi'], ['antrian', 'Antrian datang langsung']] as const)"
@@ -464,7 +464,7 @@ const waitMin = (r: QueueRow): number => Math.max(0, Math.round((now.value - par
           </ul>
         </details>
       </section>
-      <aside class="bg-white rounded-2xl p-4 space-y-3">
+      <aside class="bg-white rounded-2xl p-5 space-y-4">
         <h2 class="text-lg font-bold">
           Tambah ke antrian
         </h2>

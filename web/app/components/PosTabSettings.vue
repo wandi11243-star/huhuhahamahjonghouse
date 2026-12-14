@@ -3,13 +3,14 @@
 const props = defineProps<{ value: string | undefined }>()
 const emit = defineEmits<{ saved: [] }>()
 const { post } = useApi()
-const { loadStaff } = useSession()
+const { staffStatus, loadStaff } = useSession()
+const choices = computed(() => TAB_CHOICES.filter(c => !heldPath(c.to, featureList(staffStatus.value?.features_off))))
 const picked = ref<string[]>([])
 const err = ref('')
 const ok = ref('')
 
-watch(() => props.value, (v) => {
-  picked.value = (v || DEFAULT_TABS).split(',')
+watch([() => props.value, choices], ([v]) => {
+  picked.value = (v || DEFAULT_TABS).split(',').filter(k => choices.value.some(c => c.key === k))
 }, { immediate: true })
 
 function toggle(key: string): void {
@@ -44,7 +45,7 @@ async function save(): Promise<void> {
     </p>
     <div class="flex flex-wrap gap-2">
       <button
-        v-for="c in TAB_CHOICES"
+        v-for="c in choices"
         :key="c.key"
         type="button"
         class="min-h-11 rounded-full px-4 text-sm font-semibold border-2"

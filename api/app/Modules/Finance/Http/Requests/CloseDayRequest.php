@@ -20,8 +20,11 @@ class CloseDayRequest extends FormRequest
     {
         return [
             'day' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
-            'cash_counted' => ['required', 'integer', 'min:0', 'max:1000000000000'],
-            'qris_counted' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
+            'actual' => ['required', 'array:tunai,qris,transfer,edc'],
+            'actual.tunai' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
+            'actual.qris' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
+            'actual.transfer' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
+            'actual.edc' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
             'note' => ['nullable', 'string', 'max:200'],
         ];
     }
@@ -31,6 +34,6 @@ class CloseDayRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['cash_counted.*' => 'Isi jumlah uang tunai di laci.', 'qris_counted.*' => 'Jumlah QRIS tidak valid.', 'day.*' => 'Tanggal tidak valid.'];
+        return ['actual' => 'Isi kolom Actual.', 'actual.*' => 'Angka Actual tidak valid.', 'day.*' => 'Tanggal tidak valid.'];
     }
 }

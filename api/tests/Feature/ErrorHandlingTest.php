@@ -33,6 +33,6 @@ it('rejects a null byte in the query string with 422 instead of a server error',
 });
 
 it('rejects a null byte inside a JSON body with 422', function (): void {
-    $this->postJson('/api/v1/staff/login', ['id' => 1, 'pin' => "11\x0011"])
+    $this->postJson('/api/v1/staff/login', ['username' => 'sari', 'password' => "11\x0011"])
         ->assertStatus(422)->assertJsonPath('error.code', 'validasi');
 });

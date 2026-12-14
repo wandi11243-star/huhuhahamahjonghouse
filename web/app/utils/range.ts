@@ -15,6 +15,28 @@ export function rangePresets(today: string): [string, string, string, string][] 
   ]
 }
 
+/** Satu bulan (YYYY-MM) sebagai rentang. Bulan berjalan berhenti di hari ini. */
+export function monthRange(month: string, today: string): [string, string] {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+  return [`${month}-01`, last > today ? today : last]
+}
+
+/** Bulan yang bisa dipilih, dikelompokkan per tahun, dari yang terbaru. */
+export function monthOptions(today: string, count = 36): { year: number, months: { value: string, label: string }[] }[] {
+  const [y, m] = today.split('-').map(Number) as [number, number]
+  const years: { year: number, months: { value: string, label: string }[] }[] = []
+  for (let i = 0; i < count; i++) {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1))
+    const year = d.getUTCFullYear()
+    if (years.at(-1)?.year !== year) {
+      years.push({ year, months: [] })
+    }
+    years.at(-1)!.months.push({ value: d.toISOString().slice(0, 7), label: d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }) })
+  }
+  return years
+}
+
 /** Unduh baris sebagai CSV (dengan BOM supaya Excel membaca UTF-8). */
 export function downloadCsv(name: string, rows: (string | number | null | undefined)[][]): void {
   const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')

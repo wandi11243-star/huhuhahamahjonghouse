@@ -10,11 +10,17 @@ use Illuminate\Support\Carbon;
 /**
  * Tabel `staff`. Dibuat dari skema (lihat migration); waktu disimpan UTC.
  *
+ * @property string|null $username
+ * @property string|null $password_hash
  * @property Carbon|null $locked_until
  * @property Carbon $created_at
  */
 class Staff extends Authenticatable
 {
+    public const USERNAME_PATTERN = '/^[a-z0-9][a-z0-9._-]{2,29}$/';
+
+    public const PASSWORD_MIN = 8;
+
     public $timestamps = false;
 
     protected $table = 'staff';
@@ -22,10 +28,12 @@ class Staff extends Authenticatable
     /** @var list<string> */
     protected $fillable = [
         'name',
+        'username',
         'role',
         'phone',
         'supervisor',
         'pin_hash',
+        'password_hash',
         'active',
         'failed',
         'locked_until',
@@ -33,7 +41,7 @@ class Staff extends Authenticatable
     ];
 
     /** @var list<string> */
-    protected $hidden = ['pin_hash'];
+    protected $hidden = ['pin_hash', 'password_hash'];
 
     /**
      * @return array<string, string>
@@ -48,10 +56,10 @@ class Staff extends Authenticatable
         ];
     }
 
-    /** PIN disimpan di kolom pin_hash (bukan password). */
+    /** Akun lama yang belum punya password masih memakai PIN. */
     public function getAuthPassword(): string
     {
-        return $this->pin_hash;
+        return $this->password_hash ?? $this->pin_hash;
     }
 
     public function getRememberTokenName(): string

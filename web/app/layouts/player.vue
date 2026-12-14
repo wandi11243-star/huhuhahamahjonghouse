@@ -11,6 +11,9 @@ onMounted(() => {
 })
 
 const showNav = computed(() => !route.path.startsWith('/k/'))
+/** Tamu selalu punya tombol masuk di pojok kanan atas, kecuali di halaman masuk itu sendiri. */
+const guestBar = computed(() => showNav.value && memberLoaded.value && !member.value && route.path !== '/masuk')
+const login = (mode?: 'daftar') => ({ path: '/masuk', query: { ...(mode ? { mode } : {}), ...(route.path === '/' ? {} : { next: route.fullPath }) } })
 const wide = computed(() => !!route.meta.wide)
 const tabs = computed(() => playerTabs(!!member.value))
 const menu = computed(() => playerMenu(!!member.value))
@@ -57,6 +60,39 @@ const isOn = (to: string): boolean => {
     </nav>
 
     <div class="flex-1 min-w-0">
+      <header
+        v-if="guestBar"
+        class="flex items-center gap-3 px-4 py-3 md:px-6 print:hidden"
+      >
+        <NuxtLink
+          to="/"
+          class="flex min-w-0 items-center gap-2 md:hidden"
+        >
+          <img
+            :src="logo"
+            alt=""
+            class="h-12 w-auto shrink-0"
+          >
+          <span class="font-display text-sm font-extrabold leading-tight">{{ venue }}</span>
+        </NuxtLink>
+        <nav
+          class="ml-auto flex shrink-0 gap-2"
+          aria-label="Akun"
+        >
+          <NuxtLink
+            :to="login()"
+            class="btn min-h-11 border-2 border-tile/40 !px-4 !py-1.5 text-sm"
+          >
+            Masuk
+          </NuxtLink>
+          <NuxtLink
+            :to="login('daftar')"
+            class="btn btn-gold min-h-11 !px-4 !py-1.5 text-sm"
+          >
+            Daftar
+          </NuxtLink>
+        </nav>
+      </header>
       <div
         :class="[wide ? 'w-full' : 'mx-auto w-full max-w-md md:max-w-2xl px-4 md:px-6', showNav ? 'pb-24 md:pb-10' : 'pb-10']"
       >
@@ -79,7 +115,16 @@ const isOn = (to: string): boolean => {
           :class="isOn(n.to) ? 'text-gold' : 'text-tile/70'"
           :aria-current="isOn(n.to) ? 'page' : undefined"
         >
+          <!-- Scan meja: tombol bulat yang menonjol di tengah. -->
+          <span
+            v-if="n.to === '/scan'"
+            class="-mt-8 grid size-14 place-items-center rounded-full border-4 border-felt-deep bg-gold text-ink"
+          ><UIcon
+            :name="n.icon"
+            class="size-7"
+          /></span>
           <UIcon
+            v-else
             :name="n.icon"
             class="size-5"
           /> {{ n.label }}

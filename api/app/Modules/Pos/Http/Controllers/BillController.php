@@ -13,6 +13,7 @@ use App\Modules\Pos\Http\Requests\CustomItemRequest;
 use App\Modules\Pos\Http\Requests\DiscountRequest;
 use App\Modules\Pos\Http\Requests\OpenBillRequest;
 use App\Modules\Pos\Http\Requests\QtyRequest;
+use App\Modules\Pos\Http\Requests\SplitBillRequest;
 use App\Modules\Pos\Services\BillService;
 use App\Modules\Pos\Services\BillViewBuilder;
 use App\Support\ApiResponse;
@@ -48,6 +49,13 @@ class BillController extends Controller
         $this->bills->setLabel($bill, $request->validated('label'), $request->validated('guest_name'));
 
         return ApiResponse::ok($this->view->make($bill));
+    }
+
+    public function split(SplitBillRequest $request, int $bill): JsonResponse
+    {
+        $this->bills->setSplit($bill, $request->validated('split'));
+
+        return ApiResponse::ok(null);
     }
 
     public function addItem(AddItemRequest $request, int $bill): JsonResponse

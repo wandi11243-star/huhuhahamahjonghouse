@@ -20,6 +20,9 @@ class BillJournal
         $b = DB::table('bills')->where('id', $billId)->first();
         $items = DB::table('bill_items')->where('bill_id', $billId)->where('voided', false)->whereNotIn('status', ['menunggu', 'ditolak'])->get();
         $pays = DB::table('payments')->where('bill_id', $billId)->where('voided', false)->get();
+        // Yang dibayar duluan sudah dijurnal saat uangnya diterima; di sini tinggal memindahkan titipannya.
+        $advance = (int) $pays->where('advance', 1)->sum('amount');
+        $pays = $pays->where('advance', 0);
         $promo = (int) DB::table('bill_adjustments')->where('bill_id', $billId)->whereIn('kind', ['reward', 'voucher'])->sum('amount');
 
         $partnerItems = $items->filter(fn (object $i): bool => $i->partner_id !== null);
@@ -40,7 +43,7 @@ class BillJournal
             [Acc::BANK, $by('qris') + $by('transfer') + $by('edc') - $fees, 0],
             [Acc::MDR, $fees, 0],
             [Acc::DEPOSIT, $by('deposit'), 0],
-            [Acc::DP, $by('dp'), 0],
+            [Acc::DP, $by('dp') + $advance, 0],
             [Acc::PREPAID, $jamValue, 0],
             [Acc::DISKON, (int) $b->discount - $promoApplied + ($jamAmount - $jamValue), 0],
             [Acc::PROMOSI, $promoApplied, 0],

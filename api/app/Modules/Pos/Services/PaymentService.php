@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Pos\Services;
 
 use App\Auth\PinGate;
+use App\Auth\SupervisorApproval;
 use App\Exceptions\DomainFail;
 use App\Models\Member;
 use App\Models\Staff;
@@ -12,17 +13,23 @@ use App\Modules\Finance\Services\Acc;
 use App\Modules\Finance\Services\JournalService;
 use App\Modules\Member\Services\WalletService;
 use App\Modules\Venue\Services\SettingsService;
+use App\Support\AuditLogger;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Bayar tagihan: satu atau beberapa pembayaran (tunai, QRIS, transfer, EDC, deposit, paket jam, DP), PIN member
  * untuk saldo, jurnal, poin loyalty, dan penutupan panggilan tagihan.
  *
- * @phpstan-type PaymentInput array{method: string, amount?: int|null, member_id?: int|null, minutes?: int|null, reservation_id?: int|null, pin?: string|null, cash_received?: int|null}
+ * @phpstan-type PaymentInput array{method: string, amount?: int|null, member_id?: int|null, payer_name?: string|null, minutes?: int|null, reservation_id?: int|null, pin?: string|null, cash_received?: int|null}
  */
 class PaymentService
 {
     public const METHODS = ['tunai', 'qris', 'transfer', 'edc', 'deposit', 'dp', 'jam'];
+
+    /** Jenis jurnal bayar duluan. Pembatalannya memakai jenis yang sama supaya saldonya nol. */
+    public const ADVANCE = 'bayar_duluan';
 
     public function __construct(
         private readonly BillCalculator $calculator,
@@ -31,6 +38,8 @@ class PaymentService
         private readonly WalletService $wallet,
         private readonly SettingsService $settings,
         private readonly PinGate $pinGate,
+        private readonly SupervisorApproval $approval,
+        private readonly AuditLogger $audit,
     ) {}
 
     /**
@@ -58,37 +67,28 @@ class PaymentService
         $list = $this->normalise($list, $b);
 
         $paid = array_sum(array_column($list, 'amount'));
-        if ($paid !== (int) $b->total) {
-            throw new DomainFail('Total pembayaran '.$this->rp($paid).' harus sama dengan tagihan '.$this->rp((int) $b->total).'.', 422, 'validasi');
+        $prepaid = (int) $this->advances($billId)->sum('amount');
+        $due = (int) $b->total - $prepaid;
+        if ($due < 0) {
+            throw DomainFail::conflict('Sudah dibayar duluan '.$this->rp($prepaid).', lebih dari tagihan '.$this->rp((int) $b->total).'. Kembalikan salah satu bayar duluan, lalu catat lagi dengan nominal yang benar.');
+        }
+        if ($paid !== $due) {
+            throw new DomainFail('Total pembayaran '.$this->rp($paid).' harus sama dengan '.($prepaid > 0 ? 'sisa tagihan ' : 'tagihan ').$this->rp($due).'.', 422, 'validasi');
         }
 
-        // PIN member diperiksa di luar transaksi supaya hitungan salah-PIN tersimpan walau pembayaran ditolak.
         $perMember = $this->memberTotals($list);
-        foreach ($perMember as $mid => $need) {
-            $member = Member::query()->find($mid);
-            if ($member === null || $member->blocked) {
-                throw DomainFail::conflict('Member tidak ditemukan atau diblokir.');
-            }
-            $this->pinGate->verify($member, $need['pin'], "PIN {$member->nickname} salah.");
-        }
+        $this->verifyPins($perMember);
 
-        DB::transaction(function () use ($billId, $b, $list, $perMember, $day, $staff): void {
-            // Kunci member lebih dulu (urut id) lalu cek saldo, supaya dua kasir tidak memakai saldo yang sama.
-            $ids = array_keys($perMember);
-            sort($ids);
-            foreach ($ids as $mid) {
-                $member = Member::query()->lockForUpdate()->findOrFail($mid);
-                $need = $perMember[$mid];
-                if ($need['rupiah'] > 0 && ($bal = $this->wallet->balanceOf($mid)) < $need['rupiah']) {
-                    throw DomainFail::conflict("Saldo deposit {$member->nickname} tinggal ".$this->rp($bal).'.');
-                }
-                if ($need['minutes'] > 0 && ($h = $this->wallet->hoursOf($mid)['minutes']) < $need['minutes']) {
-                    throw DomainFail::conflict("Saldo jam {$member->nickname} tinggal {$h} menit.");
-                }
-            }
+        DB::transaction(function () use ($billId, $b, $list, $perMember, $prepaid, $day, $staff): void {
+            $this->lockBalances($perMember);
 
-            $methods = array_values(array_unique(array_column($list, 'method')));
-            $cash = array_sum(array_map(
+            DB::table('bills')->where('id', $billId)->lockForUpdate()->first();
+            $advances = $this->advances($billId);
+            if ((int) $advances->sum('amount') !== $prepaid) {
+                throw DomainFail::conflict('Ada pembayaran baru di tagihan ini. Periksa lagi sisanya.');
+            }
+            $methods = array_values(array_unique([...$advances->pluck('method')->all(), ...array_column($list, 'method')]));
+            $cash = (int) $advances->sum('cash_received') + array_sum(array_map(
                 fn (array $p): int => $p['method'] === 'tunai' ? ($p['cash_received'] ?? $p['amount']) : 0,
                 $list,
             ));
@@ -102,27 +102,9 @@ class PaymentService
             }
 
             $s = $this->settings->all();
-            $shiftId = DB::table('shifts')->where('staff_id', $staff->id)->whereNull('closed_at')->value('id');
             $at = now();
             foreach ($list as $p) {
-                $fee = match ($p['method']) {
-                    'qris' => Acc::mdrFee($p['amount'], $s),
-                    'edc' => Acc::edcFee($p['amount'], $s),
-                    default => 0,
-                };
-                DB::table('payments')->insert([
-                    'bill_id' => $billId, 'method' => $p['method'], 'amount' => $p['amount'], 'fee' => $fee,
-                    'member_id' => $p['member_id'] ?? $b->member_id,
-                    'cash_received' => $p['method'] === 'tunai' ? ($p['cash_received'] ?? $p['amount']) : null,
-                    'minutes' => $p['minutes'], 'reservation_id' => $p['reservation_id'],
-                    'shift_id' => $shiftId, 'business_day' => $day, 'staff_id' => $staff->id, 'occurred_at' => $at,
-                ]);
-                if ($p['method'] === 'deposit') {
-                    DB::table('deposit_moves')->insert([
-                        'member_id' => $p['member_id'], 'kind' => 'bayar', 'amount' => -$p['amount'], 'bill_id' => $billId,
-                        'business_day' => $day, 'staff_id' => $staff->id, 'occurred_at' => $at,
-                    ]);
-                }
+                $this->insertPayment($b, $p, $s, $day, $staff, false);
                 if ($p['method'] === 'dp') {
                     DB::table('reservations')->where('id', $p['reservation_id'])->update(['dp_status' => 'dipakai']);
                 }
@@ -141,7 +123,11 @@ class PaymentService
             }
 
             $this->billJournal->post($billId, $day);
-            $this->awardPoints($billId, $b, $list, $s, $staff, $at);
+            $early = $advances->map(fn (object $p): array => [
+                'method' => (string) $p->method, 'amount' => (int) $p->amount, 'payer_name' => $p->payer_name,
+                'member_id' => $p->member_id === null ? null : (int) $p->member_id,
+            ])->all();
+            $this->awardPoints($billId, $b, [...array_values($early), ...$list], $s, $staff, $at);
 
             if ($b->session_id !== null) {
                 $tableId = DB::table('table_sessions')->where('id', $b->session_id)->value('table_id');
@@ -152,10 +138,174 @@ class PaymentService
     }
 
     /**
+     * Bayar duluan: satu orang membayar bagiannya selagi tagihan masih terbuka, juga saat meja masih jalan.
+     * Uangnya dicatat sebagai titipan dan baru menjadi penjualan ketika tagihan lunas.
+     *
+     * @param  list<PaymentInput>  $list
+     * @param  int  $paidBefore  jumlah yang sudah dibayar menurut layar kasir; beda berarti layarnya basi atau tombolnya terkirim dua kali
+     */
+    public function prepay(int $billId, array $list, int $paidBefore, Staff $staff): void
+    {
+        $day = $this->journals->assertOpen();
+        $this->calculator->recalc($billId);
+        $b = DB::table('bills')->where('id', $billId)->first() ?? throw DomainFail::notFound('Tagihan tidak ditemukan.');
+        $list = $this->normalise($list, $b);
+        $perMember = $this->memberTotals($list);
+        $this->verifyPins($perMember);
+
+        DB::transaction(function () use ($billId, $list, $perMember, $paidBefore, $day, $staff): void {
+            $this->lockBalances($perMember);
+            $b = DB::table('bills')->where('id', $billId)->lockForUpdate()->first();
+            if ($b === null || $b->status !== 'open') {
+                throw DomainFail::conflict('Tagihan ini sudah ditutup.');
+            }
+            $prepaid = (int) $this->advances($billId)->sum('amount');
+            if ($prepaid !== $paidBefore) {
+                throw DomainFail::conflict('Pembayaran di tagihan ini sudah berubah. Periksa dulu siapa yang sudah bayar.');
+            }
+            $left = (int) $b->total + $this->liveAmount($b) - $prepaid;
+            $amount = array_sum(array_column($list, 'amount'));
+            if ($amount > $left) {
+                throw new DomainFail('Sisa tagihan tinggal '.$this->rp(max(0, $left)).'.', 422, 'validasi');
+            }
+
+            $s = $this->settings->all();
+            foreach ($list as $p) {
+                $fee = $this->insertPayment($b, $p, $s, $day, $staff, true);
+                $this->journalAdvance($billId, (string) $p['payer_name'], $p['method'], $p['amount'], $fee, $day, $staff, 1);
+            }
+        });
+    }
+
+    /**
+     * Kembalikan uang yang dibayar duluan, misalnya salah orang atau salah nominal.
+     *
+     * @param  array{staff_id?: mixed, pin?: mixed}|null  $approval
+     */
+    public function cancelPrepay(int $billId, int $paymentId, ?array $approval, Staff $staff): void
+    {
+        $this->approval->require($staff, $approval, 'Mengembalikan pembayaran');
+        $day = $this->journals->assertOpen();
+
+        DB::transaction(function () use ($billId, $paymentId, $day, $staff): void {
+            $b = DB::table('bills')->where('id', $billId)->lockForUpdate()->first();
+            $p = $this->advances($billId)->firstWhere('id', $paymentId);
+            if ($b === null || $b->status !== 'open' || $p === null) {
+                throw DomainFail::conflict('Pembayaran ini tidak bisa dikembalikan lagi.');
+            }
+            DB::table('payments')->where('id', $paymentId)->update(['voided' => true]);
+            $this->journalAdvance($billId, (string) $p->payer_name, $p->method, (int) $p->amount, (int) $p->fee, $day, $staff, -1);
+            if ($p->method === 'deposit') {
+                DB::table('deposit_moves')->insert([
+                    'member_id' => $p->member_id, 'kind' => 'batal', 'amount' => $p->amount, 'bill_id' => $billId,
+                    'note' => 'Batal bayar duluan', 'business_day' => $day, 'staff_id' => $staff->id, 'occurred_at' => now(),
+                ]);
+            }
+            $this->audit->record('batal_bayar_duluan', "#{$billId} {$p->payer_name} Rp{$p->amount} {$p->method}", $staff->id);
+        });
+    }
+
+    /**
+     * @return Collection<int, \stdClass>
+     */
+    private function advances(int $billId): Collection
+    {
+        // Dibaca dengan kunci supaya di dalam transaksi selalu melihat pembayaran terbaru.
+        return DB::table('payments')->where('bill_id', $billId)->where('advance', true)->where('voided', false)->orderBy('id')->lockForUpdate()->get();
+    }
+
+    private function liveAmount(object $b): int
+    {
+        $ts = $b->session_id === null ? null : DB::table('table_sessions')->where('id', $b->session_id)->whereNull('ended_at')->first();
+
+        return $ts === null ? 0 : (int) TablePricing::charge(
+            ['mode' => $ts->mode, 'planned_min' => (int) $ts->planned_min, 'pricing' => $ts->pricing],
+            CarbonImmutable::parse($ts->started_at, 'UTC'), CarbonImmutable::now('UTC'),
+        )['amount'];
+    }
+
+    /**
+     * @param  int  $sign  1 = uang masuk, -1 = dikembalikan
+     */
+    private function journalAdvance(int $billId, string $name, string $method, int $amount, int $fee, string $day, Staff $staff, int $sign): void
+    {
+        $this->journals->post($day, self::ADVANCE, $billId, ($sign > 0 ? 'Bayar duluan' : 'Batal bayar duluan')." tagihan #{$billId} {$name}", [
+            [$method === 'deposit' ? Acc::DEPOSIT : Acc::cashAccount($method), $sign * ($amount - $fee), 0],
+            [Acc::MDR, $sign * $fee, 0],
+            [Acc::DP, 0, $sign * $amount],
+        ], $staff->id);
+    }
+
+    /**
+     * @param  array{method: string, amount: int, member_id: int|null, payer_name: string|null, minutes: int, reservation_id: int|null, cash_received: int|null, ...}  $p
+     * @param  array<string, int|float|string>  $s
+     * @return int biaya bank
+     */
+    private function insertPayment(object $b, array $p, array $s, string $day, Staff $staff, bool $advance): int
+    {
+        $fee = match ($p['method']) {
+            'qris' => Acc::mdrFee($p['amount'], $s),
+            'edc' => Acc::edcFee($p['amount'], $s),
+            default => 0,
+        };
+        DB::table('payments')->insert([
+            'bill_id' => $b->id, 'method' => $p['method'], 'amount' => $p['amount'], 'fee' => $fee,
+            'member_id' => $this->payerId($p, $b), 'payer_name' => $p['payer_name'],
+            'cash_received' => $p['method'] === 'tunai' ? ($p['cash_received'] ?? $p['amount']) : null,
+            'minutes' => $p['minutes'], 'reservation_id' => $p['reservation_id'], 'advance' => $advance,
+            'shift_id' => DB::table('shifts')->where('staff_id', $staff->id)->whereNull('closed_at')->value('id'),
+            'business_day' => $day, 'staff_id' => $staff->id, 'occurred_at' => now(),
+        ]);
+        if ($p['method'] === 'deposit') {
+            DB::table('deposit_moves')->insert([
+                'member_id' => $p['member_id'], 'kind' => 'bayar', 'amount' => -$p['amount'], 'bill_id' => $b->id,
+                'business_day' => $day, 'staff_id' => $staff->id, 'occurred_at' => now(),
+            ]);
+        }
+
+        return $fee;
+    }
+
+    /**
+     * PIN member diperiksa di luar transaksi supaya hitungan salah-PIN tersimpan walau pembayaran ditolak.
+     *
+     * @param  array<int, array{rupiah: int, minutes: int, pin: string|null}>  $perMember
+     */
+    private function verifyPins(array $perMember): void
+    {
+        foreach ($perMember as $mid => $need) {
+            $member = Member::query()->find($mid);
+            if ($member === null || $member->blocked) {
+                throw DomainFail::conflict('Member tidak ditemukan atau diblokir.');
+            }
+            $this->pinGate->verify($member, $need['pin'], "PIN {$member->nickname} salah.");
+        }
+    }
+
+    /**
+     * Kunci member (urut id) lalu cek saldo, supaya dua kasir tidak memakai saldo yang sama.
+     *
+     * @param  array<int, array{rupiah: int, minutes: int, pin: string|null}>  $perMember
+     */
+    private function lockBalances(array $perMember): void
+    {
+        ksort($perMember);
+        foreach ($perMember as $mid => $need) {
+            $member = Member::query()->lockForUpdate()->findOrFail($mid);
+            if ($need['rupiah'] > 0 && ($bal = $this->wallet->balanceOf($mid)) < $need['rupiah']) {
+                throw DomainFail::conflict("Saldo deposit {$member->nickname} tinggal ".$this->rp($bal).'.');
+            }
+            if ($need['minutes'] > 0 && ($h = $this->wallet->hoursOf($mid)['minutes']) < $need['minutes']) {
+                throw DomainFail::conflict("Saldo jam {$member->nickname} tinggal {$h} menit.");
+            }
+        }
+    }
+
+    /**
      * Rapikan input dan hitung nominal otomatis untuk paket jam dan DP.
      *
      * @param  list<PaymentInput>  $list
-     * @return list<array{method: string, amount: int, member_id: int|null, minutes: int, reservation_id: int|null, pin: string|null, cash_received: int|null}>
+     * @return list<array{method: string, amount: int, member_id: int|null, payer_name: string|null, minutes: int, reservation_id: int|null, pin: string|null, cash_received: int|null}>
      */
     private function normalise(array $list, object $b): array
     {
@@ -163,6 +313,7 @@ class PaymentService
         foreach ($list as $in) {
             $p = [
                 'method' => $in['method'], 'amount' => (int) ($in['amount'] ?? 0), 'member_id' => $in['member_id'] ?? null,
+                'payer_name' => trim((string) ($in['payer_name'] ?? '')) ?: null,
                 'minutes' => (int) ($in['minutes'] ?? 0), 'reservation_id' => $in['reservation_id'] ?? null,
                 'pin' => $in['pin'] ?? null, 'cash_received' => $in['cash_received'] ?? null,
             ];
@@ -230,7 +381,7 @@ class PaymentService
     /**
      * Poin dari belanja, dibagi sesuai siapa yang membayar. Bayar pakai jam paket atau DP tidak dihitung dua kali.
      *
-     * @param  list<array{method: string, amount: int, member_id: int|null}>  $list
+     * @param  list<array{method: string, amount: int, member_id: int|null, payer_name: string|null, ...}>  $list
      * @param  array<string, int|float|string>  $s
      */
     private function awardPoints(int $billId, object $b, array $list, array $s, Staff $staff, mixed $at): void
@@ -242,7 +393,7 @@ class PaymentService
         $ratio = max(0, ((int) $b->total - ($s['points_on_partner'] ? 0 : (int) $b->partner_amount)) / (int) $b->total);
         $per = [];
         foreach ($list as $p) {
-            $mid = $p['member_id'] ?? $b->member_id;
+            $mid = $this->payerId($p, $b);
             if (! in_array($p['method'], ['jam', 'dp'], true) && $mid !== null) {
                 $per[$mid] = ($per[$mid] ?? 0) + $p['amount'];
             }
@@ -256,6 +407,20 @@ class PaymentService
                 ]);
             }
         }
+    }
+
+    /**
+     * Member yang dicatat sebagai pembayar. Tanpa pilihan, dipakai member tagihan, kecuali pembayarnya orang lain yang disebut namanya.
+     *
+     * @param  array{member_id: int|null, payer_name: string|null, ...}  $p
+     */
+    private function payerId(array $p, object $b): ?int
+    {
+        if ($p['member_id'] !== null || $p['payer_name'] !== null) {
+            return $p['member_id'];
+        }
+
+        return $b->member_id === null ? null : (int) $b->member_id;
     }
 
     private function rp(int $n): string

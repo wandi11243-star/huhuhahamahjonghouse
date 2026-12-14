@@ -50,6 +50,7 @@ interface Board {
 const MODE: Record<Mode, string> = { terbuka: 'Jam terbuka', jam: 'Jam tetap', paket: 'Paket' }
 
 const { post } = useApi()
+const { staffStatus } = useSession()
 const { data, reload } = usePoll<Board>('/pos/tables', 5000)
 const t = useNow(1000)
 const err = ref('')
@@ -208,6 +209,7 @@ function card(m: Table) {
           /> Antrian {{ data.queue ? `(${data.queue})` : '' }}
         </NuxtLink>
         <button
+          v-if="!featureList(staffStatus?.features_off).includes('menu')"
           type="button"
           class="btn btn-main"
           @click="takeaway"
@@ -223,7 +225,7 @@ function card(m: Table) {
       v-if="data.day_closed"
       class="mb-4 rounded-xl bg-gold p-3 font-semibold"
     >
-      Hari usaha ini sudah ditutup. Pembayaran baru ditolak sampai pemilik membuka kembali di menu Tutup hari.
+      Hari usaha ini sudah ditutup. Pembayaran baru ditolak sampai pemilik membuka kembali di menu Tutup kasir.
     </p>
     <p
       v-if="!data.shift"

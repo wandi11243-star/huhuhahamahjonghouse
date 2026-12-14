@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Auth\Http\Requests;
 
 use App\Auth\PinHasher;
+use App\Models\Staff;
 use App\Support\Phone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -18,6 +19,9 @@ class StaffSetupRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_string($this->input('username'))) {
+            $this->merge(['username' => mb_strtolower(trim($this->input('username')))]);
+        }
         if ($this->filled('phone')) {
             $this->merge(['phone' => Phone::normalize($this->input('phone'))]);
         }
@@ -30,6 +34,8 @@ class StaffSetupRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'min:2', 'max:100'],
+            'username' => ['required', 'string', 'regex:'.Staff::USERNAME_PATTERN],
+            'password' => ['required', 'string', 'min:'.Staff::PASSWORD_MIN, 'max:100'],
             'pin' => ['required'],
             'phone' => ['nullable', 'string', 'max:32'],
             'setup_key' => ['nullable', 'string', 'max:200'],
@@ -43,6 +49,8 @@ class StaffSetupRequest extends FormRequest
     {
         return [
             'name.*' => 'Isi nama pemilik.',
+            'username.*' => 'Username 3 sampai 30 huruf kecil atau angka, tanpa spasi.',
+            'password.*' => 'Password minimal 8 karakter.',
             'pin.*' => 'PIN harus 6 angka.',
         ];
     }

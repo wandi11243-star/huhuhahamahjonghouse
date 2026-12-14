@@ -7,7 +7,9 @@ namespace App\Modules\Pos\Http\Controllers;
 use App\Exceptions\DomainFail;
 use App\Http\Controllers\Controller;
 use App\Models\Staff;
+use App\Modules\Pos\Http\Requests\CancelPrepayRequest;
 use App\Modules\Pos\Http\Requests\PayBillRequest;
+use App\Modules\Pos\Http\Requests\PrepayBillRequest;
 use App\Modules\Pos\Http\Requests\RemoveAdjustmentRequest;
 use App\Modules\Pos\Http\Requests\RewardRequest;
 use App\Modules\Pos\Http\Requests\VoidBillRequest;
@@ -36,6 +38,24 @@ class PaymentController extends Controller
         /** @var Staff $staff */
         $staff = $request->user('staff');
         $this->payments->pay($bill, array_values($request->validated('payments')), $staff);
+
+        return ApiResponse::ok($this->view->make($bill));
+    }
+
+    public function prepay(PrepayBillRequest $request, int $bill): JsonResponse
+    {
+        /** @var Staff $staff */
+        $staff = $request->user('staff');
+        $this->payments->prepay($bill, array_values($request->validated('payments')), (int) $request->validated('paid_before'), $staff);
+
+        return ApiResponse::ok($this->view->make($bill));
+    }
+
+    public function cancelPrepay(CancelPrepayRequest $request, int $bill, int $payment): JsonResponse
+    {
+        /** @var Staff $staff */
+        $staff = $request->user('staff');
+        $this->payments->cancelPrepay($bill, $payment, $request->validated('approval'), $staff);
 
         return ApiResponse::ok($this->view->make($bill));
     }

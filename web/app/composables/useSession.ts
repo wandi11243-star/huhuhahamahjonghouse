@@ -16,17 +16,12 @@ export function useSession() {
       staffStatus.value = await get<StaffStatus>('/staff/status')
     }
     catch {
-      staffStatus.value = { needs_setup: false, me: null, names: [], today: '', venue: null, cutoff: null }
+      staffStatus.value = { needs_setup: false, me: null, today: '', venue: null, cutoff: null }
     }
     return staffStatus.value
   }
 
-  async function staffLogin(id: number, pin: string): Promise<void> {
-    await post('/staff/login', { id, pin })
-    await loadStaff()
-  }
-
-  async function staffSetup(body: { name: string, pin: string, phone?: string, setup_key?: string }): Promise<void> {
+  async function staffSetup(body: { name: string, username: string, password: string, pin: string, phone?: string, setup_key?: string }): Promise<void> {
     await post('/staff/setup', body)
     await loadStaff()
   }
@@ -62,5 +57,5 @@ export function useSession() {
     member.value = null
   }
 
-  return { staffStatus, staff, loadStaff, staffLogin, staffSetup, staffLogout, member, memberLoaded, loadMember, memberLogin, memberRegister, memberLogout }
+  return { staffStatus, staff, loadStaff, staffSetup, staffLogout, member, memberLoaded, loadMember, memberLogin, memberRegister, memberLogout }
 }

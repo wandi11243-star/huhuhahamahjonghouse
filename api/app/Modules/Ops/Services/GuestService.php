@@ -60,7 +60,8 @@ class GuestService
         return [
             'categories' => array_values(array_filter($cats, fn (string $n): bool => $sorted->contains('category', $n))),
             'products' => $sorted->map(fn (object $p): array => ['options' => json_decode((string) $p->options, true) ?: []] + (array) $p)->all(),
-            'guest_order' => (bool) $this->settings->get('guest_order', 0),
+            'guest_order' => $this->settings->guestCanOrder(),
+            'orders_held' => $this->settings->held('pesanan'),
         ];
     }
 
@@ -71,7 +72,7 @@ class GuestService
      */
     public function order(string $code, array $items, string $name): void
     {
-        if (! $this->settings->get('guest_order', 0)) {
+        if (! $this->settings->guestCanOrder()) {
             throw DomainFail::forbidden('Pesan dari HP sedang dimatikan. Panggil staf untuk memesan.');
         }
         $t = $this->games->tableByCode($code);

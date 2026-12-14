@@ -15,4 +15,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (roles && !roles.includes(staff.value.role)) {
     return navigateTo('/pos')
   }
+  // Fitur yang sedang ditahan pemilik tidak bisa dibuka lewat alamatnya.
+  if (heldPath(to.path, featureList(staffStatus.value?.features_off))) {
+    return navigateTo('/pos')
+  }
 })

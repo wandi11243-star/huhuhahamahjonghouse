@@ -17,6 +17,7 @@
     "@nuxt/ui": "^4.13.1",
     "@vite-pwa/nuxt": "^2.0.5",
     "@vueuse/core": "^15.1.0",
+    "jsqr": "^1.4.0",
     "nuxt": "^4.7.1",
     "tailwindcss": "^4.3.5",
     "uqr": "^0.1.3",
