@@ -11,9 +11,12 @@ const { name: venueName } = useVenue()
 const off = computed(() => featureList(staffStatus.value?.features_off))
 const groups = computed(() => (staff.value ? navGroups(staff.value.role, badges.value, off.value) : []))
 const tabs = computed(() => bottomTabs(groups.value, staffStatus.value?.tabs))
-const current = computed(() => groups.value.flatMap(g => g.items).filter(i => (i.exact ? route.path === i.to : route.path.startsWith(i.to))).pop())
+const current = computed(() => groups.value.flatMap(g => g.items).find(i => onItem(i, route.path)))
 
 const help = computed(() => (staff.value ? guideOf(guideFor(staff.value.role, off.value), route.path) : undefined))
+
+// Tulisan kecil di layar kasir dibuat lebih besar, termasuk di jendela yang muncul di atas halaman.
+useHead({ htmlAttrs: { class: 'pos-big' } })
 
 watch(() => route.path, () => {
   open.value = false
@@ -30,7 +33,6 @@ async function logout(): Promise<void> {
     <aside class="hidden lg:block w-64 shrink-0 bg-festive-side text-tile h-screen sticky top-0 print:hidden border-r-4 border-cinnabar">
       <PosSidebar
         :groups="groups"
-        :kitchen="!off.includes('pesanan')"
         :venue="staffStatus?.venue || venueName"
         :staff="staff"
         @logout="logout"
@@ -47,7 +49,6 @@ async function logout(): Promise<void> {
         <div class="h-full bg-festive-side text-tile">
           <PosSidebar
             :groups="groups"
-            :kitchen="!off.includes('pesanan')"
             :venue="staffStatus?.venue || venueName"
             :staff="staff"
             @logout="logout"
@@ -122,6 +123,10 @@ async function logout(): Promise<void> {
       </header>
       <!-- Ruang bawah di HP dan tablet supaya tombol terakhir tidak tertutup tab bawah. -->
       <main class="flex-1 min-w-0 p-4 md:p-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-6">
+        <PosPageStrip
+          v-if="current?.pages"
+          :item="current"
+        />
         <slot />
       </main>
     </div>
@@ -129,7 +134,7 @@ async function logout(): Promise<void> {
     <PosTabbar
       v-if="staff"
       :tabs="tabs"
-      :all="groups.flatMap(g => g.items)"
+      :all="navPages(groups)"
       @more="open = true"
     />
 

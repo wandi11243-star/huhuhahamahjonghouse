@@ -51,24 +51,15 @@ async function toggle(key: string): Promise<void> {
         class="flex items-center justify-between gap-4 border-t border-pos py-3 first:border-0"
       >
         <span class="min-w-0">
-          <b class="block text-sm">{{ f.label }}</b>
-          <span class="block text-xs text-ink/70">{{ f.note }}</span>
+          <b class="block">{{ f.label }}</b>
+          <span class="block text-sm text-ink/70">{{ f.note }}</span>
         </span>
-        <button
-          type="button"
-          role="switch"
-          class="flex shrink-0 items-center gap-2 text-sm font-semibold min-h-11"
-          :aria-checked="!off.includes(f.key)"
-          :aria-label="f.label"
+        <KitSwitch
+          :on="!off.includes(f.key)"
+          :label="f.label"
           :disabled="saving"
-          @click="toggle(f.key)"
-        >
-          {{ off.includes(f.key) ? 'Mati' : 'Nyala' }}
-          <span
-            class="flex h-7 w-12 items-center rounded-full p-1"
-            :class="off.includes(f.key) ? 'bg-line justify-start' : 'bg-jade justify-end'"
-          ><span class="size-5 rounded-full bg-white" /></span>
-        </button>
+          @toggle="toggle(f.key)"
+        />
       </li>
     </ul>
   </KitPanel>

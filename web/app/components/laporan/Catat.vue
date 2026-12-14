@@ -1,0 +1,149 @@
+<script setup lang="ts">
+import type { Account } from '~/utils/finance'
+import { rupiah } from '~/utils/format'
+
+/** Catat uang keluar atau masuk di luar penjualan. Kasir hanya bisa mencatat biaya. */
+const props = defineProps<{ owner: boolean }>()
+const { post } = useApi()
+const { data: accounts } = usePoll<Account[]>('/pos/finance/accounts', 0)
+
+const TYPES: [string, string, string][] = [
+  ['biaya', 'Bayar biaya', 'Gaji, listrik, sewa, gas, sabun, dan pengeluaran rutin lain.'],
+  ['modal', 'Setor modal', 'Uang pribadi pemilik masuk ke usaha.'],
+  ['prive', 'Ambil uang pemilik', 'Pemilik mengambil uang usaha untuk keperluan pribadi.'],
+  ['pindah', 'Pindah kas dan bank', 'Setor tunai ke bank, atau tarik dari bank ke laci.'],
+  ['pendapatan', 'Pendapatan lain', 'Uang masuk di luar penjualan, misalnya sewa tempat untuk acara.'],
+]
+const HIDDEN_EXPENSE = ['5-100', '5-200', '6-700', '6-800', '6-950']
+
+const err = ref('')
+const msg = ref('')
+const f = reactive({ type: 'biaya', account: '', amount: '' as number | '', method: 'tunai', direction: 'ke_bank', memo: '' })
+const types = computed(() => (props.owner ? TYPES : TYPES.slice(0, 1)))
+const beban = computed(() => (accounts.value ?? []).filter(a => a.type === 'beban' && a.active && !HIDDEN_EXPENSE.includes(a.code)))
+const incoming = computed(() => f.type === 'modal' || f.type === 'pendapatan')
+async function submit(): Promise<void> {
+  const amount = Number(f.amount)
+  const label = types.value.find(t => t[0] === f.type)?.[1] ?? ''
+  err.value = ''
+  msg.value = ''
+  try {
+    await post('/pos/finance/cash', { ...f, amount, account: f.account || undefined })
+    msg.value = `${label} ${rupiah(amount)} tercatat.`
+    f.amount = ''
+    f.memo = ''
+  }
+  catch (e) {
+    err.value = (e as Error).message
+  }
+}
+</script>
+
+<template>
+  <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-4">
+    <KitPanel
+      title="1. Uang apa?"
+      tone="green"
+      icon="i-lucide-list-checks"
+    >
+      <div class="space-y-2">
+        <button
+          v-for="[k, t, d] in types"
+          :key="k"
+          type="button"
+          class="w-full text-left rounded-xl p-3 border-2"
+          :class="f.type === k ? 'border-felt bg-felt text-tile' : 'border-line bg-white'"
+          @click="f.type = k"
+        >
+          <b class="text-lg">{{ t }}</b><span class="block text-sm opacity-85">{{ d }}</span>
+        </button>
+      </div>
+    </KitPanel>
+    <KitPanel
+      title="2. Berapa dan dari mana?"
+      tone="gold"
+      icon="i-lucide-pencil"
+    >
+      <KitErr :msg="err" />
+      <KitErr
+        :msg="msg"
+        ok
+      />
+      <div class="space-y-3">
+        <KitField
+          v-if="f.type === 'biaya'"
+          label="Untuk biaya apa"
+        >
+          <select
+            v-model="f.account"
+            class="field"
+          >
+            <option value="">
+              Pilih
+            </option>
+            <option
+              v-for="a in beban"
+              :key="a.code"
+              :value="a.code"
+            >
+              {{ a.name }}
+            </option>
+          </select>
+        </KitField>
+        <KitField label="Jumlah">
+          <KitMoney v-model="f.amount" />
+        </KitField>
+        <div
+          v-if="f.type === 'pindah'"
+          class="grid grid-cols-2 gap-2"
+        >
+          <button
+            v-for="[k, t] in [['ke_bank', 'Setor tunai ke bank'], ['ke_kas', 'Tarik bank ke laci']]"
+            :key="k"
+            type="button"
+            class="btn"
+            :class="f.direction === k ? 'btn-main' : 'btn-soft'"
+            @click="f.direction = k!"
+          >
+            {{ t }}
+          </button>
+        </div>
+        <div
+          v-else
+          class="grid grid-cols-2 gap-2"
+        >
+          <button
+            v-for="[k, t] in [['tunai', incoming ? 'Masuk ke laci' : 'Dari laci tunai'], ['bank', incoming ? 'Masuk ke bank' : 'Dari bank']]"
+            :key="k"
+            type="button"
+            class="btn"
+            :class="f.method === k ? 'btn-main' : 'btn-soft'"
+            @click="f.method = k!"
+          >
+            {{ t }}
+          </button>
+        </div>
+        <KitField
+          label="Keterangan"
+          hint="Contoh: token listrik November, gaji Rina minggu 2."
+        >
+          <input
+            v-model="f.memo"
+            class="field"
+          >
+        </KitField>
+        <button
+          type="button"
+          class="btn btn-main w-full"
+          :disabled="!f.amount"
+          @click="submit"
+        >
+          Simpan transaksi
+        </button>
+        <p class="text-sm">
+          Simpan nota atau foto bukti di map harian. Transaksi yang salah dibetulkan pemilik lewat jurnal manual, tidak dihapus.
+        </p>
+      </div>
+    </KitPanel>
+  </div>
+</template>

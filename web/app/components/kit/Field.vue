@@ -9,7 +9,7 @@ defineProps<{ label: string, hint?: string }>()
     <slot />
     <span
       v-if="hint"
-      class="font-normal text-xs text-ink/70"
+      class="font-normal text-sm text-ink/70"
     >{{ hint }}</span>
   </label>
 </template>

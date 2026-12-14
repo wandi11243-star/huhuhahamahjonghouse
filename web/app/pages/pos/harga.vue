@@ -121,18 +121,21 @@ function toggle<T>(list: T[], x: T): T[] {
                 <KitMoney
                   v-model="t.rate_weekday"
                   label="Tarif hari kerja"
+                  class="max-sm:px-2"
                 />
               </KitField>
               <KitField label="Sab-Min">
                 <KitMoney
                   v-model="t.rate_weekend"
                   label="Tarif akhir pekan"
+                  class="max-sm:px-2"
                 />
               </KitField>
               <KitField label="Libur">
                 <KitMoney
                   v-model="t.rate_holiday"
                   label="Tarif hari libur"
+                  class="max-sm:px-2"
                 />
               </KitField>
             </div>
@@ -330,7 +333,7 @@ function toggle<T>(list: T[], x: T): T[] {
                 v-for="(d, k) in DAYS"
                 :key="k"
                 type="button"
-                class="h-11 min-w-0 rounded-lg text-xs sm:text-sm font-semibold"
+                class="h-11 min-w-0 rounded-lg text-[0.75rem] sm:text-sm font-semibold"
                 :class="h.days.includes(k) ? 'bg-felt text-tile' : 'bg-pos'"
                 @click="h.days = toggle(h.days, k)"
               >

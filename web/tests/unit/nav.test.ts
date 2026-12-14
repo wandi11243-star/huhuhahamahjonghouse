@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { bottomTabs, featureList, heldPath, navGroups, playerMenu, playerTabs } from '~/utils/nav'
+import { bottomTabs, featureList, heldPath, navGroups, navPages, onItem, playerMenu, playerTabs } from '~/utils/nav'
 import type { Badges } from '~/types/api'
 
-const labels = (role: 'owner' | 'kasir' | 'floor') => navGroups(role, null).flatMap(g => g.items.map(i => i.label))
+const labels = (role: 'owner' | 'kasir' | 'floor') => navPages(navGroups(role, null)).map(i => i.label)
 
 describe('navGroups', () => {
   it('memberi pemilik semua kelompok menu', () => {
-    expect(navGroups('owner', null).map(g => g.title)).toEqual(['Tiap hari', 'Uang & laporan', 'Atur venue', 'Bantuan'])
+    expect(navGroups('owner', null).map(g => g.title)).toEqual(['Tiap hari', 'Uang & pengaturan', 'Bantuan & layar'])
     expect(labels('owner')).toContain('Perlu dicek')
   })
 
   it('menyembunyikan uang dari staf lantai', () => {
     const l = labels('floor')
-    expect(l).not.toContain('Laporan')
+    expect(l).not.toContain('Laporan & keuangan')
     expect(l).not.toContain('Tutup kasir')
     expect(l).not.toContain('Staf')
     expect(l).toContain('Panduan')
@@ -20,8 +20,8 @@ describe('navGroups', () => {
 
   it('memberi kasir laporan tapi bukan pengaturan venue', () => {
     const l = labels('kasir')
-    expect(l).toContain('Laporan')
-    expect(l).toContain('Catat biaya')
+    expect(l).toContain('Laporan & keuangan')
+    expect(l).not.toContain('Perlu dicek')
     expect(l).not.toContain('Harga & paket')
   })
 
@@ -30,6 +30,25 @@ describe('navGroups', () => {
     const items = navGroups('owner', b).flatMap(g => g.items)
     expect(items.find(i => i.to === '/pos/meja')?.badge).toBe(3)
     expect(items.find(i => i.to === '/pos/pesanan')?.badge).toBe(4)
+  })
+})
+
+describe('menu gabungan', () => {
+  const items = (off: string[] = [], b: Badges | null = null) => navGroups('owner', b, off).flatMap(g => g.items)
+
+  it('menjumlahkan lencana halaman di dalamnya dan menyala di semua halamannya', () => {
+    const game = items([], { calls: 0, pending: 0, late: 0, hands: 3, queue: 0, alarm: 0, shift: null }).find(i => i.to === '/pos/game')!
+    expect(game.badge).toBe(3)
+    expect(onItem(game, '/pos/acara')).toBe(true)
+    expect(onItem(game, '/pos/game/12')).toBe(true)
+    expect(onItem(game, '/pos/member')).toBe(false)
+  })
+
+  it('kembali menjadi satu halaman biasa bila yang lain ditahan', () => {
+    const harga = items(['menu', 'tetangga']).find(i => i.to === '/pos/harga')!
+    expect(harga.label).toBe('Harga & paket')
+    expect(harga.pages).toBeUndefined()
+    expect(items(['menu']).find(i => i.to === '/pos/harga')?.pages?.map(p => p.to)).toEqual(['/pos/harga', '/pos/tetangga'])
   })
 })
 
@@ -64,7 +83,7 @@ describe('fitur yang ditahan', () => {
 
   it('hilang dari menu samping dan tab bawah', () => {
     const groups = navGroups('owner', null, off)
-    const to = groups.flatMap(g => g.items.map(i => i.to))
+    const to = navPages(groups).map(i => i.to)
     for (const path of ['/pos/pesanan', '/pos/menu', '/pos/tetangga', '/pos/cek']) {
       expect(to).not.toContain(path)
     }

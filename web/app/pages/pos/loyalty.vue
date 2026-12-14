@@ -50,11 +50,11 @@ const digits = (v: string) => v.replace(/\D/g, '')
 <template>
   <div>
     <KitTitle v-if="!s || !sum">
-      Loyalty &amp; voucher
+      Poin, hadiah & voucher
     </KitTitle>
     <template v-else>
       <KitTitle sub="Deposit, poin belanja, dan tier member. Terpisah dari skor permainan.">
-        Loyalty
+        Poin, hadiah & voucher
       </KitTitle>
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <div
@@ -160,22 +160,28 @@ const digits = (v: string) => v.replace(/\D/g, '')
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <PosSettingsForm
           title="Aturan deposit"
+          icon="i-lucide-piggy-bank"
+          tone="green"
           :s="s"
-          :fields="[['deposit_min_topup', 'Minimal isi', 'rp'], ['deposit_max', 'Saldo maksimal', 'rp', 'Batasi supaya uang titipan tamu tidak menumpuk.'], ['deposit_bonus_from', 'Bonus mulai dari', 'rp'], ['deposit_bonus_pct', 'Bonus (%)']]"
+          :fields="[['deposit_min_topup', 'Minimal isi', 'rp'], ['deposit_max', 'Saldo maksimal', 'rp', 'Batasi supaya uang titipan tamu tidak menumpuk.'], ['deposit_bonus_from', 'Bonus mulai dari', 'rp'], ['deposit_bonus_pct', 'Bonus', { unit: '%' }]]"
           note="Bonus dicatat sebagai biaya promosi saat isi deposit. Deposit tidak bisa dipindah antar member dan hanya untuk membayar di sini."
           @saved="reloadSettings"
         />
         <PosSettingsForm
           title="Aturan poin"
+          icon="i-lucide-star"
+          tone="gold"
           :s="s"
-          :fields="[['points_per_rp', 'Belanja per 1 poin', 'rp'], ['points_visit', 'Poin tiap datang main', 'num', 'Sekali per hari usaha'], ['points_per_hour', 'Poin tiap jam main'], ['points_per_game', 'Poin tiap game selesai', 'num', 'Sama untuk menang atau kalah'], ['points_on_partner', 'Poin dari makanan tetangga (1 ya, 0 tidak)', 'num', 'Biasanya 0, karena margin kita dari makanan tetangga hanya komisi.']]"
+          :fields="[['points_per_rp', 'Belanja per 1 poin', 'rp'], ['points_visit', 'Poin tiap datang main', 'num', 'Sekali per hari usaha'], ['points_per_hour', 'Poin tiap jam main'], ['points_per_game', 'Poin tiap game selesai', 'num', 'Sama untuk menang atau kalah'], ['points_on_partner', 'Makanan tetangga juga dapat poin', 'switch', 'Biasanya mati, karena untung kita dari makanan tetangga hanya komisi.']]"
           note="Poin dari belanja dan kehadiran, tidak pernah dari skor atau kemenangan. Poin tidak bisa ditukar uang."
           @saved="reloadSettings"
         />
         <PosSettingsForm
           title="Aturan tier"
+          icon="i-lucide-crown"
+          tone="blue"
           :s="s"
-          :fields="[['tier_window_days', 'Dihitung dari belanja berapa hari terakhir'], ['tier_silver_spend', 'Belanja untuk Silver', 'rp'], ['tier_silver_disc', 'Diskon Silver (%)'], ['tier_gold_spend', 'Belanja untuk Gold', 'rp'], ['tier_gold_disc', 'Diskon Gold (%)']]"
+          :fields="[['tier_window_days', 'Dihitung dari belanja berapa hari terakhir'], ['tier_silver_spend', 'Belanja untuk Silver', 'rp'], ['tier_silver_disc', 'Diskon Silver', { unit: '%' }], ['tier_gold_spend', 'Belanja untuk Gold', 'rp'], ['tier_gold_disc', 'Diskon Gold', { unit: '%' }]]"
           note="Diskon tier berlaku untuk sewa meja dan minuman kita, otomatis di tagihan bila member dipasang."
           @saved="reloadSettings"
         />

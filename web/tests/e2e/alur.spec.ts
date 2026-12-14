@@ -49,7 +49,7 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
 
   await test.step('fitur yang ditahan tidak terlihat sampai dinyalakan', async () => {
     const menu = pos.getByRole('navigation', { name: 'Menu kasir' })
-    for (const name of ['Pesanan & dapur', 'Layar dapur', 'Menu & stok', 'Tetangga', 'Perlu dicek']) {
+    for (const name of ['Pesanan & dapur', 'Harga & menu']) {
       await expect(menu.getByRole('link', { name })).toHaveCount(0)
     }
     await expect(pos.getByRole('complementary').first().getByText('Hari usaha')).toHaveCount(0)
@@ -96,14 +96,24 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await expect(pos.getByRole('heading', { name: 'Lunas' })).toBeVisible()
 
     await pos.goto('/pos/pengaturan')
+    await expect(pos.getByText('Gambar QRIS belum dipasang')).toBeVisible()
+    await pos.screenshot({ path: 'test-results/shots/pengaturan.png', fullPage: true })
+    await pos.getByRole('link', { name: /Menu yang tampil/ }).click()
     await expect(pos.getByRole('switch', { name: 'Tetangga' })).toBeVisible()
     await pos.screenshot({ path: 'test-results/shots/pengaturan-fitur.png', fullPage: true })
     for (const name of ['Pesanan & dapur', 'Menu & stok', 'Tetangga', 'Perlu dicek']) {
       const toggle = pos.getByRole('switch', { name })
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-checked', 'true')
-      await expect(menu.getByRole('link', { name })).toBeVisible()
     }
+    await expect(menu.getByRole('link', { name: 'Pesanan & dapur' })).toBeVisible()
+    await menu.getByRole('link', { name: 'Harga & menu' }).click()
+    const strip = pos.getByRole('navigation', { name: 'Bagian Harga & menu' })
+    await strip.getByRole('link', { name: 'Tetangga' }).click()
+    await expect(pos).toHaveURL(/\/pos\/tetangga/)
+    await expect(strip.getByRole('link', { name: 'Tetangga' })).toHaveAttribute('aria-current', 'page')
+    await menu.getByRole('link', { name: 'Laporan & keuangan' }).click()
+    await expect(pos.getByRole('navigation', { name: 'Bagian Laporan & keuangan' }).getByRole('link', { name: 'Perlu dicek' })).toBeVisible()
   })
 
   await test.step('stok awal dari catat belanja', async () => {
@@ -249,6 +259,47 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await expect(players[3]!.getByText('Koh Ahong').first()).toBeVisible()
   })
 
+  await test.step('laporan dan pembukuan satu halaman, saklar pengaturan tersimpan', async () => {
+    await pos.goto('/pos/pembukuan')
+    await expect(pos).toHaveURL(/\/pos\/laporan\?bagian=untung/)
+    await expect(pos.getByText('Untung bersih', { exact: true })).toBeVisible()
+    await pos.screenshot({ path: 'test-results/shots/untung-rugi.png', fullPage: true })
+    await pos.getByRole('tab', { name: /Catat biaya/ }).click()
+    await pos.getByLabel('Untuk biaya apa').selectOption({ index: 1 })
+    await pos.getByLabel('Jumlah').fill('25000')
+    await pos.getByLabel('Keterangan').fill('Token listrik')
+    await pos.getByRole('button', { name: 'Simpan transaksi' }).click()
+    await expect(pos.getByText(/Rp.?25\.000 tercatat/)).toBeVisible()
+    await pos.screenshot({ path: 'test-results/shots/catat-biaya.png', fullPage: true })
+    await pos.getByRole('tab', { name: /Uang masuk & keluar/ }).click()
+    await expect(pos.getByText('Uang di akhir')).toBeVisible()
+    await pos.screenshot({ path: 'test-results/shots/uang-masuk-keluar.png', fullPage: true })
+    await pos.getByRole('tab', { name: /Penjualan/ }).click()
+    await expect(pos.getByText('Tagihan lunas')).toBeVisible()
+    await pos.screenshot({ path: 'test-results/shots/penjualan.png', fullPage: true })
+    await pos.getByRole('tab', { name: /Untuk akuntan/ }).click()
+    await expect(pos.getByText('Neraca seimbang.')).toBeVisible()
+    await pos.screenshot({ path: 'test-results/shots/akuntan.png', fullPage: true })
+
+    await pos.goto('/pos/pengaturan?tab=tamu')
+    const queue = pos.getByRole('switch', { name: 'Tampilkan antrian di halaman umum' })
+    await expect(queue).toHaveAttribute('aria-checked', 'false')
+    await queue.click()
+    await expect(queue).toHaveAttribute('aria-checked', 'true')
+    await pos.reload()
+    await expect(queue).toHaveAttribute('aria-checked', 'true')
+    await pos.screenshot({ path: 'test-results/shots/pengaturan-tamu.png', fullPage: true })
+    await pos.goto('/pos/pengaturan?tab=skor')
+    await expect(pos.getByLabel('Aturan utama')).toHaveValue('orama108')
+    await pos.screenshot({ path: 'test-results/shots/pengaturan-skor.png', fullPage: true })
+    await pos.goto('/pos/pengaturan?tab=struk')
+    await pos.getByLabel('Ukuran kertas struk').selectOption('80 mm (besar)')
+    await pos.getByRole('button', { name: 'Simpan', exact: true }).click()
+    await expect(pos.getByText('Tersimpan.')).toBeVisible()
+    await pos.getByRole('link', { name: 'Semua pengaturan' }).click()
+    await expect(pos.getByText('Kertas 80 mm')).toBeVisible()
+  })
+
   await test.step('staf lantai tidak melihat menu uang', async () => {
     await pos.goto('/pos/staf')
     await pos.getByRole('button', { name: 'Staf', exact: true }).click()
@@ -265,7 +316,7 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await floor.getByLabel('Password').fill('rahasia-joko')
     await floor.getByRole('button', { name: 'Masuk', exact: true }).click()
     await expect(floor).toHaveURL(/\/pos\/?$/)
-    await expect(floor.getByRole('link', { name: 'Laporan' })).toHaveCount(0)
+    await expect(floor.getByRole('link', { name: 'Laporan & keuangan' })).toHaveCount(0)
     await expect(floor.getByRole('link', { name: 'Tutup kasir' })).toHaveCount(0)
   })
 
