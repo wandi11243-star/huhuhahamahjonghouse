@@ -2,14 +2,10 @@
 import type { StaffMe } from '~/types/api'
 import type { NavGroup } from '~/utils/nav'
 
-defineProps<{ groups: NavGroup[], venue: string, kitchen: boolean, staff: StaffMe | null }>()
+defineProps<{ groups: NavGroup[], venue: string, staff: StaffMe | null }>()
 defineEmits<{ logout: [] }>()
 const route = useRoute()
 const { logo } = useVenue()
-
-function active(to: string, exact?: boolean): boolean {
-  return exact ? route.path === to : route.path.startsWith(to)
-}
 </script>
 
 <template>
@@ -33,10 +29,10 @@ function active(to: string, exact?: boolean): boolean {
       aria-label="Menu kasir"
     >
       <div
-        v-for="g in groups"
+        v-for="(g, n) in groups"
         :key="g.title"
       >
-        <p class="px-3 mb-1 text-xs font-semibold text-tile/55">
+        <p class="px-3 mb-1 text-sm font-semibold text-tile/75">
           {{ g.title }}
         </p>
         <ul class="space-y-0.5">
@@ -46,12 +42,12 @@ function active(to: string, exact?: boolean): boolean {
           >
             <NuxtLink
               :to="i.to"
-              class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold"
-              :class="active(i.to, i.exact) ? 'bg-tile text-ink shadow-[0_3px_0_var(--color-cinnabar)]' : 'text-tile/90 hover:bg-white/10'"
+              class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-base font-semibold"
+              :class="onItem(i, route.path) ? 'bg-tile text-ink shadow-[0_3px_0_var(--color-cinnabar)]' : 'text-tile/90 hover:bg-white/10'"
             >
               <UIcon
                 :name="i.icon"
-                class="size-[18px]"
+                class="size-5 shrink-0"
               />
               <span class="truncate">{{ i.label }}</span>
               <span
@@ -62,30 +58,16 @@ function active(to: string, exact?: boolean): boolean {
             </NuxtLink>
           </li>
         </ul>
-      </div>
-      <div>
-        <p class="px-3 mb-1 text-xs font-semibold text-tile/55">
-          Layar
-        </p>
         <a
+          v-if="n === groups.length - 1"
           href="/tv"
           target="_blank"
           rel="noreferrer"
-          class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-tile/85 hover:bg-white/10"
+          class="mt-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-base font-semibold text-tile/90 hover:bg-white/10"
         ><UIcon
           name="i-lucide-tv"
-          class="size-[18px]"
+          class="size-5"
         /> Papan TV</a>
-        <NuxtLink
-          v-if="kitchen"
-          to="/pos/pesanan?layar=semua"
-          class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-tile/85 hover:bg-white/10"
-        >
-          <UIcon
-            name="i-lucide-chef-hat"
-            class="size-[18px]"
-          /> Layar dapur
-        </NuxtLink>
       </div>
     </nav>
 

@@ -3,10 +3,14 @@ import type { Badges, StaffRole } from '~/types/api'
 export interface NavItem {
   to: string
   label: string
+  /** Nama pendek untuk tombol di atas halaman. */
+  short?: string
   icon: string
   exact?: boolean
   badge?: number
   tone?: 'gold' | 'red'
+  /** Halaman yang digabung di bawah satu menu. Pindahnya lewat tombol di atas halaman. */
+  pages?: NavItem[]
 }
 
 export interface NavGroup {
@@ -34,7 +38,28 @@ export const featureList = (setting: string | null | undefined): string[] => (se
 /** Halaman ini milik fitur yang sedang ditahan? */
 export const heldPath = (path: string, off: string[]): boolean => FEATURES.some(f => off.includes(f.key) && (path === f.to || path.startsWith(`${f.to}/`)))
 
-/** Menu samping kasir menurut peran. Urutan dan pengelompokan mengikuti aplikasi lama. */
+/** Semua halaman di menu, termasuk yang digabung di bawah satu menu. */
+export const navPages = (groups: NavGroup[]): NavItem[] => groups.flatMap(g => g.items.flatMap(i => i.pages ?? [i]))
+
+/** Halaman ini bagian dari menu tersebut? */
+export function onItem(item: NavItem, path: string): boolean {
+  const here = path.replace(/\/$/, '')
+  return (item.pages ?? [item]).some(i => here === i.to || (!i.exact && here.startsWith(`${i.to}/`)))
+}
+
+/** Gabungkan halaman yang masih boleh dibuka. Kalau tinggal satu, menunya memakai nama halaman itu sendiri. */
+function merge(item: NavItem, off: string[]): NavItem[] {
+  if (!item.pages) {
+    return heldPath(item.to, off) ? [] : [item]
+  }
+  const pages = item.pages.filter(p => !heldPath(p.to, off))
+  if (pages.length < 2) {
+    return pages
+  }
+  return [{ ...item, to: pages[0]!.to, badge: pages.reduce((a, p) => a + (p.badge ?? 0), 0), pages }]
+}
+
+/** Menu samping kasir menurut peran. Halaman yang sejenis digabung supaya daftarnya pendek. */
 export function navGroups(role: StaffRole, b: Badges | null, off: string[] = []): NavGroup[] {
   const owner = role === 'owner'
   const money = role !== 'floor'
@@ -48,37 +73,55 @@ export function navGroups(role: StaffRole, b: Badges | null, off: string[] = [])
         item('/pos/meja', 'Meja & kasir', 'i-lucide-grid-2x2', { badge: (b?.calls ?? 0) + (b?.alarm ?? 0), tone: 'gold' }),
         item('/pos/pesanan', 'Pesanan & dapur', 'i-lucide-chef-hat', { badge: (b?.pending ?? 0) + (b?.late ?? 0) }),
         item('/pos/reservasi', 'Reservasi & antrian', 'i-lucide-calendar-days', { badge: b?.queue ?? 0, tone: 'gold' }),
-        item('/pos/game', 'Game & skor', 'i-lucide-dices', { badge: b?.hands ?? 0 }),
-        item('/pos/member', 'Member', 'i-lucide-users'),
-        item('/pos/acara', 'Acara', 'i-lucide-trophy'),
+        item('/pos/game', 'Game & acara', 'i-lucide-dices', {
+          pages: [
+            item('/pos/game', 'Game & skor', 'i-lucide-dices', { badge: b?.hands ?? 0 }),
+            item('/pos/acara', 'Acara', 'i-lucide-trophy'),
+          ],
+        }),
+        item('/pos/member', 'Member & hadiah', 'i-lucide-users', {
+          pages: [
+            item('/pos/member', 'Member', 'i-lucide-users'),
+            ...(owner ? [item('/pos/loyalty', 'Poin, hadiah & voucher', 'i-lucide-gift')] : []),
+          ],
+        }),
         ...(money ? [item('/pos/tutup', 'Tutup kasir', 'i-lucide-lock')] : []),
       ],
     },
     money && {
-      title: 'Uang & laporan',
+      title: owner ? 'Uang & pengaturan' : 'Uang',
       items: [
-        item('/pos/laporan', 'Laporan', 'i-lucide-bar-chart-3'),
-        item('/pos/pembukuan', owner ? 'Pembukuan' : 'Catat biaya', 'i-lucide-book-open'),
-        ...(owner ? [item('/pos/cek', 'Perlu dicek', 'i-lucide-shield-alert')] : []),
+        item('/pos/laporan', 'Laporan & keuangan', 'i-lucide-bar-chart-3', {
+          pages: [
+            item('/pos/laporan', 'Laporan & keuangan', 'i-lucide-bar-chart-3', { short: 'Laporan' }),
+            ...(owner ? [item('/pos/cek', 'Perlu dicek', 'i-lucide-shield-alert')] : []),
+          ],
+        }),
+        ...(owner
+          ? [
+              item('/pos/harga', 'Harga & menu', 'i-lucide-tag', {
+                pages: [
+                  item('/pos/harga', 'Harga & paket', 'i-lucide-tag'),
+                  item('/pos/menu', 'Menu & stok', 'i-lucide-boxes'),
+                  item('/pos/tetangga', 'Tetangga', 'i-lucide-soup'),
+                ],
+              }),
+              item('/pos/pengaturan', 'Pengaturan & staf', 'i-lucide-settings', {
+                pages: [
+                  item('/pos/pengaturan', 'Pengaturan', 'i-lucide-settings'),
+                  item('/pos/staf', 'Staf', 'i-lucide-user-cog'),
+                ],
+              }),
+            ]
+          : []),
       ],
     },
-    owner && {
-      title: 'Atur venue',
-      items: [
-        item('/pos/harga', 'Harga & paket', 'i-lucide-tag'),
-        item('/pos/menu', 'Menu & stok', 'i-lucide-boxes'),
-        item('/pos/tetangga', 'Tetangga', 'i-lucide-soup'),
-        item('/pos/loyalty', 'Loyalty & voucher', 'i-lucide-gift'),
-        item('/pos/staf', 'Staf', 'i-lucide-user-cog'),
-        item('/pos/pengaturan', 'Pengaturan', 'i-lucide-settings'),
-      ],
-    },
-    { title: 'Bantuan', items: [item('/pos/panduan', 'Panduan', 'i-lucide-circle-help')] },
+    { title: 'Bantuan & layar', items: [item('/pos/panduan', 'Panduan', 'i-lucide-circle-help')] },
   ]
 
   return groups
     .filter((g): g is NavGroup => g !== false)
-    .map(g => ({ ...g, items: g.items.filter(i => !heldPath(i.to, off)) }))
+    .map(g => ({ ...g, items: g.items.flatMap(i => merge(i, off)) }))
     .filter(g => g.items.length > 0)
 }
 
@@ -112,7 +155,7 @@ export const MAX_TABS = 4
  * Bila tidak ada satu pun yang boleh dilihat, dipakai bawaan.
  */
 export function bottomTabs(groups: NavGroup[], setting: string | null | undefined): NavItem[] {
-  const items = groups.flatMap(g => g.items)
+  const items = navPages(groups)
   const pick = (value: string): NavItem[] => value.split(',').flatMap((key) => {
     const choice = TAB_CHOICES.find(c => c.key === key)
     const item = choice && items.find(i => i.to === choice.to)

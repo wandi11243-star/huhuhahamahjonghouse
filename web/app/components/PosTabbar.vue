@@ -6,7 +6,7 @@ const props = defineProps<{ tabs: NavItem[], all: NavItem[] }>()
 defineEmits<{ more: [] }>()
 const route = useRoute()
 
-const active = (i: NavItem): boolean => (i.exact ? route.path === i.to : route.path.startsWith(i.to))
+const active = (i: NavItem): boolean => onItem(i, route.path)
 /** Ada pemberitahuan di menu yang tidak tampil di tab. */
 const hidden = computed(() => props.all.some(i => i.badge && !props.tabs.some(t => t.to === i.to)))
 </script>

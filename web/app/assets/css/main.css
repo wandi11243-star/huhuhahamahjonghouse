@@ -33,6 +33,12 @@
   --ui-primary: var(--color-felt);
 }
 
+/* Layar kasir: dua ukuran tulisan terkecil dinaikkan supaya terbaca dari jarak berdiri. */
+html.pos-big {
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+}
+
 body {
   font-family: var(--font-sans);
   color: var(--color-ink);

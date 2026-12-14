@@ -315,7 +315,7 @@ Diminta pemilik 14 Des 2026, untuk meja yang isinya orang tidak saling kenal.
 
 ## Lihat per bulan
 
-Beranda, Laporan, dan Pembukuan bisa menampilkan satu bulan, sampai 36 bulan ke belakang. Bulan berjalan berhenti di hari ini.
+Beranda dan Laporan & keuangan bisa menampilkan satu bulan, sampai 36 bulan ke belakang. Bulan berjalan berhenti di hari ini.
 
 ## Scan QR meja dan tombol masuk di layar pemain
 
@@ -329,7 +329,7 @@ Beranda, Laporan, dan Pembukuan bisa menampilkan satu bulan, sampai 36 bulan ke 
 
 ## Papan TV
 
-Satu papan besar yang berganti tiap 15 detik, bisa diubah di Pengaturan, Layanan tamu (permintaan pemilik, susunannya mengikuti layar TV TileRank; warna, teks, dan gambar milik sendiri). Aturan utama bulan ini selalu tampil. Aturan lain, jam bermain, malam ini, juara musim, dan hand terbesar hanya tampil bila ada isinya, supaya TV tidak menayangkan papan kosong.
+Satu papan besar yang berganti tiap 15 detik, bisa diubah di Pengaturan, Papan TV (permintaan pemilik, susunannya mengikuti layar TV TileRank; warna, teks, dan gambar milik sendiri). Aturan utama bulan ini selalu tampil. Aturan lain, jam bermain, malam ini, juara musim, dan hand terbesar hanya tampil bila ada isinya, supaya TV tidak menayangkan papan kosong.
 
 ## Kalender reservasi, DP, panduan, dan absensi
 
@@ -343,3 +343,16 @@ Diminta pemilik 14 Des 2026.
 | Aktifkan lagi | Ditolak bila mejanya sudah dipesan orang lain di jam yang sama. |
 | Panduan | Halaman `/pos/panduan`, isinya mengikuti peran dan fitur yang menyala. Tombol tanda tanya di atas layar membuka topik halaman itu. |
 | Absensi | Dihapus dari layar dan API. Tabel `attendance` dibiarkan supaya catatan lama tidak hilang. Shift kasir tetap ada di Tutup kasir. |
+
+## Menu dipadatkan, laporan digabung, dan pengaturan berupa kartu
+
+Diminta pemilik 14 Des 2026.
+
+| Hal | Keputusan |
+|---|---|
+| Menu samping | Halaman sejenis digabung di bawah satu menu, pindahnya lewat tombol di atas halaman: Game & acara, Member & hadiah, Laporan & keuangan (dengan Perlu dicek), Harga & menu, Pengaturan & staf. Alamat tiap halaman tidak berubah. Kalau fitur lain di dalamnya dimatikan dan tinggal satu halaman, menunya memakai nama halaman itu. |
+| Laporan & keuangan | Laporan dan Pembukuan jadi satu halaman, satu pilihan tanggal untuk semua bagian. `/pos/pembukuan` dialihkan. Pemilik mulai dari bulan ini, kasir tetap hanya hari ini dan hanya bisa mencatat biaya. |
+| Istilah | Laba rugi ditulis Untung rugi, arus kas ditulis Uang masuk & keluar. Neraca, jurnal, buku besar, dan daftar akun dikumpulkan di Untuk akuntan dengan istilah aslinya. |
+| Warna | Hijau = masuk atau untung, merah = keluar atau rugi, emas = perlu diperhatikan, biru = keterangan. |
+| Pengaturan | Halaman depan berisi kartu dengan isi saat ini. Pilihan ya atau tidak memakai tombol Nyala/Mati yang langsung tersimpan, kode diganti daftar pilihan. Kunci pengaturan di API tidak berubah. |
+| Tulisan | Dua ukuran terkecil di layar kasir dinaikkan (`html.pos-big`). Layar pemain tidak ikut. |

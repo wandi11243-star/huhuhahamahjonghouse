@@ -2,6 +2,7 @@
 import { renderSVG } from 'uqr'
 import defaultLogo from '~/assets/logo.webp'
 import { jam, seasonLabel, tanggal } from '~/utils/format'
+import { RULESETS } from '~/utils/mahjong'
 
 definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner'] })
 
@@ -15,8 +16,11 @@ const AUDIT: Record<string, string> = {
   kurangi_item: 'Kurangi item', pindah_meja: 'Pindah meja', refund_deposit: 'Pengembalian deposit', reset_pin_member: 'Atur ulang PIN member',
   setor_tetangga: 'Setor tetangga', tetapkan_juara: 'Tetapkan juara', transaksi_kas: 'Transaksi kas', tutup_hari: 'Tutup kasir', ubah_meja: 'Ubah meja', ubah_pengaturan: 'Ubah pengaturan',
 }
-const TABS = [['venue', 'Tampilan venue'], ['usaha', 'Jam dan struk'], ['meja', 'Meja dan denah'], ['skor', 'Skor dan musim'], ['bayar', 'Pembayaran'], ['tamu', 'Layanan tamu'], ['qr', 'QR dan NFC meja'], ['log', 'Log aktivitas']] as const
-type Tab = typeof TABS[number][0]
+type Topic = 'profil' | 'fitur' | 'meja' | 'qr' | 'bayar' | 'struk' | 'jam' | 'tamu' | 'tv' | 'skor' | 'log'
+interface Card { to: string, label: string, note: string, icon: string, now?: string, warn?: boolean }
+
+/** Nama tab lama, supaya tautan yang sudah tersimpan tetap terbuka. */
+const OLD_TABS: Record<string, Topic> = { venue: 'profil', usaha: 'struk' }
 
 function quarterKey(ms: number): string {
   const d = new Date(ms + 7 * 3600e3)
@@ -29,13 +33,70 @@ const prevSeason = (() => {
 
 const route = useRoute()
 const { post } = useApi()
-const tab = ref<Tab>((TABS.find(t => t[0] === route.query.tab)?.[0]) ?? 'venue')
+const err = ref('')
 const { data: s, reload: reloadSettings } = usePoll<Record<string, string>>('/pos/settings', 0)
+
+const topic = (id: Topic, label: string, note: string, icon: string, o: Partial<Card> = {}): Card => ({ to: `/pos/pengaturan?tab=${id}`, label, note, icon, ...o })
+/** Halaman depan: satu kartu per hal yang bisa diatur, dengan isinya saat ini. */
+const groups = computed<{ title: string, tone: string, cards: Card[] }[]>(() => {
+  const v = s.value ?? {}
+  return [
+    {
+      title: 'Tempat usaha',
+      tone: 'bg-felt text-tile',
+      cards: [
+        topic('profil', 'Nama, alamat & logo', 'Yang dilihat tamu di HP, struk, dan TV', 'i-lucide-store', v.venue_address && v.venue_whatsapp ? { now: v.venue_name } : { now: 'Alamat atau WhatsApp belum diisi', warn: true }),
+        topic('meja', 'Meja & denah', 'Tambah meja dan atur letaknya', 'i-lucide-grid-2x2'),
+        topic('qr', 'Cetak QR meja', 'Ditempel di meja untuk discan tamu', 'i-lucide-qr-code'),
+        topic('jam', 'Jam buka & pajak', 'Kapan hari berganti dan persen pajak', 'i-lucide-clock', { now: `Hari berganti jam ${String(v.day_cutoff ?? 4).padStart(2, '0')}.00` }),
+      ],
+    },
+    {
+      title: 'Uang & kasir',
+      tone: 'bg-gold text-ink',
+      cards: [
+        topic('bayar', 'QRIS & potongan bank', 'Gambar QRIS, biaya bank, dan uang muka', 'i-lucide-wallet', v.qris_image ? { now: 'Gambar QRIS terpasang' } : { now: 'Gambar QRIS belum dipasang', warn: true }),
+        topic('struk', 'Struk & printer', 'Tulisan struk dan ukuran kertas', 'i-lucide-printer', { now: `Kertas ${v.receipt_width ?? 58} mm` }),
+        { to: '/pos/harga', label: 'Harga & paket', note: 'Tarif meja, happy hour, hari libur', icon: 'i-lucide-tag' },
+        topic('fitur', 'Menu yang tampil', 'Nyalakan atau sembunyikan menu kasir', 'i-lucide-toggle-right'),
+      ],
+    },
+    {
+      title: 'Tamu & permainan',
+      tone: 'bg-blue-dot text-white',
+      cards: [
+        topic('tamu', 'Yang boleh dilakukan tamu', 'Mulai meja dan pesan dari HP sendiri', 'i-lucide-smartphone', { now: `Mulai meja sendiri: ${Number(v.guest_start) === 1 ? 'boleh' : 'tidak'}` }),
+        topic('tv', 'Papan TV', 'Seberapa cepat tampilan TV berganti', 'i-lucide-tv', { now: `Berganti tiap ${v.tv_seconds ?? 15} detik` }),
+        topic('skor', 'Aturan main & juara', 'Cara hitung skor dan hadiah musim', 'i-lucide-trophy', { now: RULESETS[v.game_ruleset ?? '']?.name }),
+        { to: '/pos/loyalty', label: 'Poin, hadiah & voucher', note: 'Bonus deposit, poin, dan tingkat member', icon: 'i-lucide-gift' },
+      ],
+    },
+    {
+      title: 'Staf & keamanan',
+      tone: 'bg-cinnabar text-white',
+      cards: [
+        { to: '/pos/staf', label: 'Akun staf', note: 'Tambah kasir, ganti password, PIN', icon: 'i-lucide-user-cog' },
+        topic('log', 'Riwayat aktivitas', 'Siapa melakukan apa, dan kapan', 'i-lucide-history'),
+      ],
+    },
+  ]
+})
+const cards = computed(() => groups.value.flatMap(g => g.cards))
+const current = computed(() => {
+  const q = String(route.query.tab ?? '')
+  return q ? cards.value.find(c => c.to === `/pos/pengaturan?tab=${OLD_TABS[q] ?? q}`) : undefined
+})
+const tab = computed(() => (current.value?.to.split('tab=')[1] ?? '') as Topic | '')
+watch(tab, () => {
+  err.value = ''
+})
+const HOURS = Array.from({ length: 13 }, (_, h) => [h, `Jam ${String(h).padStart(2, '0')}.00`] as const)
+const RULES = Object.entries(RULESETS).map(([k, r]) => [k, r.name] as const)
+
 const { data: board } = usePoll<{ tables: { id: number, name: string, code: string }[] }>(() => (tab.value === 'qr' ? '/pos/tables' : ''), 0)
 const { data: admin, reload: reloadAdmin } = usePoll<{ tables: VenueTable[], types: TableType[] }>(() => (tab.value === 'meja' ? '/pos/tables/admin' : ''), 0)
 const { data: audit } = usePoll<AuditRow[]>(() => (tab.value === 'log' ? '/pos/audit' : ''), 0)
 
-const err = ref('')
 async function act(fn: () => Promise<unknown>): Promise<boolean> {
   err.value = ''
   try {
@@ -119,22 +180,81 @@ const printAll = () => window.print()
 
 <template>
   <div v-if="s">
-    <KitTitle>Pengaturan</KitTitle>
-    <KitTabs
-      v-model="tab"
-      :items="TABS"
-    />
+    <template v-if="!tab">
+      <KitTitle sub="Pilih yang mau diubah.">
+        Pengaturan
+      </KitTitle>
+      <section
+        v-for="g in groups"
+        :key="g.title"
+        class="mb-6"
+      >
+        <h2
+          class="mb-3 inline-block rounded-full px-4 py-1 text-lg font-bold"
+          :class="g.tone"
+        >
+          {{ g.title }}
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3">
+          <NuxtLink
+            v-for="c in g.cards"
+            :key="c.to"
+            :to="c.to"
+            class="flex items-start gap-3 rounded-2xl border-2 border-line bg-white p-4 hover:border-felt"
+          >
+            <span
+              class="grid size-12 shrink-0 place-items-center rounded-xl"
+              :class="g.tone"
+            >
+              <UIcon
+                :name="c.icon"
+                class="size-6"
+              />
+            </span>
+            <span class="min-w-0">
+              <b class="block text-lg leading-tight">{{ c.label }}</b>
+              <span class="mt-1 block text-sm text-ink/75">{{ c.note }}</span>
+              <span
+                v-if="c.now"
+                class="mt-2 inline-block rounded-lg px-2 py-1 text-sm font-semibold"
+                :class="c.warn ? 'bg-gold text-ink' : 'bg-jade/15 text-jade-deep'"
+              >{{ c.now }}</span>
+            </span>
+          </NuxtLink>
+        </div>
+      </section>
+    </template>
+    <template v-else>
+      <NuxtLink
+        to="/pos/pengaturan"
+        class="btn btn-soft mb-3 print:hidden"
+      >
+        <UIcon
+          name="i-lucide-arrow-left"
+          class="size-5"
+        /> Semua pengaturan
+      </NuxtLink>
+      <KitTitle :sub="current?.note">
+        {{ current?.label }}
+      </KitTitle>
+    </template>
     <KitErr :msg="err" />
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <template v-if="tab === 'venue'">
+      <template v-if="tab === 'profil'">
         <PosSettingsForm
-          title="Identitas venue"
+          title="Nama dan alamat"
+          icon="i-lucide-store"
+          tone="green"
           :s="s"
-          :fields="[['venue_name', 'Nama venue', 'text'], ['venue_tagline', 'Kalimat singkat di halaman tamu', 'text'], ['venue_address', 'Alamat', 'text'], ['venue_whatsapp', 'WhatsApp venue', 'text', 'Untuk tombol hubungi di halaman tamu dan reservasi.']]"
+          :fields="[['venue_name', 'Nama tempat', 'text'], ['venue_tagline', 'Kalimat singkat di bawah nama', 'text'], ['venue_address', 'Alamat', 'text'], ['venue_whatsapp', 'Nomor WhatsApp', 'text', 'Tamu menekan tombol hubungi untuk chat ke nomor ini.']]"
           note="Muncul di halaman pemain, papan TV, struk, dan halaman acara."
           @saved="reloadSettings"
         />
-        <KitPanel title="Logo">
+        <KitPanel
+          title="Logo"
+          icon="i-lucide-image"
+          tone="gold"
+        >
           <div class="flex flex-wrap items-center gap-4">
             <span class="size-28 rounded-2xl bg-festive grid place-items-center p-2">
               <img
@@ -151,7 +271,7 @@ const printAll = () => window.print()
                 class="block w-full"
                 @change="shrink($event, 512, false, 'image/webp', 0.9, u => logo = u)"
               >
-              <p class="text-xs mt-1 text-ink/60">
+              <p class="text-sm mt-1 text-ink/60">
                 Logo Huhuhaha Mahjong House sudah terpasang. Unggah hanya kalau ingin mengganti. Pakai PNG dengan latar transparan.
               </p>
             </div>
@@ -173,6 +293,9 @@ const printAll = () => window.print()
             </button>
           </div>
         </KitPanel>
+      </template>
+
+      <template v-if="tab === 'fitur'">
         <PosFeatureSettings
           :value="s.features_off"
           @saved="reloadSettings"
@@ -183,24 +306,42 @@ const printAll = () => window.print()
         />
       </template>
 
-      <template v-if="tab === 'usaha'">
-        <PosSettingsForm
-          title="Struk dan printer"
-          :s="s"
-          :fields="[['receipt_footer', 'Tulisan bawah struk', 'text'], ['receipt_width', 'Lebar kertas (58 atau 80 mm)'], ['receipt_copies', 'Jumlah salinan struk'], ['print_kitchen', 'Cetak tiket dapur (1 ya, 0 tidak)']]"
-          note="Printer thermal Bluetooth atau USB dicetak lewat dialog cetak browser. Pilih ukuran kertas yang sama dengan lebar di atas."
-          @saved="reloadSettings"
-        />
-        <PosSettingsForm
-          title="Jam usaha dan pajak"
-          :s="s"
-          :fields="[['day_cutoff', 'Pergantian hari usaha (jam)', 'num', 'Isi 4 berarti transaksi jam 01.00 masih masuk hari sebelumnya.'], ['open_hours', 'Lama buka per hari (jam)', 'num', 'Dipakai untuk menghitung persen pemakaian meja.'], ['tax_pct', 'Pajak daerah (%)', 'num', 'Isi 10 kalau sudah wajib PBJT. Biarkan 0 selama di bawah batas.']]"
-          @saved="reloadSettings"
-        />
-      </template>
+      <PosSettingsForm
+        v-if="tab === 'struk'"
+        title="Struk"
+        icon="i-lucide-printer"
+        tone="gold"
+        :s="s"
+        :fields="[
+          ['print_kitchen', 'Cetak kertas pesanan untuk dapur', 'switch', 'Pesanan dicetak juga untuk yang menyiapkannya.'],
+          ['receipt_footer', 'Tulisan di bawah struk', 'text'],
+          ['receipt_width', 'Ukuran kertas struk', { options: [[58, '58 mm (kecil)'], [80, '80 mm (besar)']] }, 'Lihat tulisan di bungkus kertas printer.'],
+          ['receipt_copies', 'Struk dicetak berapa lembar', { unit: 'lembar' }],
+        ]"
+        note="Saat mencetak, pilih ukuran kertas yang sama di jendela cetak."
+        @saved="reloadSettings"
+      />
+
+      <PosSettingsForm
+        v-if="tab === 'jam'"
+        title="Jam buka dan pajak"
+        icon="i-lucide-clock"
+        tone="green"
+        :s="s"
+        :fields="[
+          ['day_cutoff', 'Hari berganti pada', { options: HOURS }, 'Kalau dipilih jam 04.00, transaksi jam 1 malam masih masuk hari sebelumnya.'],
+          ['open_hours', 'Buka berapa jam sehari', { unit: 'jam' }, 'Untuk menghitung seberapa sering meja terpakai.'],
+          ['tax_pct', 'Pajak yang ditambahkan ke tagihan', { unit: '%' }, 'Biarkan 0 kalau belum wajib pajak daerah (PBJT). Isi 10 kalau sudah.'],
+        ]"
+        @saved="reloadSettings"
+      />
 
       <template v-if="tab === 'meja' && admin">
-        <KitPanel title="Daftar meja">
+        <KitPanel
+          title="Daftar meja"
+          icon="i-lucide-grid-2x2"
+          tone="green"
+        >
           <template #right>
             <button
               class="btn btn-main py-1.5"
@@ -212,30 +353,36 @@ const printAll = () => window.print()
               /> Tambah meja
             </button>
           </template>
-          <ul class="text-sm">
+          <ul>
             <li
               v-for="t in admin.tables"
               :key="t.id"
-              class="flex justify-between py-1.5 border-t border-pos first:border-0"
+              class="flex flex-wrap items-center justify-between gap-x-3 rounded-lg px-2 py-2 odd:bg-pos"
             >
               <span :class="isActive(t) ? '' : 'line-through opacity-60'"><b>{{ t.name }}</b>, {{ typeName(t.type_id) }}</span>
               <span class="flex gap-3">
                 <button
-                  class="underline"
+                  type="button"
+                  class="min-h-9 font-semibold text-felt underline"
                   @click="moving = t"
                 >Atur di denah</button>
                 <button
-                  class="underline"
+                  type="button"
+                  class="min-h-9 font-semibold text-felt underline"
                   @click="edit = { ...t }"
                 >Ubah</button>
               </span>
             </li>
           </ul>
-          <p class="text-xs mt-2">
+          <p class="text-sm mt-2">
             Tarif diatur per jenis meja di menu Harga &amp; paket.
           </p>
         </KitPanel>
-        <KitPanel title="Denah">
+        <KitPanel
+          title="Denah"
+          icon="i-lucide-map"
+          tone="gold"
+        >
           <p class="text-sm mb-2">
             {{ moving ? `Klik kotak untuk menaruh ${moving.name}.` : 'Pilih "Atur di denah" lalu klik kotak tujuan. Denah dipakai di halaman Meja.' }}
           </p>
@@ -256,13 +403,24 @@ const printAll = () => window.print()
 
       <template v-if="tab === 'skor'">
         <PosSettingsForm
-          title="Aturan skor permainan"
+          title="Aturan main"
+          icon="i-lucide-dices"
+          tone="blue"
           :s="s"
-          :fields="[['game_ruleset', 'Aturan utama (orama108, orama108_pemula, hk18, chicken, manual)', 'text'], ['big_hand_faan', 'Hand besar ditahan mulai (poin)', 'num', 'Dicatat pemain dari HP, perlu disetujui staf.'], ['min_games_season', 'Minimal game untuk juara musim'], ['beginner_max', 'Batas game kategori pemula'], ['check_min_hands', 'Cek pola: minimal hand 30 hari'], ['check_win_pct', 'Cek pola: tingkat menang (%)']]"
-          note="Skor hanya untuk peringkat. Tidak terhubung ke deposit, poin belanja, atau uang."
+          :fields="[
+            ['game_ruleset', 'Aturan utama', { options: RULES }],
+            ['big_hand_faan', 'Skor besar dicek staf mulai', { unit: 'poin' }, 'Kemenangan sebesar ini baru dihitung setelah disetujui staf.'],
+            ['min_games_season', 'Minimal main untuk jadi juara musim', { unit: 'game' }],
+            ['beginner_max', 'Masih disebut pemula sampai', { unit: 'game' }],
+          ]"
+          note="Skor hanya untuk peringkat. Tidak ada hubungannya dengan uang, deposit, atau poin belanja."
           @saved="reloadSettings"
         />
-        <KitPanel title="Hadiah juara musim">
+        <KitPanel
+          title="Hadiah juara musim"
+          icon="i-lucide-trophy"
+          tone="gold"
+        >
           <PosSettingsForm
             title=""
             :s="s"
@@ -285,10 +443,26 @@ const printAll = () => window.print()
             </p>
           </div>
         </KitPanel>
+        <PosSettingsForm
+          title="Tanda kemenangan tidak wajar"
+          icon="i-lucide-shield-alert"
+          tone="red"
+          :s="s"
+          :fields="[
+            ['check_min_hands', 'Diperiksa setelah main', { unit: 'hand' }, 'Dihitung dari 30 hari terakhir.'],
+            ['check_win_pct', 'Ditandai kalau menang mulai dari', { unit: '%' }],
+          ]"
+          note="Pemain yang ditandai muncul di Laporan & keuangan, bagian Perlu dicek."
+          @saved="reloadSettings"
+        />
       </template>
 
       <template v-if="tab === 'bayar'">
-        <KitPanel title="Gambar QRIS">
+        <KitPanel
+          title="Gambar QRIS"
+          icon="i-lucide-qr-code"
+          tone="green"
+        >
           <img
             v-if="qris"
             :src="qris"
@@ -302,7 +476,7 @@ const printAll = () => window.print()
             class="text-sm block w-full"
             @change="shrink($event, 600, true, 'image/jpeg', 0.85, u => qris = u)"
           >
-          <p class="text-xs mt-2">
+          <p class="text-sm mt-2">
             Ditampilkan di layar kasir saat tamu memilih bayar QRIS.
           </p>
           <button
@@ -314,30 +488,79 @@ const printAll = () => window.print()
           </button>
         </KitPanel>
         <PosSettingsForm
-          title="Potongan bank"
+          title="Potongan bank dan uang muka"
+          icon="i-lucide-landmark"
+          tone="gold"
           :s="s"
-          :fields="[['qris_mdr_pct', 'Potongan QRIS (%)'], ['qris_mdr_free_upto', 'QRIS gratis sampai nilai', 'rp'], ['edc_fee_pct', 'Potongan kartu EDC (%)'], ['reserve_dp', 'DP reservasi standar', 'rp']]"
+          :fields="[
+            ['qris_mdr_pct', 'Bank memotong QRIS', { unit: '%' }],
+            ['qris_mdr_free_upto', 'QRIS tanpa potongan sampai', 'rp'],
+            ['edc_fee_pct', 'Bank memotong kartu (mesin EDC)', { unit: '%' }],
+            ['reserve_dp', 'Uang muka (DP) reservasi', 'rp'],
+          ]"
           note="Aturan Bank Indonesia untuk usaha mikro: 0% sampai Rp500.000, 0,3% di atasnya. Cek lagi ke bank penerbit QRIS Anda."
           @saved="reloadSettings"
         />
       </template>
 
-      <PosSettingsForm
-        v-if="tab === 'tamu'"
-        title="Layanan dari HP tamu"
-        :s="s"
-        :fields="[['guest_start', 'Pemain bisa memulai meja sendiri dari QR (1 ya, 0 tidak)'], ['guest_order', 'Tamu bisa pesan dari HP (1 ya, 0 tidak)'], ['kitchen_late_min', 'Pesanan dianggap terlambat setelah (menit)'], ['queue_public', 'Tampilkan antrian di halaman publik (1 ya, 0 tidak)'], ['alarm_min', 'Alarm meja sebelum waktu habis (menit)'], ['tv_seconds', 'Papan TV berganti setiap (detik, 5 sampai 120)']]"
-        note="Pesanan dari HP masuk sebagai menunggu konfirmasi. Stok baru dipotong setelah staf menerima."
-        @saved="reloadSettings"
-      />
+      <template v-if="tab === 'tamu'">
+        <PosSettingsForm
+          title="Dari HP tamu"
+          icon="i-lucide-smartphone"
+          tone="blue"
+          :s="s"
+          :fields="[
+            ['guest_start', 'Pemain boleh mulai meja sendiri', 'switch', 'Lewat scan QR di meja.'],
+            ['guest_order', 'Tamu boleh pesan dari HP', 'switch', 'Staf tetap harus menekan Terima dulu.'],
+            ['queue_public', 'Tampilkan antrian di halaman umum', 'switch', 'Tamu bisa melihat antrian dari rumah.'],
+          ]"
+          note="Perubahan di sini langsung tersimpan."
+          @saved="reloadSettings"
+        />
+        <PosSettingsForm
+          title="Peringatan untuk staf"
+          icon="i-lucide-bell-ring"
+          tone="gold"
+          :s="s"
+          :fields="[
+            ['alarm_min', 'Ingatkan sebelum waktu meja habis', { unit: 'menit' }],
+            ['kitchen_late_min', 'Pesanan disebut terlambat setelah', { unit: 'menit' }],
+          ]"
+          @saved="reloadSettings"
+        />
+      </template>
+
+      <template v-if="tab === 'tv'">
+        <PosSettingsForm
+          title="Papan TV"
+          icon="i-lucide-tv"
+          tone="blue"
+          :s="s"
+          :fields="[['tv_seconds', 'Tampilan berganti setiap', { unit: 'detik' }, 'Antara 5 sampai 120 detik.']]"
+          @saved="reloadSettings"
+        />
+        <KitPanel
+          title="Cara memasang"
+          icon="i-lucide-circle-help"
+          tone="green"
+        >
+          <ol class="list-decimal space-y-1 pl-5">
+            <li>Buka halaman kasir di perangkat yang tersambung ke TV.</li>
+            <li>Tekan Papan TV di menu samping.</li>
+            <li>Jadikan layar penuh.</li>
+          </ol>
+        </KitPanel>
+      </template>
 
       <KitPanel
         v-if="tab === 'qr'"
-        title="QR dan NFC meja"
+        title="QR tiap meja"
+        icon="i-lucide-qr-code"
+        tone="green"
         class="lg:col-span-2"
       >
         <p class="text-sm mb-2 print:hidden">
-          Stiker NFC di meja berisi alamat yang sama dengan QR. Tulis dengan aplikasi NFC Tools.
+          Cetak, gunting, lalu tempel satu di tiap meja. Punya stiker NFC? Isi dengan alamat di bawah QR memakai aplikasi NFC Tools.
         </p>
         <button
           class="btn btn-soft mb-3 print:hidden"
@@ -375,19 +598,21 @@ const printAll = () => window.print()
       <KitPanel
         v-if="tab === 'log'"
         title="200 aktivitas terakhir"
+        icon="i-lucide-history"
+        tone="red"
         class="lg:col-span-2"
       >
         <p class="text-sm mb-2">
           Semua tindakan sensitif tercatat dan tidak bisa dihapus dari layar ini: diskon, pembatalan, pengembalian dana, koreksi poin, buka kembali hari.
         </p>
-        <ul class="text-sm">
+        <ul>
           <li
             v-for="a in audit"
             :key="a.id"
-            class="flex justify-between gap-3 py-1.5 border-t border-pos first:border-0"
+            class="flex flex-wrap justify-between gap-x-3 rounded-lg px-2 py-2 odd:bg-pos"
           >
             <span><b>{{ AUDIT[a.action] || a.action }}</b> {{ a.detail }}</span>
-            <span class="shrink-0 text-xs">{{ tanggal(a.occurred_at) }} {{ jam(a.occurred_at) }}, {{ a.staff_name || 'tamu' }}</span>
+            <span class="text-sm">{{ tanggal(a.occurred_at) }} {{ jam(a.occurred_at) }}, {{ a.staff_name || 'tamu' }}</span>
           </li>
         </ul>
       </KitPanel>

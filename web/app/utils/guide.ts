@@ -32,13 +32,14 @@ export const GUIDE: GuideTopic[] = [
     id: 'persiapan', group: 'Mulai dari sini', title: 'Persiapan sebelum buka pertama kali', icon: 'i-lucide-rocket', roles: OWNER, to: '/pos', match: '/pos',
     intro: 'Dikerjakan sekali oleh pemilik. Beranda juga menampilkan daftar langkah yang belum selesai.',
     steps: [
-      'Pengaturan, tab Tampilan venue: isi nama, alamat, WhatsApp, dan logo. Matikan fitur yang belum dipakai.',
-      'Pengaturan, tab Meja dan denah: tambah meja dan pilih jenisnya.',
+      'Pengaturan, Nama, alamat & logo: isi nama, alamat, WhatsApp, dan logo.',
+      'Pengaturan, Menu yang tampil: matikan fitur yang belum dipakai.',
+      'Pengaturan, Meja & denah: tambah meja dan pilih jenisnya.',
       'Harga & paket: isi tarif per jam tiap jenis meja, aturan hitung sewa, dan paket.',
-      'Pengaturan, tab Pembayaran: pasang gambar QRIS.',
-      'Pengaturan, tab QR dan NFC meja: tekan Cetak semua QR, lalu tempel satu di tiap meja.',
+      'Pengaturan, QRIS & potongan bank: pasang gambar QRIS.',
+      'Pengaturan, Cetak QR meja: tekan Cetak semua QR, lalu tempel satu di tiap meja.',
       'Staf: buat akun untuk tiap kasir dan staf lantai.',
-      'Pembukuan, tab Catat transaksi: catat modal awal lewat Setor modal.',
+      'Laporan & keuangan, Catat biaya: catat modal awal lewat Setor modal.',
     ],
   },
   {
@@ -64,7 +65,7 @@ export const GUIDE: GuideTopic[] = [
     notes: [
       'Pemilik: semua menu. Kasir: meja, pembayaran, member, laporan. Staf lantai: meja, skor, dan antrian, tanpa menerima uang.',
       'Staf masuk lagi tiap 16 jam.',
-      'Lupa password: pemilik menggantinya di menu Staf.',
+      'Lupa password: pemilik menggantinya di Pengaturan & staf, bagian Staf.',
     ],
   },
 
@@ -209,42 +210,44 @@ export const GUIDE: GuideTopic[] = [
     ],
   },
 
-  // Uang & laporan
+  // Uang
   {
-    id: 'laporan', group: 'Uang & laporan', title: 'Laporan penjualan', icon: 'i-lucide-bar-chart-3', roles: MONEY, to: '/pos/laporan',
+    id: 'laporan', group: 'Uang', title: 'Melihat penjualan', icon: 'i-lucide-bar-chart-3', roles: MONEY, to: '/pos/laporan',
     intro: 'Omzet, cara bayar, jam ramai, dan pemakaian meja.',
     steps: [
+      'Buka Laporan & keuangan, bagian Penjualan.',
       'Pilih hari, rentang tanggal, atau satu bulan di bagian atas.',
       'Lihat Rincian omzet untuk asal uangnya, dan Cara bayar untuk dicocokkan dengan bank.',
       'Peta jam ramai menunjukkan jam sepi yang cocok untuk happy hour.',
     ],
   },
   {
-    id: 'biaya', group: 'Uang & laporan', title: 'Catat pengeluaran', icon: 'i-lucide-receipt', roles: MONEY, to: '/pos/pembukuan',
+    id: 'biaya', group: 'Uang', title: 'Catat pengeluaran', icon: 'i-lucide-receipt', roles: MONEY, to: '/pos/laporan?bagian=catat',
     intro: 'Tiap kali uang usaha keluar, misalnya listrik, gaji, atau sabun.',
     steps: [
-      'Buka Pembukuan atau Catat biaya, tab Catat transaksi.',
-      'Pilih jenisnya, akun biaya, jumlah, dan dibayar dari mana.',
+      'Buka Laporan & keuangan, lalu tekan Catat biaya.',
+      'Pilih jenisnya, untuk biaya apa, jumlah, dan dibayar dari mana.',
       'Tulis keterangan yang jelas, lalu tekan Simpan transaksi.',
     ],
     notes: ['Simpan nota aslinya.', 'Salah catat dibetulkan pemilik lewat Jurnal manual, tidak bisa dihapus.'],
   },
   {
-    id: 'pembukuan', group: 'Uang & laporan', title: 'Membaca pembukuan', icon: 'i-lucide-book-open', roles: OWNER, to: '/pos/pembukuan',
+    id: 'pembukuan', group: 'Uang', title: 'Untung rugi dan pembukuan', icon: 'i-lucide-book-open', roles: OWNER, to: '/pos/laporan?bagian=untung',
     intro: 'Penjualan dan deposit tercatat otomatis. Pemilik tinggal mencatat biaya dan membaca hasilnya.',
     steps: [
-      'Laba rugi: untung atau rugi dalam satu periode.',
-      'Neraca: harta, utang, dan modal pada satu tanggal.',
-      'Arus kas: uang tunai dan bank yang masuk dan keluar.',
-      'Jurnal dan Buku besar: rincian tiap catatan. Tombol CSV untuk diolah di Excel.',
+      'Buka Laporan & keuangan, lalu pilih bulannya.',
+      'Untung rugi: kotak hijau berarti untung, merah berarti rugi.',
+      'Uang masuk & keluar: isi laci dan bank di awal, yang masuk, yang keluar, dan sisanya.',
+      'Untuk akuntan: neraca, jurnal, buku besar, dan daftar akun.',
+      'Tekan Unduh Excel (CSV) kalau mau diolah sendiri.',
     ],
-    notes: ['Laba terlihat lebih besar dari aslinya kalau gaji, sewa, dan listrik belum dicatat.'],
+    notes: ['Untung terlihat lebih besar dari aslinya kalau gaji, sewa, dan listrik belum dicatat.'],
   },
   {
-    id: 'cek', group: 'Uang & laporan', title: 'Perlu dicek', icon: 'i-lucide-shield-alert', roles: OWNER, to: '/pos/cek', feature: 'cek',
+    id: 'cek', group: 'Uang', title: 'Perlu dicek', icon: 'i-lucide-shield-alert', roles: OWNER, to: '/pos/cek', feature: 'cek',
     intro: 'Daftar hal yang tidak biasa: diskon besar, pembatalan, dan selisih kas.',
     steps: [
-      'Buka tiap hari atau tiap minggu.',
+      'Buka Laporan & keuangan, lalu tekan Perlu dicek di atas. Cukup tiap hari atau tiap minggu.',
       'Tanyakan ke staf yang namanya tercatat kalau ada yang janggal.',
       'Untuk pola skor yang janggal, pilih Wajar, abaikan atau Keluarkan dari peringkat.',
     ],
@@ -278,7 +281,7 @@ export const GUIDE: GuideTopic[] = [
     intro: 'Makanan dari warung sekitar yang dijual lewat kasir.',
     steps: [
       'Tekan Tambah tetangga, isi nama dan komisi untuk venue.',
-      'Tambahkan makanannya di Menu & stok, tab Makanan tetangga.',
+      'Tambahkan makanannya di Harga & menu, bagian Menu & stok, tab Makanan tetangga.',
       'Saat menyetor uangnya, tekan Catat setor.',
     ],
   },
@@ -302,13 +305,13 @@ export const GUIDE: GuideTopic[] = [
   },
   {
     id: 'pengaturan', group: 'Atur venue', title: 'Pengaturan', icon: 'i-lucide-settings', roles: OWNER, to: '/pos/pengaturan',
-    intro: 'Identitas venue, meja, struk, QRIS, dan layanan dari HP tamu.',
+    intro: 'Semua yang bisa diatur ada di satu halaman kartu. Tekan kartunya, ubah, lalu simpan.',
     steps: [
-      'Tampilan venue: nama, logo, fitur yang dipakai, dan menu bawah di HP.',
-      'Jam dan struk: jam pergantian hari, pajak, dan ukuran kertas struk.',
-      'Skor dan musim: aturan skor dan juara musim.',
-      'Layanan tamu: boleh mulai meja sendiri atau tidak, dan kecepatan ganti papan TV.',
-      'Log aktivitas: 200 tindakan terakhir dan siapa yang melakukannya.',
+      'Tempat usaha: nama, alamat, logo, meja, QR, jam buka, dan pajak.',
+      'Uang & kasir: QRIS, struk, harga, dan menu yang tampil.',
+      'Tamu & permainan: yang boleh dilakukan tamu, papan TV, aturan main, dan hadiah.',
+      'Staf & keamanan: akun staf dan riwayat siapa melakukan apa.',
+      'Tombol Nyala atau Mati langsung tersimpan. Isian lain perlu tombol Simpan.',
     ],
     notes: ['Papan TV: buka menu Papan TV di perangkat yang tersambung ke TV, lalu jadikan layar penuh.'],
   },
