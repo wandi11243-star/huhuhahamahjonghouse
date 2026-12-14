@@ -16,6 +16,8 @@ Route::prefix('play')->group(function (): void {
 
 Route::prefix('public')->group(function (): void {
     Route::get('queue', [QueueController::class, 'publicQueue']);
+    // Batas longgar: banyak HP di venue berbagi satu alamat Wi-Fi.
+    Route::get('home', [QueueController::class, 'home'])->middleware('throttle:120,1,public-home');
     Route::get('venue', [QueueController::class, 'venue']);
     Route::get('tv', [QueueController::class, 'tv']);
     Route::get('player/{nickname}', [QueueController::class, 'player']);

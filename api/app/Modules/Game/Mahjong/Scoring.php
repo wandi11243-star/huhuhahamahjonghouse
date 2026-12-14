@@ -54,27 +54,137 @@ final class Scoring
     ];
 
     /**
-     * Aturan main yang tersedia.
+     * Combo HK New 18 (id 101 ke atas, supaya tidak bentrok dengan combo ORAMA di hand lama).
+     * win: hanya sah untuk tarik sendiri (zimo) atau makan buangan (buang). seat: hanya untuk dealer / bukan dealer.
+     * Sumber: panduan aturan venue di huhu.tilerank.id (HK New 18 setengah pedas).
      *
-     * @var array<string, array{minFaan: int, hands: int, kong: array<string, int>|null, penalty: int}>
+     * @var array<int, array{name: string, v: int, x?: list<int>, win?: 'zimo'|'buang', seat?: 'dealer'|'other'}>
+     */
+    public const HK_COMBOS = [
+        101 => ['name' => 'Semua Chi', 'v' => 1],
+        102 => ['name' => 'Semua Pong', 'v' => 3],
+        103 => ['name' => 'Satu warna campur', 'v' => 3],
+        104 => ['name' => 'Satu warna', 'v' => 7, 'x' => [103]],
+        105 => ['name' => 'Semua 1, 9 + Angin/Naga', 'v' => 1],
+        106 => ['name' => 'Tiga Naga kecil', 'v' => 5, 'x' => [141, 142, 143]],
+        107 => ['name' => 'Tiga Naga besar', 'v' => 8, 'x' => [106, 141, 142, 143]],
+        108 => ['name' => 'Empat Angin kecil', 'v' => 10],
+        109 => ['name' => 'Tujuh pasang', 'v' => 4, 'x' => [124, 154]],
+        110 => ['name' => 'Semua Hijau', 'v' => 10, 'x' => [103, 104]],
+        111 => ['name' => 'Naga Giok', 'v' => 13, 'x' => [103, 104, 142]],
+        112 => ['name' => 'Naga Rubi', 'v' => 13, 'x' => [103, 104, 141]],
+        113 => ['name' => 'Naga Mutiara', 'v' => 13, 'x' => [103, 104, 143]],
+        114 => ['name' => 'Semua Angin & Naga', 'v' => 10, 'x' => [102]],
+        115 => ['name' => 'Semua 1 & 9', 'v' => 18, 'x' => [102, 139]],
+        116 => ['name' => 'Sembilan gerbang', 'v' => 15, 'x' => [124, 154]],
+        117 => ['name' => 'Empat Angin besar', 'v' => 15, 'x' => [108]],
+        118 => ['name' => 'Semua Kong', 'v' => 12],
+        119 => ['name' => 'Tiga belas yatim', 'v' => 13, 'x' => [124, 154]],
+        120 => ['name' => 'Semua Angka 2–8', 'v' => 1],
+        121 => ['name' => 'Kurang Satu Jenis', 'v' => 1],
+        122 => ['name' => 'Pasangan 2/5/8', 'v' => 1],
+        123 => ['name' => 'Tunggu Satu Ubin', 'v' => 1],
+        124 => ['name' => 'Tertutup & Tarik Sendiri', 'v' => 3, 'x' => [153, 154], 'win' => 'zimo'],
+        125 => ['name' => 'Lima Jenis Lengkap', 'v' => 1],
+        126 => ['name' => 'Chi Kembar', 'v' => 1],
+        127 => ['name' => 'Empat Jadi Satu', 'v' => 1],
+        128 => ['name' => 'Chi 1-2-3 & 7-8-9', 'v' => 1],
+        129 => ['name' => 'Pong 1 & 9', 'v' => 1],
+        130 => ['name' => 'Semua dari Buangan', 'v' => 2, 'win' => 'buang'],
+        131 => ['name' => 'Tiga Pong Tertutup', 'v' => 2],
+        132 => ['name' => 'Tiga Pong Berurutan', 'v' => 2],
+        133 => ['name' => 'Naga Lurus 1–9', 'v' => 3, 'x' => [128]],
+        134 => ['name' => 'Chi Tiga Jenis', 'v' => 3],
+        135 => ['name' => 'Pong Tiga Jenis', 'v' => 3],
+        136 => ['name' => 'Empat Pong Berurutan', 'v' => 8, 'x' => [132]],
+        137 => ['name' => 'Dua Pasang Chi Kembar', 'v' => 10, 'x' => [126]],
+        138 => ['name' => '1, 9 atau Angin/Naga di Tiap Set', 'v' => 3],
+        139 => ['name' => '1 atau 9 di Tiap Set', 'v' => 5],
+        140 => ['name' => 'Semua Pong Tertutup', 'v' => 10, 'x' => [124, 154]],
+        141 => ['name' => 'Pong Naga Merah', 'v' => 1],
+        142 => ['name' => 'Pong Naga Hijau', 'v' => 1],
+        143 => ['name' => 'Pong Naga Putih', 'v' => 1],
+        144 => ['name' => 'Pong angin kursi', 'v' => 1],
+        145 => ['name' => 'Pong angin putaran', 'v' => 1],
+        146 => ['name' => 'Tanpa bunga', 'v' => 1],
+        147 => ['name' => 'Bunga sendiri', 'v' => 1],
+        148 => ['name' => 'Musim sendiri', 'v' => 1],
+        149 => ['name' => 'Satu set bunga', 'v' => 2, 'x' => [147]],
+        150 => ['name' => 'Satu set musim', 'v' => 2, 'x' => [148]],
+        151 => ['name' => 'Tujuh Bunga', 'v' => 3],
+        152 => ['name' => 'Semua 8 Bunga & Musim', 'v' => 8, 'x' => [147, 148, 149, 150]],
+        153 => ['name' => 'Tarik sendiri', 'v' => 1, 'win' => 'zimo'],
+        154 => ['name' => 'Semua di tangan', 'v' => 1],
+        155 => ['name' => 'Rampok kong', 'v' => 1, 'win' => 'buang'],
+        156 => ['name' => 'Ubin terakhir dinding', 'v' => 1],
+        157 => ['name' => 'Menang dari tangan awal', 'v' => 10, 'win' => 'zimo', 'seat' => 'dealer'],
+        158 => ['name' => 'Menang di giliran pertama', 'v' => 10, 'win' => 'buang', 'seat' => 'other'],
+        159 => ['name' => 'Menang buangan putaran pertama', 'v' => 10, 'x' => [158], 'win' => 'buang', 'seat' => 'other'],
+        160 => ['name' => 'Menang dari ganti kong', 'v' => 2, 'win' => 'zimo'],
+        161 => ['name' => 'Menang dari ganti bunga', 'v' => 1, 'win' => 'zimo'],
+        162 => ['name' => 'Kong dobel', 'v' => 5, 'x' => [160], 'win' => 'zimo'],
+    ];
+
+    /** Tarik sendiri di HK New 18, ditambahkan otomatis saat menang tarik sendiri. */
+    public const HK_SELF_DRAW = 153;
+
+    /** Poin setengah pedas per faan (indeks = faan, 0 sampai 13). */
+    public const HK_HALF_SPICY = [1, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384];
+
+    /**
+     * Aturan main yang tersedia. maxFaan 0 berarti tanpa batas.
+     *
+     * @var array<string, array{minFaan: int, maxFaan: int, hands: int, kong: array<string, int>|null, penalty: int}>
      */
     public const RULESETS = [
-        'orama108' => ['minFaan' => 5, 'hands' => 8, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5],
-        'chicken' => ['minFaan' => 0, 'hands' => 8, 'kong' => null, 'penalty' => 0],
-        'manual' => ['minFaan' => 0, 'hands' => 0, 'kong' => null, 'penalty' => 0],
+        'orama108' => ['minFaan' => 5, 'maxFaan' => 0, 'hands' => 8, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5],
+        'hk18' => ['minFaan' => 3, 'maxFaan' => 13, 'hands' => 4, 'kong' => null, 'penalty' => 0],
+        'chicken' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 8, 'kong' => null, 'penalty' => 0],
+        'manual' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 0, 'kong' => null, 'penalty' => 0],
     ];
 
     /**
+     * Daftar combo milik satu aturan.
+     *
+     * @return array<int, array{name: string, v: int, vj?: int, per?: bool, x?: list<int>, win?: 'zimo'|'buang', seat?: 'dealer'|'other'}>
+     */
+    public static function combosFor(string $rule): array
+    {
+        return $rule === 'hk18' ? self::HK_COMBOS : self::COMBOS;
+    }
+
+    /**
+     * Faan yang dipakai untuk skor: dipotong di batas aturan bila ada.
+     */
+    public static function capFaan(string $rule, int $faan): int
+    {
+        $max = self::RULESETS[$rule]['maxFaan'] ?? 0;
+
+        return $max > 0 ? min($faan, $max) : $faan;
+    }
+
+    /**
      * Perpindahan skor satu hand menang. Hasil: 4 angka, satu per kursi.
+     * $dealer hanya dipakai aturan yang melipatgandakan dealer (HK New 18).
      *
      * @return list<int>
      */
-    public static function handScores(string $rule, int $winner, ?int $from, int $faan, int $players = 4): array
+    public static function handScores(string $rule, int $winner, ?int $from, int $faan, int $players = 4, ?int $dealer = null): array
     {
         $out = [0, 0, 0, 0];
         $key = isset(self::RULESETS[$rule]) ? $rule : 'orama108';
 
-        if ($key === 'orama108') {
+        if ($key === 'hk18') {
+            $base = self::HK_HALF_SPICY[max(0, self::capFaan($key, $faan))];
+            for ($i = 0; $i < $players && $i < 4; $i++) {
+                if ($i === $winner) {
+                    continue;
+                }
+                $times = ($from !== null && $i === $from ? 2 : 1) * ($i === $dealer || $winner === $dealer ? 2 : 1);
+                $out[$i] = -$base * $times;
+                $out[$winner] += $base * $times;
+            }
+        } elseif ($key === 'orama108') {
             if ($from === null) {
                 $out[$winner] = 8 * $faan;
             } else {
@@ -137,15 +247,17 @@ final class Scoring
 
     /**
      * Hitung poin dari daftar kombinasi yang dipilih. $picks: id kombinasi => jumlah.
+     * Combo milik aturan lain diabaikan. Faan yang dikembalikan adalah jumlah mentah (batas dipasang lewat capFaan).
      *
      * @param  array<int, int>  $picks
      * @return array{lines: list<array{id: int, name: string, n: int, points: int}>, faan: int, dropped: list<int>}
      */
-    public static function scoreCombos(array $picks, int $jokers = 0): array
+    public static function scoreCombos(array $picks, int $jokers = 0, string $rule = 'orama108'): array
     {
+        $catalog = self::combosFor($rule);
         $ids = [];
         foreach ($picks as $id => $count) {
-            if ($count > 0 && isset(self::COMBOS[$id])) {
+            if ($count > 0 && isset($catalog[$id])) {
                 $ids[] = (int) $id;
             }
         }
@@ -153,7 +265,7 @@ final class Scoring
 
         $blocked = [];
         foreach ($ids as $id) {
-            foreach (self::COMBOS[$id]['x'] ?? [] as $x) {
+            foreach ($catalog[$id]['x'] ?? [] as $x) {
                 $blocked[$x] = true;
             }
         }
@@ -166,7 +278,7 @@ final class Scoring
 
                 continue;
             }
-            $combo = self::COMBOS[$id];
+            $combo = $catalog[$id];
             $unit = isset($combo['vj']) && $jokers > 0 ? $combo['vj'] : $combo['v'];
             $n = ($combo['per'] ?? false) ? $picks[$id] : 1;
             $lines[] = ['id' => $id, 'name' => $combo['name'], 'n' => $n, 'points' => $unit * $n];

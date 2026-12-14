@@ -141,7 +141,7 @@ const setScreen = (v: string | null) => router.replace({ query: v ? { layar: v }
       v-if="!screen"
       class="flex flex-wrap gap-2 mb-4"
     >
-      <div class="flex gap-1 rounded-xl bg-white p-1">
+      <div class="flex flex-wrap gap-1 rounded-xl bg-white p-1">
         <button
           v-for="[k, l, icon] in STATIONS"
           :key="k"
@@ -178,7 +178,7 @@ const setScreen = (v: string | null) => router.replace({ query: v ? { layar: v }
       <h2 class="text-xl font-extrabold mb-2">
         Pesanan dari HP tamu, perlu dikonfirmasi
       </h2>
-      <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
         <div
           v-for="k in waiting"
           :key="k.key"
@@ -232,7 +232,7 @@ const setScreen = (v: string | null) => router.replace({ query: v ? { layar: v }
       {{ scope === 'aktif' ? 'Tidak ada pesanan yang perlu dibuat.' : 'Belum ada pesanan selesai hari ini.' }}
     </KitEmpty>
     <div
-      class="grid gap-3"
+      class="grid grid-cols-1 gap-3"
       :class="screen ? 'sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4' : 'sm:grid-cols-2 xl:grid-cols-3'"
     >
       <article

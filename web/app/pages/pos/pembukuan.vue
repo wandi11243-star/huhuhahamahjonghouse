@@ -179,7 +179,7 @@ function print(): void {
     <!-- Catat transaksi -->
     <div
       v-if="tab === 'catat'"
-      class="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-4"
+      class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-4"
     >
       <KitPanel title="Jenis transaksi">
         <div class="space-y-2">
@@ -282,7 +282,7 @@ function print(): void {
     <!-- Laba rugi -->
     <div
       v-if="tab === 'labarugi' && pl"
-      class="grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-4"
+      class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-4"
     >
       <KitPanel :title="`Laba rugi ${pl.from} sampai ${pl.to}`">
         <h3 class="font-bold mt-1">
@@ -373,7 +373,7 @@ function print(): void {
         >
       </div>
       <template v-if="bs">
-        <div class="grid lg:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <KitPanel title="Aset">
             <KitRow
               v-for="r in bs.assets"
@@ -422,7 +422,7 @@ function print(): void {
             />
           </KitPanel>
         </div>
-        <div class="grid sm:grid-cols-2 gap-3 mt-4 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 text-sm">
           <p
             class="rounded-xl p-3"
             :class="bs.balanced ? 'bg-bamboo/15' : 'bg-red-dot/10'"
@@ -683,7 +683,7 @@ function print(): void {
           /> Tambah akun
         </button>
       </div>
-      <div class="grid lg:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <KitPanel
           v-for="(rows, t) in groups"
           :key="t"

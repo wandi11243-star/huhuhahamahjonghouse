@@ -29,6 +29,20 @@ class PublicBoard
     }
 
     /**
+     * Beranda tamu: jumlah meja kosong sekarang dan aturan yang dipakai. Hanya angka, tanpa nama atau tagihan.
+     *
+     * @return array{tables: int, free: int, rule: string}
+     */
+    public function home(): array
+    {
+        $tables = DB::table('venue_tables as t')->where('t.active', true);
+        $busy = (clone $tables)->whereExists(fn ($q) => $q->selectRaw('1')->from('table_sessions as ts')->whereColumn('ts.table_id', 't.id')->whereNull('ts.ended_at'))->count();
+        $total = $tables->count();
+
+        return ['tables' => $total, 'free' => $total - $busy, 'rule' => (string) $this->settings->get('game_ruleset', 'orama108')];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function tv(): array

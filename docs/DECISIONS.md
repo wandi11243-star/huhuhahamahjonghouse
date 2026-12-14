@@ -226,3 +226,29 @@ Hasil dan pengecualian lengkap ada di `docs/SECURITY.md`. Keputusan teknisnya:
 | Tidak diotomatiskan | `migrate`, `config:cache`, dan `route:cache` di server: dijalankan pemilik di Terminal cPanel (`docs/DEPLOY.md`). Alasan: FTP tidak bisa menjalankan artisan, dan migration produksi sebaiknya sengaja. |
 | `OWNER_SETUP_KEY` | Disarankan wajib di produksi: tanpa kunci, siapa pun yang membuka `/pos` lebih dulu setelah deploy bisa mendaftar sebagai pemilik. Sudah ada di kode, hanya perlu diisi di `.env`. |
 | `APP_KEY` | PIN di-HMAC dengan `APP_KEY`, jadi kunci produksi tidak boleh diganti setelah ada akun dan harus dicadangkan. Dicatat di `docs/DEPLOY.md` dan `docs/SECURITY.md`. |
+
+## Aturan HK New 18 ½ pedas (`hk18`)
+
+Sumber: panduan aturan venue di huhu.tilerank.id (aturan yang ditandai "Dipakai di Huhuhaha Mahjong House"), dibaca 11 Des 2026. Pemilik meminta mengikuti aturan itu.
+
+| Hal | Keputusan |
+| --- | --- |
+| Isi | Min 3 faan, maks 13 (lebih dari 13 dihitung 13). Poin setengah pedas 0–13 faan: 1, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384. 62 combo yang bisa dipilih (id 101–162), sama dengan daftar TileRank. "Tanpa pola (ayam)" 0 faan tidak dijadikan combo. |
+| Pembayaran | Tarik sendiri: tiap pemain lain 1×. Buangan: pembuang 2×, dua lainnya 1×. Dealer selalu bayar dan terima 2×. **Asumsi**: kelipatan dealer dikalikan dengan kelipatan pembuang (dealer yang membuang bayar 4×). Panduan TileRank tidak menyebut kasus ini, dan contohnya (5 faan: +96/−48/−24/−24) mengabaikan dealer. |
+| Pencatatan | Hanya mode pilih combo. Pembaca ubin otomatis tetap khusus ORAMA. Tarik sendiri (+1) ditambahkan otomatis saat zimo. Combo yang hanya sah untuk zimo/buangan atau dealer/non-dealer dibuang oleh server. |
+| Combo yang saling menggantikan | Hanya yang disebut panduan (mis. Satu warna menggantikan Satu warna campur, Tiga Naga menggantikan Pong Naga, Tertutup & Tarik Sendiri menggantikan Tarik sendiri + Semua di tangan, tangan yang selalu tertutup tidak dapat Semua di tangan). Yang tidak disebut boleh digabung; batas 13 faan membatasi dampaknya. |
+| Putaran | Satu putaran angin 4 hand, dealer pindah setiap hand (pola aplikasi yang sudah ada). Aturan HK "dealer bertahan saat menang/seri" tidak diterapkan. |
+| Tanpa kong/penalti poin | Kong sudah masuk faan tangan. Salah hu tidak punya penalti poin di aturan ini. |
+| Belum | "Menang 7 bunga" sebagai menang instan, varian HK klasik dan HK New 18 tanpa pangkat, dan pemeriksaan hand besar (`big_hand_faan` = 30 tidak pernah tercapai di HK yang maks 13). |
+
+## Pemain memulai meja sendiri dari QR (`guest_start`)
+
+Diminta pemilik 14 Des 2026. Versi lama mewajibkan kasir membuka meja.
+
+| Hal | Keputusan |
+| --- | --- |
+| Cara | Member yang sudah masuk menekan "Mulai meja dan duduk". Tidak otomatis saat scan, karena timer dan tagihan langsung jalan dan tarifnya harus terlihat dulu. |
+| Tagihan | Mode jam terbuka, atas nama member yang memulai. Kasir tetap bisa mengubah member, menghentikan waktu, dan menerima pembayaran. `started_by` dan `staff_id` kosong berarti dimulai pemain; jejaknya di log aktivitas (`meja_dimulai_pemain`). |
+| Pengaman | Kasir cukup membuka shift, tidak perlu membuka meja (permintaan pemilik). Ditolak bila belum ada shift terbuka, meja dipesan orang lain dalam 60 menit, dipakai game acara, atau member masih punya tagihan meja terbuka. QR tidak membuktikan orangnya ada di venue, jadi kasir melihat tanda "dimulai pemain" di kartu meja. |
+| Game sisa | Bila game rombongan lama lupa diselesaikan, game itu ditutup otomatis pada jam timernya berhenti. |
+| Matikan | Pengaturan, Layanan tamu: isi 0. |

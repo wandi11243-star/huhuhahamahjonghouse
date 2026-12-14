@@ -48,6 +48,7 @@ class StaffAuthController extends Controller
             'today' => $this->settings->today(),
             'venue' => $this->settings->get('venue_name'),
             'cutoff' => $this->settings->get('day_cutoff'),
+            'tabs' => $this->settings->get('pos_tabs'),
         ]);
     }
 

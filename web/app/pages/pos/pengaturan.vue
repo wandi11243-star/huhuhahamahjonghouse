@@ -125,7 +125,7 @@ const printAll = () => window.print()
       :items="TABS"
     />
     <KitErr :msg="err" />
-    <div class="grid lg:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <template v-if="tab === 'venue'">
         <PosSettingsForm
           title="Identitas venue"
@@ -135,7 +135,7 @@ const printAll = () => window.print()
           @saved="reloadSettings"
         />
         <KitPanel title="Logo">
-          <div class="flex items-center gap-4">
+          <div class="flex flex-wrap items-center gap-4">
             <span class="size-28 rounded-2xl bg-festive grid place-items-center p-2">
               <img
                 :src="logo || defaultLogo"
@@ -143,12 +143,12 @@ const printAll = () => window.print()
                 class="max-h-full max-w-full object-contain"
               >
             </span>
-            <div class="text-sm">
+            <div class="min-w-0 flex-1 basis-56 text-sm">
               <input
                 aria-label="Unggah logo"
                 type="file"
                 accept="image/*"
-                class="block"
+                class="block w-full"
                 @change="shrink($event, 512, false, 'image/webp', 0.9, u => logo = u)"
               >
               <p class="text-xs mt-1 text-ink/60">
@@ -173,6 +173,10 @@ const printAll = () => window.print()
             </button>
           </div>
         </KitPanel>
+        <PosTabSettings
+          :value="s.pos_tabs"
+          @saved="reloadSettings"
+        />
       </template>
 
       <template v-if="tab === 'usaha'">
@@ -291,7 +295,7 @@ const printAll = () => window.print()
             aria-label="Unggah gambar QRIS"
             type="file"
             accept="image/*"
-            class="text-sm block"
+            class="text-sm block w-full"
             @change="shrink($event, 600, true, 'image/jpeg', 0.85, u => qris = u)"
           >
           <p class="text-xs mt-2">
@@ -318,7 +322,7 @@ const printAll = () => window.print()
         v-if="tab === 'tamu'"
         title="Layanan dari HP tamu"
         :s="s"
-        :fields="[['guest_order', 'Tamu bisa pesan dari HP (1 ya, 0 tidak)'], ['kitchen_late_min', 'Pesanan dianggap terlambat setelah (menit)'], ['queue_public', 'Tampilkan antrian di halaman publik (1 ya, 0 tidak)'], ['alarm_min', 'Alarm meja sebelum waktu habis (menit)']]"
+        :fields="[['guest_start', 'Pemain bisa memulai meja sendiri dari QR (1 ya, 0 tidak)'], ['guest_order', 'Tamu bisa pesan dari HP (1 ya, 0 tidak)'], ['kitchen_late_min', 'Pesanan dianggap terlambat setelah (menit)'], ['queue_public', 'Tampilkan antrian di halaman publik (1 ya, 0 tidak)'], ['alarm_min', 'Alarm meja sebelum waktu habis (menit)']]"
         note="Pesanan dari HP masuk sebagai menunggu konfirmasi. Stok baru dipotong setelah staf menerima."
         @saved="reloadSettings"
       />

@@ -17,6 +17,7 @@ export interface StaffStatus {
   today: string
   venue: string | null
   cutoff: number | string | null
+  tabs?: string
 }
 
 export interface MemberMe {

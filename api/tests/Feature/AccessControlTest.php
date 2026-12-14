@@ -60,6 +60,7 @@ it('keeps the list of public endpoints explicit, so a new open endpoint is a con
         'GET /api/v1/play/table/{x}',
         'GET /api/v1/public/events',
         'GET /api/v1/public/events/{x}',
+        'GET /api/v1/public/home',
         'GET /api/v1/public/leaderboard',
         'GET /api/v1/public/player/{x}',
         'GET /api/v1/public/queue',

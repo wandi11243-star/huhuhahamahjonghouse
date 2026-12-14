@@ -131,7 +131,7 @@ const show = (eid: number | null) => router.push({ query: eid ? { id: eid } : {}
           </button>
         </template>
       </KitEmpty>
-      <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
         <button
           v-for="x in list ?? []"
           :key="x.id"
@@ -244,7 +244,7 @@ const show = (eid: number | null) => router.push({ query: eid ? { id: eid } : {}
         </button>
         <span class="text-sm text-ink/70 ml-auto">{{ e.counts.hadir }} hadir dari {{ e.counts.daftar }} terdaftar. Undian butuh pemain hadir kelipatan 4 dan {{ Math.max(1, Math.ceil(e.counts.hadir / 4)) }} meja.</span>
       </section>
-      <div class="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
         <div class="space-y-4">
           <KitPanel
             v-if="e.standing.length"
@@ -279,7 +279,7 @@ const show = (eid: number | null) => router.push({ query: eid ? { id: eid } : {}
                 {{ live?.number === r.number ? 'Berjalan' : 'Selesai' }}
               </KitPill>
             </template>
-            <div class="grid sm:grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <NuxtLink
                 v-for="t in r.tables"
                 :key="t.id"

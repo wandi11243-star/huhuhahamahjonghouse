@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { evaluateTiles, handScores, instantHand, questionsFor, scoreCombos } from '~/utils/mahjong'
+import { capFaan, effectivePicks, evaluateTiles, handScores, instantHand, questionsFor, scoreCombos } from '~/utils/mahjong'
 import type { ComboScore, Picks } from '~/utils/mahjong'
 import type { GameView, HandInput } from '~/types/game'
 
@@ -14,7 +14,11 @@ const step = ref(1)
 const winner = ref<number | null>(null)
 const selfDrawn = ref<boolean | null>(null)
 const from = ref<number | null>(null)
-const mode = ref<'tiles' | 'combos'>('tiles')
+/** HK New 18 dicatat dengan memilih combo (mesin baca ubin hanya untuk ORAMA). */
+const isHk = computed(() => props.game.ruleset === 'hk18')
+const unit = computed(() => (isHk.value ? 'faan' : 'poin'))
+const dealer = computed(() => props.game.position.dealer)
+const mode = ref<'tiles' | 'combos'>(props.game.ruleset === 'hk18' ? 'combos' : 'tiles')
 const tiles = ref<string[]>([])
 const picks = ref<Picks>({})
 const jokers = ref(0)
@@ -27,17 +31,12 @@ const w = computed(() => seats.value.find(s => s.seat === winner.value))
 const ctx = computed(() => ({ selfDrawn: !!selfDrawn.value, seatWind: w.value?.wind ?? 0, roundWind: props.game.position.round_wind }))
 const tileResult = computed(() => (tiles.value.length ? evaluateTiles(tiles.value, { ...ctx.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers }) : null))
 const questions = computed(() => (tileResult.value?.ok ? questionsFor(tiles.value, ctx.value) : []))
-const comboResult = computed(() => {
-  const p: Picks = { ...picks.value }
-  if (selfDrawn.value && !p[19]) {
-    p[17] = 1
-  }
-  if (!selfDrawn.value) {
-    delete p[17]
-    delete p[19]
-  }
-  return scoreCombos(p, { jokers: jokers.value })
-})
+const comboResult = computed(() => scoreCombos(
+  effectivePicks(props.game.ruleset, picks.value, !!selfDrawn.value, winner.value === dealer.value),
+  { jokers: jokers.value, rule: props.game.ruleset },
+))
+/** Faan yang dipakai untuk skor (HK dipotong di 13). */
+const scored = computed(() => (result.value ? capFaan(props.game.ruleset, result.value.faan) : 0))
 const result = computed<ComboScore | null>(() => {
   if (!rule.value.faan) {
     return { faan: 0, lines: [], dropped: [] }
@@ -51,7 +50,7 @@ const result = computed<ComboScore | null>(() => {
   return comboResult.value
 })
 const scores = computed(() => (result.value && winner.value !== null
-  ? handScores(props.game.ruleset, { winner: winner.value, from: selfDrawn.value ? null : from.value, faan: result.value.faan })
+  ? handScores(props.game.ruleset, { winner: winner.value, from: selfDrawn.value ? null : from.value, faan: scored.value, dealer: dealer.value })
   : null))
 const tooLow = computed(() => rule.value.faan && !!result.value && result.value.faan < rule.value.min)
 const input = computed<HandInput>(() => ({
@@ -65,7 +64,7 @@ const input = computed<HandInput>(() => ({
       : { mode: 'combos', picks: picks.value, jokers: jokers.value },
 }))
 
-const stepsAll = computed(() => (rule.value.faan ? ['Pemenang', 'Ubin', 'Pertanyaan', 'Hasil'] : ['Pemenang', 'Hasil']))
+const stepsAll = computed(() => (rule.value.faan ? ['Pemenang', isHk.value ? 'Combo' : 'Ubin', 'Pertanyaan', 'Hasil'] : ['Pemenang', 'Hasil']))
 const stepIndex = computed(() => (rule.value.faan ? step.value : step.value === 1 ? 1 : 2))
 const askable = computed(() => mode.value === 'tiles' && !instant.value && questions.value.length > 0)
 const canNext = computed(() => {
@@ -201,7 +200,7 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
       class="space-y-4"
     >
       <div
-        v-if="selfDrawn"
+        v-if="selfDrawn && !isHk"
         class="grid grid-cols-2 gap-2"
       >
         <button
@@ -215,7 +214,10 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
         </button>
       </div>
       <template v-if="!instant">
-        <div class="grid grid-cols-2 gap-1 rounded-full bg-pos p-1">
+        <div
+          v-if="!isHk"
+          class="grid grid-cols-2 gap-1 rounded-full bg-pos p-1"
+        >
           <button
             v-for="[k, l] in ([['tiles', 'Ketuk ubin'], ['combos', 'Pilih kombinasi']] as const)"
             :key="k"
@@ -235,7 +237,19 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
           v-model:picks="picks"
           v-model:jokers="jokers"
           :self-drawn="selfDrawn"
+          :rule="game.ruleset"
+          :is-dealer="winner === dealer"
         />
+        <p
+          v-if="mode === 'combos' && rule.faan"
+          class="rounded-xl bg-pos p-3 text-sm font-semibold"
+        >
+          Total {{ comboResult.faan }} {{ unit }}<template v-if="comboResult.faan > scored">
+            , dihitung {{ scored }} (batas)
+          </template><template v-if="tooLow">
+            , minimal {{ rule.min }}
+          </template>
+        </p>
         <template v-if="mode === 'tiles' && tileResult">
           <div
             v-if="tileResult.ok"
@@ -308,7 +322,7 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
           v-if="rule.faan"
           class="num font-display text-5xl font-extrabold"
         >
-          {{ result?.faan ?? 0 }}<span class="text-xl"> poin</span>
+          {{ scored }}<span class="text-xl"> {{ unit }}</span>
         </p>
         <div
           v-if="mode === 'tiles' && !instant && tiles.length"
@@ -325,7 +339,7 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
         role="alert"
         class="rounded-xl bg-red-dot px-3 py-2 text-sm font-semibold text-white"
       >
-        Minimal {{ rule.min }} poin untuk menang. Kalau ini salah hu, catat sebagai penalti dari menu Lainnya.
+        Minimal {{ rule.min }} {{ unit }} untuk menang. Kalau ini salah hu, catat sebagai penalti dari menu Lainnya.
       </p>
       <div v-if="result?.lines?.length">
         <h3 class="mb-1 font-bold">
@@ -362,6 +376,12 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
           class="mt-2 text-xs text-ink/60"
         >
           {{ selfDrawn ? 'Menang sendiri: pemenang 8× poin, pemain lain 0.' : 'Makan buangan: pemenang 6×, pembuang 0, dua pemain lain 1×.' }}
+        </p>
+        <p
+          v-else-if="isHk"
+          class="mt-2 text-xs text-ink/60"
+        >
+          {{ selfDrawn ? 'Tarik sendiri: tiap pemain lain bayar 1×.' : 'Makan buangan: pembuang 2×, dua lainnya 1×.' }} Dealer selalu bayar dan terima 2×.
         </p>
       </div>
     </div>

@@ -41,7 +41,7 @@ class TableService
             ->where('t.active', true)->orderBy('t.sort')->orderBy('t.id')
             ->get([
                 't.id', 't.name', 't.code', 't.needs_clean', 't.type_id', 't.pos_x', 't.pos_y', 'ty.name as type_name', 'ty.color as type_color',
-                'ts.id as session_id', 'ts.started_at', 'ts.label', 'ts.mode', 'ts.planned_min', 'ts.pricing', 'ts.package_id',
+                'ts.id as session_id', 'ts.started_at', 'ts.label', 'ts.mode', 'ts.planned_min', 'ts.pricing', 'ts.package_id', 'ts.started_by',
                 'b.id as bill_id', 'b.self_amount', 'b.other_amount', 'b.partner_amount', 'b.guest_name', 'm.nickname as member',
             ]);
 
@@ -139,12 +139,12 @@ class TableService
     }
 
     /**
-     * Buka meja dan tagihannya.
+     * Buka meja dan tagihannya. Tanpa staf berarti pemain memulai sendiri lewat QR meja.
      *
      * @param  array{label?: string|null, member_id?: int|null, reservation_id?: int|null, mode?: string|null, minutes?: int|null, package_id?: int|null, guest_name?: string|null}  $in
      * @return int id tagihan
      */
-    public function start(int $tableId, array $in, Staff $staff): int
+    public function start(int $tableId, array $in, ?Staff $staff): int
     {
         return DB::transaction(function () use ($tableId, $in, $staff): int {
             $table = DB::table('venue_tables')->where('id', $tableId)->where('active', true)->lockForUpdate()->first();
@@ -175,11 +175,11 @@ class TableService
             $sessionId = DB::table('table_sessions')->insertGetId([
                 'table_id' => $tableId, 'label' => $label, 'mode' => $mode, 'planned_min' => $planned,
                 'package_id' => $mode === 'paket' ? $pricing['package']['id'] : null,
-                'pricing' => json_encode($pricing), 'started_at' => $at, 'started_by' => $staff->id,
+                'pricing' => json_encode($pricing), 'started_at' => $at, 'started_by' => $staff?->id,
             ]);
             $billId = DB::table('bills')->insertGetId([
                 'session_id' => $sessionId, 'member_id' => $in['member_id'] ?? null, 'label' => $label,
-                'guest_name' => mb_substr((string) ($in['guest_name'] ?? ''), 0, 40), 'opened_at' => $at, 'staff_id' => $staff->id,
+                'guest_name' => mb_substr((string) ($in['guest_name'] ?? ''), 0, 40), 'opened_at' => $at, 'staff_id' => $staff?->id,
             ]);
             DB::table('venue_tables')->where('id', $tableId)->update(['needs_clean' => false]);
             if (! empty($in['reservation_id'])) {

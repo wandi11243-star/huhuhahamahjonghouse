@@ -20,6 +20,7 @@ interface Table {
   label: string | null
   mode: Mode | null
   planned_min: number | null
+  started_by: number | null
   bill_id: number | null
   self_amount: number | null
   other_amount: number | null
@@ -335,7 +336,7 @@ function card(m: Table) {
           <!-- Meja jalan -->
           <div
             v-if="m.session_id"
-            class="rounded-2xl p-4 flex flex-col"
+            class="rounded-2xl p-3 sm:p-4 flex flex-col"
             :class="[card(m).tone, view === 'denah' ? 'min-h-36' : 'min-h-52']"
           >
             <button
@@ -349,7 +350,7 @@ function card(m: Table) {
                     {{ m.name }}
                   </h2>
                   <p class="text-xs opacity-80 mt-1">
-                    {{ m.type_name }} · {{ MODE[m.mode ?? 'terbuka'] }}{{ m.mode === 'jam' ? ` ${durasi(m.planned_min ?? 0)}` : '' }}
+                    {{ m.type_name }} · {{ MODE[m.mode ?? 'terbuka'] }}{{ m.mode === 'jam' ? ` ${durasi(m.planned_min ?? 0)}` : '' }}{{ m.started_by === null ? ' · dimulai pemain' : '' }}
                   </p>
                 </div>
                 <div class="flex gap-1">
@@ -432,11 +433,11 @@ function card(m: Table) {
           <!-- Meja kosong -->
           <div
             v-else
-            class="tile p-4 flex flex-col"
+            class="tile p-3 sm:p-4 flex flex-col"
             :class="view === 'denah' ? 'min-h-36' : 'min-h-52'"
           >
-            <div class="flex justify-between items-start">
-              <h2 class="text-2xl font-extrabold leading-none">
+            <div class="flex flex-wrap justify-between items-start gap-x-2 gap-y-1">
+              <h2 class="text-2xl font-extrabold leading-none whitespace-nowrap">
                 {{ m.name }}
               </h2>
               <KitPill>{{ m.type_name }}</KitPill>
@@ -462,7 +463,7 @@ function card(m: Table) {
             <button
               v-if="moving"
               type="button"
-              class="btn btn-gold w-full"
+              class="btn btn-gold w-full px-2"
               @click="moveHere(m)"
             >
               <UIcon
@@ -473,7 +474,7 @@ function card(m: Table) {
             <button
               v-else-if="m.needs_clean"
               type="button"
-              class="btn btn-gold w-full"
+              class="btn btn-gold w-full px-2"
               @click="clean(m)"
             >
               <UIcon
@@ -484,7 +485,7 @@ function card(m: Table) {
             <button
               v-else
               type="button"
-              class="btn btn-main w-full"
+              class="btn btn-main w-full px-2"
               @click="openStart(m)"
             >
               <UIcon
@@ -497,7 +498,7 @@ function card(m: Table) {
       </div>
     </div>
 
-    <div class="grid lg:grid-cols-2 gap-4 mt-8">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-8">
       <section v-if="data.unassigned_reservations.length">
         <h2 class="text-xl font-bold mb-2">
           Reservasi belum dapat meja

@@ -38,7 +38,7 @@ async function save(): Promise<void> {
       :msg="ok"
       ok
     />
-    <div class="grid sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <KitField
         v-for="[k, label, kind, hint] in fields"
         :key="k"
@@ -53,12 +53,12 @@ async function save(): Promise<void> {
         <input
           v-else-if="kind === 'text'"
           v-model="f[k]"
-          class="field"
+          class="field w-full"
         >
         <input
           v-else
           v-model="f[k]"
-          class="field num"
+          class="field w-full num"
           inputmode="decimal"
         >
       </KitField>

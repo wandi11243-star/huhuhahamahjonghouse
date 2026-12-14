@@ -59,6 +59,10 @@ export interface Combo {
   vj?: number
   per?: boolean
   x?: number[]
+  /** Hanya sah untuk tarik sendiri (zimo) atau makan buangan (buang). */
+  win?: 'zimo' | 'buang'
+  /** Hanya untuk dealer, atau hanya untuk yang bukan dealer. */
+  seat?: 'dealer' | 'other'
 }
 
 export const COMBOS: Combo[] = [
@@ -100,22 +104,118 @@ export const COMBOS: Combo[] = [
 ]
 const COMBO: Record<number, Combo> = Object.fromEntries(COMBOS.map(c => [c.id, c]))
 
+/**
+ * Combo HK New 18 (id 101 ke atas). Sumber: panduan aturan venue di huhu.tilerank.id.
+ * Harus sama dengan Scoring::HK_COMBOS di api/.
+ */
+export const HK_COMBOS: Combo[] = [
+  { id: 101, name: 'Semua Chi', v: 1 },
+  { id: 102, name: 'Semua Pong', v: 3 },
+  { id: 103, name: 'Satu warna campur', v: 3 },
+  { id: 104, name: 'Satu warna', v: 7, x: [103] },
+  { id: 105, name: 'Semua 1, 9 + Angin/Naga', v: 1 },
+  { id: 106, name: 'Tiga Naga kecil', v: 5, x: [141, 142, 143] },
+  { id: 107, name: 'Tiga Naga besar', v: 8, x: [106, 141, 142, 143] },
+  { id: 108, name: 'Empat Angin kecil', v: 10 },
+  { id: 109, name: 'Tujuh pasang', v: 4, x: [124, 154] },
+  { id: 110, name: 'Semua Hijau', v: 10, x: [103, 104] },
+  { id: 111, name: 'Naga Giok', v: 13, x: [103, 104, 142] },
+  { id: 112, name: 'Naga Rubi', v: 13, x: [103, 104, 141] },
+  { id: 113, name: 'Naga Mutiara', v: 13, x: [103, 104, 143] },
+  { id: 114, name: 'Semua Angin & Naga', v: 10, x: [102] },
+  { id: 115, name: 'Semua 1 & 9', v: 18, x: [102, 139] },
+  { id: 116, name: 'Sembilan gerbang', v: 15, x: [124, 154] },
+  { id: 117, name: 'Empat Angin besar', v: 15, x: [108] },
+  { id: 118, name: 'Semua Kong', v: 12 },
+  { id: 119, name: 'Tiga belas yatim', v: 13, x: [124, 154] },
+  { id: 120, name: 'Semua Angka 2–8', v: 1 },
+  { id: 121, name: 'Kurang Satu Jenis', v: 1 },
+  { id: 122, name: 'Pasangan 2/5/8', v: 1 },
+  { id: 123, name: 'Tunggu Satu Ubin', v: 1 },
+  { id: 124, name: 'Tertutup & Tarik Sendiri', v: 3, x: [153, 154], win: 'zimo' },
+  { id: 125, name: 'Lima Jenis Lengkap', v: 1 },
+  { id: 126, name: 'Chi Kembar', v: 1 },
+  { id: 127, name: 'Empat Jadi Satu', v: 1 },
+  { id: 128, name: 'Chi 1-2-3 & 7-8-9', v: 1 },
+  { id: 129, name: 'Pong 1 & 9', v: 1 },
+  { id: 130, name: 'Semua dari Buangan', v: 2, win: 'buang' },
+  { id: 131, name: 'Tiga Pong Tertutup', v: 2 },
+  { id: 132, name: 'Tiga Pong Berurutan', v: 2 },
+  { id: 133, name: 'Naga Lurus 1–9', v: 3, x: [128] },
+  { id: 134, name: 'Chi Tiga Jenis', v: 3 },
+  { id: 135, name: 'Pong Tiga Jenis', v: 3 },
+  { id: 136, name: 'Empat Pong Berurutan', v: 8, x: [132] },
+  { id: 137, name: 'Dua Pasang Chi Kembar', v: 10, x: [126] },
+  { id: 138, name: '1, 9 atau Angin/Naga di Tiap Set', v: 3 },
+  { id: 139, name: '1 atau 9 di Tiap Set', v: 5 },
+  { id: 140, name: 'Semua Pong Tertutup', v: 10, x: [124, 154] },
+  { id: 141, name: 'Pong Naga Merah', v: 1 },
+  { id: 142, name: 'Pong Naga Hijau', v: 1 },
+  { id: 143, name: 'Pong Naga Putih', v: 1 },
+  { id: 144, name: 'Pong angin kursi', v: 1 },
+  { id: 145, name: 'Pong angin putaran', v: 1 },
+  { id: 146, name: 'Tanpa bunga', v: 1 },
+  { id: 147, name: 'Bunga sendiri', v: 1 },
+  { id: 148, name: 'Musim sendiri', v: 1 },
+  { id: 149, name: 'Satu set bunga', v: 2, x: [147] },
+  { id: 150, name: 'Satu set musim', v: 2, x: [148] },
+  { id: 151, name: 'Tujuh Bunga', v: 3 },
+  { id: 152, name: 'Semua 8 Bunga & Musim', v: 8, x: [147, 148, 149, 150] },
+  { id: 153, name: 'Tarik sendiri', v: 1, win: 'zimo' },
+  { id: 154, name: 'Semua di tangan', v: 1 },
+  { id: 155, name: 'Rampok kong', v: 1, win: 'buang' },
+  { id: 156, name: 'Ubin terakhir dinding', v: 1 },
+  { id: 157, name: 'Menang dari tangan awal', v: 10, win: 'zimo', seat: 'dealer' },
+  { id: 158, name: 'Menang di giliran pertama', v: 10, win: 'buang', seat: 'other' },
+  { id: 159, name: 'Menang buangan putaran pertama', v: 10, x: [158], win: 'buang', seat: 'other' },
+  { id: 160, name: 'Menang dari ganti kong', v: 2, win: 'zimo' },
+  { id: 161, name: 'Menang dari ganti bunga', v: 1, win: 'zimo' },
+  { id: 162, name: 'Kong dobel', v: 5, x: [160], win: 'zimo' },
+]
+const HK_COMBO: Record<number, Combo> = Object.fromEntries(HK_COMBOS.map(c => [c.id, c]))
+/** Tarik sendiri HK, ditambahkan otomatis saat zimo. */
+export const HK_SELF_DRAW = 153
+/** Poin setengah pedas per faan (indeks = faan, 0 sampai 13). */
+export const HK_HALF_SPICY = [1, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384]
+
+/** Daftar combo milik satu aturan. */
+export const combosFor = (rule: string): Record<number, Combo> => (rule === 'hk18' ? HK_COMBO : COMBO)
+
 // ---------- aturan main ----------
-interface Ruleset { name: string, minFaan: number, hands: number, kong: Record<string, number> | null, penalty: number }
+/** maxFaan 0 berarti tanpa batas. */
+interface Ruleset { name: string, minFaan: number, maxFaan: number, hands: number, kong: Record<string, number> | null, penalty: number }
 export const RULESETS: Record<string, Ruleset> = {
-  orama108: { name: 'Poin 108 PB ORAMA', minFaan: 5, hands: 8, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 },
-  chicken: { name: 'Chicken Hand', minFaan: 0, hands: 8, kong: null, penalty: 0 },
-  manual: { name: 'Skor bebas', minFaan: 0, hands: 0, kong: null, penalty: 0 },
+  orama108: { name: 'Poin 108 PB ORAMA', minFaan: 5, maxFaan: 0, hands: 8, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 },
+  hk18: { name: 'HK New 18 ½ pedas', minFaan: 3, maxFaan: 13, hands: 4, kong: null, penalty: 0 },
+  chicken: { name: 'Chicken Hand', minFaan: 0, maxFaan: 0, hands: 8, kong: null, penalty: 0 },
+  manual: { name: 'Skor bebas', minFaan: 0, maxFaan: 0, hands: 0, kong: null, penalty: 0 },
 }
 
-export interface HandMove { winner: number, from?: number | null, faan: number, players?: number }
+/** Faan yang dipakai untuk skor: dipotong di batas aturan bila ada. */
+export function capFaan(rule: string, faan: number): number {
+  const max = RULESETS[rule]?.maxFaan ?? 0
+  return max > 0 ? Math.min(faan, max) : faan
+}
 
-/** Perpindahan skor satu hand menang: 4 angka, satu per kursi. */
-export function handScores(rule: string, { winner, from, faan, players = 4 }: HandMove): number[] {
+export interface HandMove { winner: number, from?: number | null, faan: number, players?: number, dealer?: number | null }
+
+/** Perpindahan skor satu hand menang: 4 angka, satu per kursi. dealer hanya dipakai HK New 18. */
+export function handScores(rule: string, { winner, from, faan, players = 4, dealer = null }: HandMove): number[] {
   const out = [0, 0, 0, 0]
   const key = rule in RULESETS ? rule : 'orama108'
   const selfDrawn = from === null || from === undefined
-  if (key === 'orama108') {
+  if (key === 'hk18') {
+    const base = HK_HALF_SPICY[Math.max(0, capFaan(key, faan))] ?? 0
+    for (let i = 0; i < players && i < 4; i++) {
+      if (i === winner) {
+        continue
+      }
+      const times = (!selfDrawn && i === from ? 2 : 1) * (i === dealer || winner === dealer ? 2 : 1)
+      out[i] = -base * times
+      out[winner] = (out[winner] ?? 0) + base * times
+    }
+  }
+  else if (key === 'orama108') {
     if (selfDrawn) {
       out[winner] = 8 * faan
     }
@@ -173,12 +273,14 @@ export type Picks = Record<number, number>
 export interface ScoreLine { id: number, name: string, n: number, points: number }
 export interface ComboScore { lines: ScoreLine[], faan: number, dropped: number[] }
 
-export function scoreCombos(picks: Picks, { jokers = 0 }: { jokers?: number } = {}): ComboScore {
-  const ids = Object.keys(picks).map(Number).filter(id => (picks[id] ?? 0) > 0 && COMBO[id])
-  const blocked = new Set(ids.flatMap(id => COMBO[id]?.x ?? []))
+/** Combo milik aturan lain diabaikan. faan = jumlah mentah; batas dipasang lewat capFaan. */
+export function scoreCombos(picks: Picks, { jokers = 0, rule = 'orama108' }: { jokers?: number, rule?: string } = {}): ComboScore {
+  const catalog = combosFor(rule)
+  const ids = Object.keys(picks).map(Number).filter(id => (picks[id] ?? 0) > 0 && catalog[id])
+  const blocked = new Set(ids.flatMap(id => catalog[id]?.x ?? []))
   const lines: ScoreLine[] = []
   for (const id of [...ids].sort((a, b) => a - b)) {
-    const c = COMBO[id]
+    const c = catalog[id]
     if (blocked.has(id) || !c) {
       continue
     }
@@ -187,6 +289,37 @@ export function scoreCombos(picks: Picks, { jokers = 0 }: { jokers?: number } = 
     lines.push({ id, name: c.name, n, points: unit * n })
   }
   return { lines, faan: lines.reduce((a, l) => a + l.points, 0), dropped: ids.filter(id => blocked.has(id)) }
+}
+
+/** Sah untuk cara menang dan kursi ini? Sama dengan HandComputer::picks di api/. */
+export function comboAllowed(c: Combo, selfDrawn: boolean, isDealer: boolean): boolean {
+  return !((c.win === 'zimo' && !selfDrawn) || (c.win === 'buang' && selfDrawn) || (c.seat === 'dealer' && !isDealer) || (c.seat === 'other' && isDealer))
+}
+
+/** Combo pilihan yang dipakai server: yang tidak sah dibuang, tarik sendiri ditambahkan saat zimo. */
+export function effectivePicks(rule: string, picks: Picks, selfDrawn: boolean, isDealer: boolean): Picks {
+  const catalog = combosFor(rule)
+  const out: Picks = {}
+  for (const [k, v] of Object.entries(picks)) {
+    const c = catalog[Number(k)]
+    if (c && v > 0 && comboAllowed(c, selfDrawn, isDealer)) {
+      out[Number(k)] = Math.min(8, v)
+    }
+  }
+  if (rule === 'hk18') {
+    if (selfDrawn) {
+      out[HK_SELF_DRAW] = 1
+    }
+    return out
+  }
+  if (selfDrawn && !out[19]) {
+    out[17] = 1
+  }
+  if (!selfDrawn) {
+    delete out[17]
+    delete out[19]
+  }
+  return out
 }
 
 // ---------- baca tangan dari ubin ----------

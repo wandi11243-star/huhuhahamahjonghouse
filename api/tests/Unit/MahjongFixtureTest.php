@@ -17,7 +17,7 @@ function mahjongFixture(): array
 
 dataset('hands', fn () => array_map(fn (array $c): array => [$c['name'], $c], mahjongFixture()['hands']));
 dataset('handScores', fn () => array_map(fn (array $c): array => [$c['rule'].' '.json_encode($c['args']), $c], mahjongFixture()['handScores']));
-dataset('combos', fn () => array_map(fn (array $c): array => [json_encode($c['picks']).' j'.$c['jokers'], $c], mahjongFixture()['combos']));
+dataset('combos', fn () => array_map(fn (array $c): array => [($c['rule'] ?? 'orama108').' '.json_encode($c['picks']).' j'.$c['jokers'], $c], mahjongFixture()['combos']));
 
 it('reads hand: :dataset', function (string $name, array $case): void {
     $result = HandEvaluator::evaluate($case['tiles'], $case['ctx'] ?: []);
@@ -34,7 +34,7 @@ it('reads hand: :dataset', function (string $name, array $case): void {
 
 it('moves hand scores: :dataset', function (string $name, array $case): void {
     $a = $case['args'];
-    expect(Scoring::handScores($case['rule'], $a['winner'], $a['from'], $a['faan'], $a['players'] ?? 4))->toBe($case['scores']);
+    expect(Scoring::handScores($case['rule'], $a['winner'], $a['from'], $a['faan'], $a['players'] ?? 4, $a['dealer'] ?? null))->toBe($case['scores']);
 })->with('handScores');
 
 it('scores kong and penalty like the legacy engine', function (): void {
@@ -51,7 +51,7 @@ it('scores combo picks: :dataset', function (string $name, array $case): void {
     foreach ($case['picks'] as $id => $n) {
         $picks[(int) $id] = $n;
     }
-    $r = Scoring::scoreCombos($picks, $case['jokers']);
+    $r = Scoring::scoreCombos($picks, $case['jokers'], $case['rule'] ?? 'orama108');
 
     expect($r['faan'])->toBe($case['faan'])
         ->and(array_column($r['lines'], 'id'))->toBe($case['ids'])

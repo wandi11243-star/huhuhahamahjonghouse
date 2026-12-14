@@ -173,7 +173,7 @@ const printNow = (): void => {
       >
         Shift masih terbuka: {{ p.open_shifts.map(x => `${x.staff_name} sejak ${jam(x.opened_at)}`).join(', ') }}. Sebaiknya setiap kasir menutup shift dulu.
       </div>
-      <div class="grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-4">
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-4">
         <div class="space-y-4">
           <PosShiftCard
             v-if="day === today"

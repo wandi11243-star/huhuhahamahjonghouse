@@ -115,6 +115,10 @@ class HandComputer
         $tiles = null;
         $picks = null;
 
+        if ($rule['key'] === 'hk18' && $mode !== 'combos') {
+            throw new DomainFail('Aturan HK New 18 dicatat dengan memilih combo.', 422, 'validasi');
+        }
+
         if ($mode === 'instant') {
             if ($from !== null) {
                 throw new DomainFail('Menang instan hanya di giliran sendiri.', 422, 'validasi');
@@ -130,30 +134,62 @@ class HandComputer
                 throw new DomainFail($result['reason'], 422, 'validasi');
             }
         } else {
-            $picks = [];
-            foreach ((array) ($src['picks'] ?? []) as $k => $v) {
-                if (isset(Scoring::COMBOS[(int) $k]) && (int) $v > 0) {
-                    $picks[(int) $k] = min(8, (int) $v);
-                }
-            }
-            if ($selfDrawn && empty($picks[19])) {
-                $picks[17] = 1;
-            }
-            if (! $selfDrawn) {
-                unset($picks[17], $picks[19]);
-            }
-            $result = Scoring::scoreCombos($picks, max(0, (int) ($src['jokers'] ?? 0)));
+            $picks = $this->picks($rule['key'], (array) ($src['picks'] ?? []), $selfDrawn, $winner === $pos['dealer']);
+            $result = Scoring::scoreCombos($picks, max(0, (int) ($src['jokers'] ?? 0)), $rule['key']);
         }
 
+        $unit = $rule['key'] === 'hk18' ? 'faan' : 'poin';
         if ($result['faan'] < $rule['minFaan']) {
-            throw new DomainFail("Baru {$result['faan']} poin. Minimal {$rule['minFaan']} poin untuk menang. Kalau ini salah hu, catat sebagai penalti.", 422, 'validasi');
+            throw new DomainFail("Baru {$result['faan']} {$unit}. Minimal {$rule['minFaan']} {$unit} untuk menang. Kalau ini salah hu, catat sebagai penalti.", 422, 'validasi');
         }
+        $faan = Scoring::capFaan($rule['key'], $result['faan']);
 
         return [
-            'kind' => 'menang', 'winner' => $winner, 'from' => $from, 'faan' => $result['faan'],
-            'scores' => Scoring::handScores($rule['key'], $winner, $from, $result['faan']),
+            'kind' => 'menang', 'winner' => $winner, 'from' => $from, 'faan' => $faan,
+            'scores' => Scoring::handScores($rule['key'], $winner, $from, $faan, 4, $pos['dealer']),
             'detail' => ['lines' => $result['lines'], 'tiles' => $tiles, 'picks' => $picks, 'mode' => $mode, 'concealed' => (bool) ($src['concealed'] ?? false)],
         ];
+    }
+
+    /**
+     * Combo pilihan yang sah untuk aturan ini dan cara menangnya. Tarik sendiri ditambahkan otomatis saat zimo.
+     *
+     * @param  array<array-key, mixed>  $raw
+     * @return array<int, int>
+     */
+    private function picks(string $rule, array $raw, bool $selfDrawn, bool $isDealer): array
+    {
+        $catalog = Scoring::combosFor($rule);
+        $picks = [];
+        foreach ($raw as $k => $v) {
+            $combo = $catalog[(int) $k] ?? null;
+            if ($combo === null || (int) $v <= 0) {
+                continue;
+            }
+            $win = $combo['win'] ?? null;
+            $seat = $combo['seat'] ?? null;
+            if (($win === 'zimo' && ! $selfDrawn) || ($win === 'buang' && $selfDrawn)
+                || ($seat === 'dealer' && ! $isDealer) || ($seat === 'other' && $isDealer)) {
+                continue;
+            }
+            $picks[(int) $k] = min(8, (int) $v);
+        }
+
+        if ($rule === 'hk18') {
+            if ($selfDrawn) {
+                $picks[Scoring::HK_SELF_DRAW] = 1;
+            }
+
+            return $picks;
+        }
+        if ($selfDrawn && empty($picks[19])) {
+            $picks[17] = 1;
+        }
+        if (! $selfDrawn) {
+            unset($picks[17], $picks[19]);
+        }
+
+        return $picks;
     }
 
     private function seat(mixed $value, string $message): int

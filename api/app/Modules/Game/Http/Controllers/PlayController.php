@@ -15,12 +15,14 @@ use App\Modules\Game\Http\Requests\SetupRequest;
 use App\Modules\Game\Services\GameService;
 use App\Modules\Game\Services\GameState;
 use App\Modules\Game\Services\RuleBook;
+use App\Modules\Game\Services\SelfStart;
 use App\Modules\Game\Services\Standings;
 use App\Modules\Venue\Services\SettingsService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * Layar meja untuk pemain: duduk, catat hand, selesai. Halaman meja boleh dilihat tanpa masuk.
@@ -31,13 +33,22 @@ class PlayController extends Controller
         private readonly GameService $games,
         private readonly GameState $state,
         private readonly Standings $standings,
+        private readonly SelfStart $selfStart,
     ) {}
 
     public function table(Request $request, AuthSessions $sessions, string $code): JsonResponse
     {
         $member = $sessions->current($request, 'member');
 
-        return ApiResponse::ok($this->games->tablePage($code, $member instanceof Member && ! $member->blocked ? (int) $member->id : null));
+        $memberId = $member instanceof Member && ! $member->blocked ? (int) $member->id : null;
+        $page = $this->games->tablePage($code, $memberId);
+
+        return ApiResponse::ok($page + ['self_start' => $page['running'] ? null : $this->selfStart->offer((int) $page['table']['id'], $memberId)]);
+    }
+
+    public function start(CodeRequest $request): JsonResponse
+    {
+        return ApiResponse::ok(['seat' => $this->selfStart->start((string) $request->validated('code'), $this->me($request))]);
     }
 
     public function join(JoinRequest $request): JsonResponse
@@ -107,9 +118,10 @@ class PlayController extends Controller
         $data = validator($request->query(), [
             'period' => ['nullable', 'in:malam,minggu,bulan,musim'],
             'key' => ['nullable', 'string', 'max:10'],
+            'board' => ['nullable', Rule::in([...array_column(RuleBook::all(), 'key'), Standings::HOURS_BOARD])],
         ])->validate();
 
-        return ApiResponse::ok($this->standings->leaderboard($data['period'] ?? 'minggu', $data['key'] ?? null));
+        return ApiResponse::ok($this->standings->leaderboard($data['period'] ?? 'minggu', $data['key'] ?? null, $data['board'] ?? null));
     }
 
     public function rules(SettingsService $settings): JsonResponse

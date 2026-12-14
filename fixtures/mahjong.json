@@ -1,5 +1,5 @@
 {
- "note": "Dibuat dari shared/mahjong.js aplikasi lama (ada di riwayat git, commit 053d66d). PHP (Pest) dan TS (Vitest) harus sama persis.",
+ "note": "Dibuat dari shared/mahjong.js aplikasi lama (ada di riwayat git, commit 053d66d). PHP (Pest) dan TS (Vitest) harus sama persis. Kasus hk18 (HK New 18 setengah pedas) ditambahkan dari panduan aturan venue di huhu.tilerank.id.",
  "hands": [
   {
    "name": "4 Deret Urut",
@@ -1394,6 +1394,112 @@
     48,
     0
    ]
+  },
+  {
+   "rule": "hk18",
+   "args": {
+    "winner": 1,
+    "from": 2,
+    "faan": 5,
+    "dealer": 0
+   },
+   "scores": [
+    -48,
+    120,
+    -48,
+    -24
+   ]
+  },
+  {
+   "rule": "hk18",
+   "args": {
+    "winner": 1,
+    "from": 2,
+    "faan": 5,
+    "dealer": 1
+   },
+   "scores": [
+    -48,
+    192,
+    -96,
+    -48
+   ]
+  },
+  {
+   "rule": "hk18",
+   "args": {
+    "winner": 1,
+    "from": 0,
+    "faan": 4,
+    "dealer": 0
+   },
+   "scores": [
+    -64,
+    96,
+    -16,
+    -16
+   ]
+  },
+  {
+   "rule": "hk18",
+   "args": {
+    "winner": 2,
+    "from": null,
+    "faan": 3,
+    "dealer": 0
+   },
+   "scores": [
+    -16,
+    -8,
+    32,
+    -8
+   ]
+  },
+  {
+   "rule": "hk18",
+   "args": {
+    "winner": 0,
+    "from": null,
+    "faan": 13,
+    "dealer": 0
+   },
+   "scores": [
+    2304,
+    -768,
+    -768,
+    -768
+   ]
+  },
+  {
+   "rule": "hk18",
+   "args": {
+    "winner": 3,
+    "from": 1,
+    "faan": 16,
+    "dealer": 2
+   },
+   "scores": [
+    -384,
+    -768,
+    -768,
+    1920
+   ]
+  },
+  {
+   "rule": "hk18",
+   "args": {
+    "winner": 1,
+    "from": null,
+    "faan": 3,
+    "dealer": 0,
+    "players": 3
+   },
+   "scores": [
+    -16,
+    24,
+    -8,
+    0
+   ]
   }
  ],
  "kongScores": [
@@ -1596,6 +1702,145 @@
    "jokers": 0,
    "faan": 0,
    "ids": [],
+   "dropped": []
+  },
+  {
+   "rule": "hk18",
+   "picks": {
+    "103": 1,
+    "141": 1,
+    "146": 1
+   },
+   "jokers": 0,
+   "faan": 5,
+   "ids": [
+    103,
+    141,
+    146
+   ],
+   "dropped": []
+  },
+  {
+   "rule": "hk18",
+   "picks": {
+    "103": 1,
+    "104": 1,
+    "122": 1
+   },
+   "jokers": 0,
+   "faan": 8,
+   "ids": [
+    104,
+    122
+   ],
+   "dropped": [
+    103
+   ]
+  },
+  {
+   "rule": "hk18",
+   "picks": {
+    "106": 1,
+    "107": 1,
+    "141": 1,
+    "142": 1,
+    "143": 1
+   },
+   "jokers": 0,
+   "faan": 8,
+   "ids": [
+    107
+   ],
+   "dropped": [
+    106,
+    141,
+    142,
+    143
+   ]
+  },
+  {
+   "rule": "hk18",
+   "picks": {
+    "102": 1,
+    "124": 1,
+    "153": 1,
+    "154": 1
+   },
+   "jokers": 0,
+   "faan": 6,
+   "ids": [
+    102,
+    124
+   ],
+   "dropped": [
+    153,
+    154
+   ]
+  },
+  {
+   "rule": "hk18",
+   "picks": {
+    "147": 1,
+    "148": 1,
+    "149": 1,
+    "150": 1,
+    "152": 1
+   },
+   "jokers": 0,
+   "faan": 8,
+   "ids": [
+    152
+   ],
+   "dropped": [
+    147,
+    148,
+    149,
+    150
+   ]
+  },
+  {
+   "rule": "hk18",
+   "picks": {
+    "102": 1,
+    "115": 1,
+    "139": 1,
+    "146": 1
+   },
+   "jokers": 0,
+   "faan": 19,
+   "ids": [
+    115,
+    146
+   ],
+   "dropped": [
+    102,
+    139
+   ]
+  },
+  {
+   "rule": "hk18",
+   "picks": {
+    "9": 1,
+    "101": 1
+   },
+   "jokers": 0,
+   "faan": 1,
+   "ids": [
+    101
+   ],
+   "dropped": []
+  },
+  {
+   "rule": "orama108",
+   "picks": {
+    "17": 1,
+    "101": 1
+   },
+   "jokers": 0,
+   "faan": 1,
+   "ids": [
+    17
+   ],
    "dropped": []
   }
  ],

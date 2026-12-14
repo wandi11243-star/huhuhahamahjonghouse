@@ -119,7 +119,7 @@ const reject = (h: Pending) => act(() => post(`/pos/hands/${h.id}/void`, { reaso
       <KitEmpty v-if="games && !games.length">
         {{ tab === 'main' ? 'Belum ada game berjalan. Pemain bisa mulai dengan scan QR di meja, atau staf membuat dari meja yang sedang jalan.' : 'Belum ada game.' }}
       </KitEmpty>
-      <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
         <NuxtLink
           v-for="g in games ?? []"
           :key="g.id"

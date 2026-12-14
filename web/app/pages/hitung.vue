@@ -1,0 +1,356 @@
+<script setup lang="ts">
+import { RULESETS, WIND_NAMES, capFaan, effectivePicks, evaluateTiles, handScores, questionsFor, scoreCombos } from '~/utils/mahjong'
+import type { Picks } from '~/utils/mahjong'
+
+/**
+ * Kalkulator poin untuk umum. Dihitung di HP memakai mesin yang sama dengan meja,
+ * jadi tidak ada yang dikirim ke server dan tidak ada yang tersimpan.
+ */
+definePageMeta({ layout: 'player' })
+
+/** Aturan yang punya hitungan faan. Bawaan: aturan utama venue. */
+const CHOICES = ['hk18', 'orama108'] as const
+type Choice = typeof CHOICES[number]
+const route = useRoute()
+const fromQuery = CHOICES.find(c => c === route.query.r)
+const key = ref<Choice>(fromQuery ?? 'orama108')
+const rule = computed(() => RULESETS[key.value]!)
+const isHk = computed(() => key.value === 'hk18')
+const unit = computed(() => (isHk.value ? 'faan' : 'poin'))
+/** Pemain sudah memilih aturan sendiri: jawaban server yang datang belakangan tidak boleh menimpanya. */
+const picked = ref(false)
+function choose(c: Choice): void {
+  picked.value = true
+  key.value = c
+  reset()
+}
+onMounted(async () => {
+  if (fromQuery) {
+    return
+  }
+  try {
+    const r = await useApi().get<{ main: string }>('/public/rules')
+    if (!picked.value) {
+      key.value = CHOICES.find(c => c === r.main) ?? key.value
+    }
+  }
+  catch {
+    // pakai bawaan
+  }
+})
+
+const seatWind = ref(0)
+const selfDrawn = ref(false)
+const tiles = ref<string[]>([])
+const answers = ref<Record<string, boolean>>({})
+
+const ctx = computed(() => ({ selfDrawn: selfDrawn.value, seatWind: seatWind.value, roundWind: 0 }))
+const result = computed(() => (tiles.value.length
+  ? evaluateTiles(tiles.value, { ...ctx.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers })
+  : null))
+const questions = computed(() => (result.value?.ok ? questionsFor(tiles.value, ctx.value) : []))
+const answered = computed(() => questions.value.every(q => answers.value[q.key] !== undefined))
+const scores = computed(() => (result.value?.ok
+  ? handScores('orama108', { winner: 0, from: selfDrawn.value ? null : 1, faan: result.value.faan })
+  : null))
+
+// HK New 18: combo dipilih, kursi 0 = pemenang, 1 = pembuang, 2 dan 3 = pemain lain.
+const picks = ref<Picks>({})
+const noJokers = ref(0)
+const dealerIs = ref<'winner' | 'from' | 'other'>('other')
+const hkLines = computed(() => scoreCombos(effectivePicks('hk18', picks.value, selfDrawn.value, dealerIs.value === 'winner'), { rule: 'hk18' }))
+const hkFaan = computed(() => capFaan('hk18', hkLines.value.faan))
+const hkDealer = computed(() => (dealerIs.value === 'winner' ? 0 : dealerIs.value === 'from' && !selfDrawn.value ? 1 : 2))
+const hkScores = computed(() => handScores('hk18', { winner: 0, from: selfDrawn.value ? null : 1, faan: hkFaan.value, dealer: hkDealer.value }))
+const hkPayers = computed(() => [1, 2, 3].map(i => ({
+  i,
+  label: `${i === 1 && !selfDrawn.value ? 'Pembuang' : 'Pemain lain'}${i === hkDealer.value ? ' (dealer)' : ''}`,
+})))
+watch(selfDrawn, (v) => {
+  if (v && dealerIs.value === 'from') {
+    dealerIs.value = 'other'
+  }
+})
+
+const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
+  concealed: ['Ada pong, chi, atau kong yang sudah dibuka?', [['Belum, semua di tangan', true], ['Ada yang dibuka', false]]],
+  noFlowers: ['Pernah dapat bunga di hand ini?', [['Tidak pernah', true], ['Pernah', false]]],
+}
+
+function reset(): void {
+  tiles.value = []
+  answers.value = {}
+  picks.value = {}
+}
+</script>
+
+<template>
+  <div class="pt-5">
+    <h1 class="mt-4 font-display text-4xl font-extrabold">
+      Hitung poin
+    </h1>
+    <p class="text-sm text-tile/80">
+      Aturan {{ rule.name }}, minimal {{ rule.minFaan }} {{ unit }} untuk menang.
+      <NuxtLink
+        :to="`/aturan?r=${key}`"
+        class="underline"
+      >Lihat aturannya</NuxtLink>
+    </p>
+    <div
+      class="mt-3 flex flex-wrap gap-2"
+      role="group"
+      aria-label="Aturan"
+    >
+      <button
+        v-for="c in CHOICES"
+        :key="c"
+        type="button"
+        class="min-h-11 rounded-xl border-2 px-3 text-sm font-semibold"
+        :class="key === c ? 'border-gold bg-felt-deep text-gold' : 'border-tile/20 text-tile/80'"
+        :aria-pressed="key === c"
+        @click="choose(c)"
+      >
+        {{ RULESETS[c]!.name }}
+      </button>
+    </div>
+
+    <div class="mt-4 space-y-5 rounded-3xl bg-white p-4 text-ink">
+      <fieldset v-if="!isHk">
+        <legend class="mb-2 font-bold">
+          Angin kursi pemenang
+        </legend>
+        <div class="grid grid-cols-4 gap-2">
+          <button
+            v-for="(w, i) in WIND_NAMES"
+            :key="w"
+            type="button"
+            class="min-h-11 rounded-xl border-2 text-sm font-semibold"
+            :class="seatWind === i ? 'border-felt bg-felt/10' : 'border-pos'"
+            :aria-pressed="seatWind === i"
+            @click="seatWind = i"
+          >
+            {{ w }}
+          </button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend class="mb-2 font-bold">
+          Menang dari mana?
+        </legend>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            v-for="[v, label] in ([[true, 'Tarik sendiri'], [false, 'Makan buangan']] as const)"
+            :key="label"
+            type="button"
+            class="min-h-11 rounded-xl border-2 text-sm font-semibold"
+            :class="selfDrawn === v ? 'border-felt bg-felt/10' : 'border-pos'"
+            :aria-pressed="selfDrawn === v"
+            @click="selfDrawn = v"
+          >
+            {{ label }}
+          </button>
+        </div>
+      </fieldset>
+      <template v-if="isHk">
+        <fieldset>
+          <legend class="mb-2 font-bold">
+            Siapa dealer (Timur)?
+          </legend>
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              v-for="[v, label] in ([['winner', 'Pemenang'], ['from', 'Pembuang'], ['other', 'Pemain lain']] as const)"
+              :key="v"
+              type="button"
+              class="min-h-11 rounded-xl border-2 text-sm font-semibold disabled:opacity-40"
+              :class="dealerIs === v ? 'border-felt bg-felt/10' : 'border-pos'"
+              :aria-pressed="dealerIs === v"
+              :disabled="v === 'from' && selfDrawn"
+              @click="dealerIs = v"
+            >
+              {{ label }}
+            </button>
+          </div>
+        </fieldset>
+        <div>
+          <h2 class="mb-2 font-bold">
+            Combo di tangan pemenang
+          </h2>
+          <ComboPicker
+            v-model:picks="picks"
+            v-model:jokers="noJokers"
+            :self-drawn="selfDrawn"
+            rule="hk18"
+            :is-dealer="dealerIs === 'winner'"
+          />
+        </div>
+      </template>
+      <div v-else>
+        <h2 class="mb-2 font-bold">
+          Ubin pemenang
+        </h2>
+        <TilePicker v-model="tiles" />
+      </div>
+      <div
+        v-for="q in (isHk ? [] : questions)"
+        :key="q.key"
+      >
+        <h2 class="mb-2 font-bold">
+          {{ QUESTION_TEXT[q.key]![0] }}
+        </h2>
+        <div class="grid gap-2">
+          <button
+            v-for="[label, v] in QUESTION_TEXT[q.key]![1]"
+            :key="label"
+            type="button"
+            class="min-h-11 rounded-xl border-2 px-3 text-left text-sm"
+            :class="answers[q.key] === v ? 'border-felt bg-felt/10' : 'border-pos'"
+            :aria-pressed="answers[q.key] === v"
+            @click="answers = { ...answers, [q.key]: v }"
+          >
+            {{ label }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <section
+      v-if="isHk"
+      class="tile mt-4 p-5"
+      aria-live="polite"
+    >
+      <p class="num font-display text-5xl font-extrabold">
+        {{ hkFaan }}<span class="text-xl"> faan</span>
+      </p>
+      <p
+        v-if="hkLines.faan > hkFaan"
+        class="text-sm"
+      >
+        Kalau dijumlah {{ hkLines.faan }}, kena batas 13 faan.
+      </p>
+      <p
+        v-if="hkFaan < rule.minFaan"
+        role="alert"
+        class="mt-2 rounded-xl bg-red-dot px-3 py-2 text-sm font-semibold text-white"
+      >
+        Belum bisa menang, minimal {{ rule.minFaan }} faan.
+      </p>
+      <ul class="mt-3 space-y-1 text-sm">
+        <li
+          v-for="l in hkLines.lines"
+          :key="l.id"
+          class="flex justify-between gap-2"
+        >
+          <span>{{ l.name }}</span><b class="num">{{ l.points }}</b>
+        </li>
+      </ul>
+      <dl
+        v-if="hkFaan >= rule.minFaan"
+        class="mt-3 border-t border-line pt-3 text-sm"
+      >
+        <div class="flex justify-between">
+          <dt>Pemenang{{ dealerIs === 'winner' ? ' (dealer)' : '' }} dapat</dt><dd class="num font-bold">
+            {{ fmtPoin(hkScores[0] ?? 0) }}
+          </dd>
+        </div>
+        <div
+          v-for="p in hkPayers"
+          :key="p.i"
+          class="flex justify-between"
+        >
+          <dt>{{ p.label }}</dt><dd class="num font-bold">
+            {{ fmtPoin(hkScores[p.i] ?? 0) }}
+          </dd>
+        </div>
+      </dl>
+      <button
+        v-if="Object.keys(picks).length"
+        type="button"
+        class="btn btn-soft mt-3"
+        @click="reset"
+      >
+        Hitung lagi
+      </button>
+    </section>
+    <section
+      v-else
+      class="tile mt-4 p-5"
+      aria-live="polite"
+    >
+      <p
+        v-if="!result"
+        class="text-sm"
+      >
+        Pilih 14 ubin di atas. Poinnya muncul di sini.
+      </p>
+      <p
+        v-else-if="!result.ok"
+        class="font-semibold"
+      >
+        {{ result.reason }}
+      </p>
+      <p
+        v-else-if="!answered"
+        class="font-semibold"
+      >
+        Jawab pertanyaan di atas untuk melihat poinnya.
+      </p>
+      <template v-else>
+        <p class="num font-display text-5xl font-extrabold">
+          {{ result.faan }}<span class="text-xl"> poin</span>
+        </p>
+        <p
+          v-if="result.faan < rule.minFaan"
+          role="alert"
+          class="mt-2 rounded-xl bg-red-dot px-3 py-2 text-sm font-semibold text-white"
+        >
+          Belum bisa menang, minimal {{ rule.minFaan }} poin.
+        </p>
+        <ul class="mt-3 space-y-1 text-sm">
+          <li
+            v-for="l in result.lines"
+            :key="l.id"
+            class="flex justify-between gap-2"
+          >
+            <span>{{ l.name }}<template v-if="l.n > 1">
+              ×{{ l.n }}
+            </template></span><b class="num">{{ l.points }}</b>
+          </li>
+        </ul>
+        <dl
+          v-if="scores && result.faan >= rule.minFaan"
+          class="mt-3 border-t border-line pt-3 text-sm"
+        >
+          <div class="flex justify-between">
+            <dt>Pemenang dapat</dt><dd class="num font-bold">
+              {{ fmtPoin(scores[0]) }}
+            </dd>
+          </div>
+          <template v-if="!selfDrawn">
+            <div class="flex justify-between">
+              <dt>Pembuang dapat</dt><dd class="num font-bold">
+                {{ fmtPoin(scores[1]) }}
+              </dd>
+            </div>
+            <div class="flex justify-between">
+              <dt>Dua pemain lain, masing-masing</dt><dd class="num font-bold">
+                {{ fmtPoin(scores[2]) }}
+              </dd>
+            </div>
+          </template>
+        </dl>
+      </template>
+      <button
+        v-if="tiles.length"
+        type="button"
+        class="btn btn-soft mt-3"
+        @click="reset"
+      >
+        Hitung lagi
+      </button>
+    </section>
+
+    <p class="mt-4 text-center text-sm text-tile/80">
+      Main sungguhan? Scan QR di meja supaya skornya masuk peringkat.
+    </p>
+  </div>
+</template>

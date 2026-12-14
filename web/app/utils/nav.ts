@@ -60,3 +60,67 @@ export function navGroups(role: StaffRole, b: Badges | null): NavGroup[] {
 }
 
 export const ROLE_LABEL: Record<StaffRole, string> = { owner: 'Pemilik', kasir: 'Kasir', floor: 'Staf lantai' }
+
+export interface TabChoice {
+  key: string
+  to: string
+  label: string
+}
+
+/** Menu yang boleh dipilih pemilik untuk tab bawah (HP dan tablet). Kuncinya sama dengan SettingsService::POS_TABS di API. */
+export const TAB_CHOICES: TabChoice[] = [
+  { key: 'beranda', to: '/pos', label: 'Beranda' },
+  { key: 'meja', to: '/pos/meja', label: 'Meja' },
+  { key: 'pesanan', to: '/pos/pesanan', label: 'Pesanan' },
+  { key: 'reservasi', to: '/pos/reservasi', label: 'Reservasi' },
+  { key: 'game', to: '/pos/game', label: 'Game' },
+  { key: 'member', to: '/pos/member', label: 'Member' },
+  { key: 'acara', to: '/pos/acara', label: 'Acara' },
+  { key: 'tutup', to: '/pos/tutup', label: 'Tutup hari' },
+  { key: 'laporan', to: '/pos/laporan', label: 'Laporan' },
+  { key: 'staf', to: '/pos/staf', label: 'Staf' },
+]
+
+export const DEFAULT_TABS = 'meja,pesanan,member'
+export const MAX_TABS = 4
+
+/**
+ * Isi tab bawah: pilihan pemilik, disaring menurut menu yang memang boleh dilihat peran itu.
+ * Bila tidak ada satu pun yang boleh dilihat, dipakai bawaan.
+ */
+export function bottomTabs(groups: NavGroup[], setting: string | null | undefined): NavItem[] {
+  const items = groups.flatMap(g => g.items)
+  const pick = (value: string): NavItem[] => value.split(',').flatMap((key) => {
+    const choice = TAB_CHOICES.find(c => c.key === key)
+    const item = choice && items.find(i => i.to === choice.to)
+    return choice && item ? [{ ...item, label: choice.label }] : []
+  }).slice(0, MAX_TABS)
+  const chosen = pick(setting || DEFAULT_TABS)
+
+  return chosen.length ? chosen : pick(DEFAULT_TABS)
+}
+
+const PLAYER = {
+  home: { to: '/', label: 'Beranda', icon: 'i-lucide-home', exact: true },
+  table: { to: '/main', label: 'Meja', icon: 'i-lucide-grid-2x2' },
+  ranking: { to: '/ranking', label: 'Ranking', icon: 'i-lucide-trophy' },
+  events: { to: '/acara', label: 'Acara', icon: 'i-lucide-calendar-days' },
+  card: { to: '/kartu', label: 'Kartu', icon: 'i-lucide-credit-card' },
+  rules: { to: '/aturan', label: 'Aturan', icon: 'i-lucide-book-open' },
+  count: { to: '/hitung', label: 'Hitung poin', icon: 'i-lucide-calculator' },
+  login: { to: '/masuk', label: 'Masuk', icon: 'i-lucide-log-in' },
+} satisfies Record<string, NavItem>
+
+/** Tab bawah di HP: paling banyak lima, beda untuk tamu dan member. */
+export function playerTabs(member: boolean): NavItem[] {
+  return member
+    ? [PLAYER.home, PLAYER.table, PLAYER.ranking, PLAYER.events, PLAYER.card]
+    : [PLAYER.home, PLAYER.ranking, PLAYER.events, PLAYER.rules, PLAYER.login]
+}
+
+/** Menu samping di tablet dan desktop: ruangnya cukup untuk semua halaman. */
+export function playerMenu(member: boolean): NavItem[] {
+  return member
+    ? [PLAYER.home, PLAYER.table, PLAYER.ranking, PLAYER.events, PLAYER.card, PLAYER.rules, PLAYER.count]
+    : [PLAYER.home, PLAYER.ranking, PLAYER.events, PLAYER.rules, PLAYER.count, PLAYER.login]
+}

@@ -73,7 +73,7 @@ function toggle<T>(list: T[], x: T): T[] {
     <KitTitle sub="Harga dikunci saat meja dibuka. Perubahan di sini berlaku untuk meja yang dibuka sesudahnya.">
       Harga &amp; paket
     </KitTitle>
-    <div class="grid xl:grid-cols-2 gap-4 items-start">
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
       <KitPanel title="Jenis meja dan tarif per jam">
         <template #right>
           <button
@@ -208,7 +208,7 @@ function toggle<T>(list: T[], x: T): T[] {
                 type="checkbox"
               > Aktif</label>
             </div>
-            <div class="grid grid-cols-4 gap-2">
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <KitField label="Menit">
                 <input
                   :value="p.minutes"
@@ -375,7 +375,7 @@ function toggle<T>(list: T[], x: T): T[] {
           <div
             v-for="(p, i) in rows.packs"
             :key="i"
-            class="grid grid-cols-[1fr_80px_1fr_70px_auto] gap-2 items-end"
+            class="grid grid-cols-2 gap-2 items-end sm:grid-cols-[1fr_80px_1fr_70px_auto]"
             :class="{ 'opacity-50': !on(p.active) }"
           >
             <KitField label="Nama">

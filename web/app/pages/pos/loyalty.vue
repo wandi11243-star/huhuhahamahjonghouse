@@ -82,7 +82,7 @@ const digits = (v: string) => v.replace(/\D/g, '')
         </div>
       </div>
 
-      <div class="grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4 mb-4">
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4 mb-4">
         <KitPanel title="Hadiah tukar poin">
           <template #right>
             <button
@@ -157,7 +157,7 @@ const digits = (v: string) => v.replace(/\D/g, '')
         </div>
       </div>
 
-      <div class="grid lg:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <PosSettingsForm
           title="Aturan deposit"
           :s="s"

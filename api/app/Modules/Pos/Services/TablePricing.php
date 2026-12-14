@@ -133,7 +133,7 @@ final class TablePricing
      * @param  Pricing  $p
      * @return array{rate: int, label: string, hh: bool, kind: string}
      */
-    private static function rateAt(CarbonImmutable $at, array $p): array
+    public static function rateAt(CarbonImmutable $at, array $p): array
     {
         $kind = self::dayKind($at, $p);
         $base = ['rate' => $p['rates'][$kind], 'label' => ($p['type_name'] ?? '').' · '.self::KIND_LABEL[$kind], 'hh' => false, 'kind' => $kind];

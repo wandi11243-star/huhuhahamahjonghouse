@@ -93,7 +93,7 @@ async function saveDecision(): Promise<void> {
       <KitEmpty v-if="!nMoney && !m.stock.length">
         Tidak ada yang perlu dicek di periode ini.
       </KitEmpty>
-      <div class="grid lg:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <KitPanel
           v-if="m.discounts.length"
           :title="`Diskon ${m.rule.pct}% ke atas`"

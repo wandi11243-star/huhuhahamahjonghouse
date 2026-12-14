@@ -64,6 +64,9 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 @layer components {
   /* Sama dengan versi lama: garis krem 2px, sudut 12px, garis hijau kain meja saat fokus. */
   .field {
+    /* Kotak isian ikut menyempit di kolom sempit, tidak mendorong halaman melebar di HP. */
+    min-width: 0;
+    max-width: 100%;
     border-radius: 12px;
     border: 2px solid var(--color-line);
     background-color: #fff;

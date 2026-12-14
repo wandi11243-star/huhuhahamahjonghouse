@@ -94,3 +94,18 @@ it('falls back to the default value when an older database lacks a setting', fun
     $this->getJson('/api/v1/pos/tables')->assertOk();
     expect(app(SettingsService::class)->get('day_cutoff'))->toBe(4);
 });
+
+it('lets only the owner choose the bottom tabs, from the known menus only', function (): void {
+    $this->getJson('/api/v1/staff/status')->assertOk()->assertJsonPath('data.tabs', 'meja,pesanan,member');
+
+    financeActAs(financeStaff('kasir', 'Rani'));
+    $this->postJson('/api/v1/pos/settings', ['pos_tabs' => 'meja'])->assertForbidden();
+
+    financeActAs(financeStaff('owner', 'Bu Owner'));
+    $this->postJson('/api/v1/pos/settings', ['pos_tabs' => ''])->assertStatus(422);
+    $this->postJson('/api/v1/pos/settings', ['pos_tabs' => 'meja,hack'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/settings', ['pos_tabs' => 'meja,meja'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/settings', ['pos_tabs' => 'meja,pesanan,member,game,acara'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/settings', ['pos_tabs' => 'game,meja'])->assertOk()->assertJsonPath('data.pos_tabs', 'game,meja');
+    $this->getJson('/api/v1/staff/status')->assertOk()->assertJsonPath('data.tabs', 'game,meja');
+});

@@ -47,6 +47,8 @@ export interface TablePage {
   table: { id: number, name: string, code: string, type: string | null }
   running: boolean
   started_at: string | null
+  /** Terisi hanya saat meja belum dibuka: boleh atau tidaknya pemain memulai sendiri. */
+  self_start: { allowed: boolean, reason: string | null, rate: number | null, min_minutes: number | null } | null
   game: GameView | null
   me: { nickname: string, avatar: string } | null
   seated: boolean

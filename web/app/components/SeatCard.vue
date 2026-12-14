@@ -34,7 +34,7 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
   </div>
   <div
     v-else
-    class="tile relative h-full overflow-hidden p-3"
+    class="tile relative h-full overflow-hidden py-3 pl-4 pr-3"
     :class="s.you ? 'ring-4 ring-gold' : ''"
   >
     <span
@@ -55,7 +55,7 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
       >T</span>
       <b class="flex-1 truncate">{{ s.name }}</b>
     </div>
-    <div class="mt-1 flex items-center gap-1.5 text-xs">
+    <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
       <span class="font-serif text-base font-bold leading-none">{{ HAN[s.wind] }}</span><span>{{ WIND_NAMES[s.wind] }}</span>
       <span
         v-if="s.dealer"
