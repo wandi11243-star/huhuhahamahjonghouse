@@ -43,6 +43,7 @@ OWNER_SETUP_KEY=...
 
 # Sesi dan cookie. SPA dan API satu domain, jadi tidak perlu CORS.
 SESSION_DRIVER=database
+# SESSION_LIFETIME tidak perlu diisi: bawaannya 129600 menit (90 hari). Jangan diisi 120, login jadi habis tiap 2 jam.
 SESSION_SECURE_COOKIE=true
 SESSION_DOMAIN=null
 SANCTUM_STATEFUL_DOMAINS=huhuhahamahjonghouse.com,www.huhuhahamahjonghouse.com

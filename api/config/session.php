@@ -32,7 +32,8 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    // 90 hari, supaya member tidak sering masuk ulang. Batas mutlak per akun (staf 16 jam) ada di App\Auth\AuthSessions.
+    'lifetime' => (int) env('SESSION_LIFETIME', 129600),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
