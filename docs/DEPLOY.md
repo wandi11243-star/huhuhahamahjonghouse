@@ -58,8 +58,9 @@ dokumentasi API (`/docs/api`) tertutup (403) dan `composer install --no-dev` tid
 ## Rollback dan cadangan
 
 Untuk rollback kode, jalankan workflow dari branch atau tag yang menunjuk ke commit sebelumnya dan sudah lolos CI.
-Migrasi database tidak dibatalkan otomatis. Gunakan cPanel Backup atau phpMyAdmin Export untuk membuat
-cadangan sebelum migrasi yang mengubah data produksi.
+Setiap deploy membuat cadangan database lebih dulu di `~/huhuhaha-backups/` (di luar folder web, 10 terakhir disimpan).
+Bila cadangan gagal, deploy berhenti sebelum mengubah apa pun. Isinya data pribadi, jadi jangan dibagikan.
+Migrasi database tidak dibatalkan otomatis. Untuk memulihkan, impor berkas `.sql.gz` lewat phpMyAdmin.
 
 ## Verifikasi pasca-deploy yang tidak diotomatiskan
 
