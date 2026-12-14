@@ -54,11 +54,37 @@ class PublicBoard
         $champion = DB::table('season_awards as a')->join('members as m', 'm.id', '=', 'a.member_id')->where('a.place', 1)->orderByDesc('a.season')->first(['a.season', 'a.prize', 'm.nickname']);
         $next = DB::table('events')->whereIn('status', ['daftar', 'main'])->where('starts_at', '>=', now()->subHours(6))->orderBy('starts_at')->first(['id', 'name', 'starts_at', 'kind']);
 
-        return $this->standings->boards() + [
+        $boards = $this->standings->boards();
+
+        return $boards + [
+            'slides' => $this->slides($boards), 'slide_seconds' => (int) $this->settings->get('tv_seconds', 15),
             'venue' => $this->settings->get('venue_name', ''), 'tagline' => $this->settings->get('venue_tagline', ''), 'now' => now()->toIso8601String(),
             'season_key' => Season::key(now()), 'live' => $live->all(), 'live_info' => $this->standings->liveInfo(), 'champion' => $champion, 'next_event' => $next,
             'tables' => DB::table('venue_tables')->where('active', true)->count(),
         ];
+    }
+
+    /**
+     * Papan yang bergantian di layar TV. Aturan utama bulan ini selalu tampil, papan lain hanya bila ada isinya.
+     *
+     * @param  array<string, list<array<string, mixed>>>  $boards
+     * @return list<array{key: string, label: string, title: string, unit: string, rows: list<array<string, mixed>>}>
+     */
+    private function slides(array $boards): array
+    {
+        $main = $this->standings->leaderboard('bulan', null);
+        $slides = [];
+        foreach ($main['boards'] as $i => $b) {
+            $rows = $i === 0 ? $main['rows'] : $this->standings->leaderboard('bulan', null, $b['key'])['rows'];
+            $hours = $b['key'] === Standings::HOURS_BOARD;
+            $slides[] = ['key' => "bulan-{$b['key']}", 'label' => 'Bulan ini', 'title' => $b['label'], 'unit' => $hours ? 'menit' : 'skor',
+                'rows' => array_map(fn (array $r): array => $hours ? $r + ['points' => $r['minutes']] : $r, array_slice($rows, 0, 10))];
+        }
+        $slides[] = ['key' => 'malam', 'label' => 'Malam ini', 'title' => 'Peringkat malam ini', 'unit' => 'skor', 'rows' => $boards['malam']];
+        $slides[] = ['key' => 'musim', 'label' => 'Musim ini', 'title' => 'Juara musim', 'unit' => 'skor', 'rows' => $boards['musim']];
+        $slides[] = ['key' => 'hand', 'label' => 'Musim ini', 'title' => 'Hand terbesar', 'unit' => 'poin', 'rows' => $boards['best_hand']];
+
+        return array_values(array_filter($slides, fn (array $s, int $i): bool => $i === 0 || $s['rows'] !== [], ARRAY_FILTER_USE_BOTH));
     }
 
     /**

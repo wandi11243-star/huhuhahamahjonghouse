@@ -40,7 +40,9 @@ it('allows only the inline scripts of the shell by hash and sends strict securit
         ->and($csp)->toContain("frame-ancestors 'none'")->toContain("object-src 'none'")->not->toContain('unsafe-eval');
     $response->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeader('X-Frame-Options', 'DENY')
-        ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+        // Kamera hanya untuk halaman sendiri: dipakai memindai QR meja.
+        ->assertHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()');
 });
 
 it('locks down API responses with the strictest policy and no caching', function (): void {

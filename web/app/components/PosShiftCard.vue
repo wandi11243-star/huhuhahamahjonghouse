@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { jam, rupiah } from '~/utils/format'
 
-/** Shift kasir: modal laci saat buka, hitung uang saat tutup. Dipakai di halaman Staf dan Tutup hari, sama dengan ShiftCard versi lama. */
+/** Shift kasir: modal laci saat buka, hitung uang saat tutup. Dipakai di halaman Staf dan Tutup kasir, sama dengan ShiftCard versi lama. */
 interface MyShift {
   open: boolean
   expected?: number

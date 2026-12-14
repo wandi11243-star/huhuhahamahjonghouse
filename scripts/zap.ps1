@@ -36,7 +36,7 @@ function New-ApiSession([string]$Kind) {
   $xsrf = [Uri]::UnescapeDataString(($s.Cookies.GetCookies($local) | Where-Object Name -eq 'XSRF-TOKEN').Value)
   $h['X-XSRF-TOKEN'] = $xsrf
   if ($Kind -eq 'owner') {
-    $body = @{ name = 'Pemilik ZAP'; pin = '482916'; phone = '081200000099' } | ConvertTo-Json
+    $body = @{ name = 'Pemilik ZAP'; username = 'zap'; password = 'pemilik-zap'; pin = '482916'; phone = '081200000099' } | ConvertTo-Json
     Invoke-WebRequest "$local/api/v1/staff/setup" -Method Post -WebSession $s -Headers $h -Body $body -ContentType 'application/json' -UseBasicParsing | Out-Null
   }
   else {

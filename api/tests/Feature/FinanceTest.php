@@ -153,7 +153,7 @@ it('computes tiers from spend', function (): void {
         ->and($wallet->tierFor(3500000)['next'])->toBeNull();
 });
 
-it('closes the day, books the cash difference, locks writes and reopens by owner only', function (): void {
+it('closes the cashier per payment method, books the cash difference, locks writes and reopens by owner only', function (): void {
     $owner = financeStaff('owner', 'Pemilik');
     $cashier = financeStaff('kasir', 'Sari', '222222');
     $day = app(SettingsService::class)->today();
@@ -163,27 +163,45 @@ it('closes the day, books the cash difference, locks writes and reopens by owner
     $this->postJson('/api/v1/pos/finance/cash', ['type' => 'modal', 'amount' => 1000000, 'method' => 'tunai', 'memo' => 'Modal laci'])->assertCreated();
 
     financeActAs($cashier, '222222');
-    $pre = $this->getJson('/api/v1/pos/finance/close')->assertOk()->json('data');
-    expect($pre['cash_system'])->toBe(1000000);
+    $this->postJson('/api/v1/pos/shifts/open', ['opening_cash' => 1000000])->assertSuccessful();
+    foreach ([['tunai', 300000], ['qris', 200000], ['transfer', 150000]] as [$method, $amount]) {
+        $this->postJson("/api/v1/pos/members/{$member->id}/topup", ['amount' => $amount, 'method' => $method])->assertSuccessful();
+    }
 
-    $this->postJson('/api/v1/pos/finance/close', ['qris_counted' => 0])->assertStatus(422);
-    $closed = $this->postJson('/api/v1/pos/finance/close', ['cash_counted' => 998000, 'qris_counted' => 0, 'note' => 'kurang 2rb'])->assertOk()->json('data');
-    expect($closed['record']['cash_counted'] - $closed['record']['cash_system'])->toBe(-2000)
+    // POS tunai = modal laci + kas masuk - kas keluar, yaitu isi laci yang seharusnya. Setor modal lewat buku tidak ikut.
+    $this->postJson('/api/v1/pos/finance/cash', ['type' => 'biaya', 'amount' => 50000, 'method' => 'tunai', 'account' => '6-100', 'memo' => 'Es batu'])->assertCreated();
+    expect($this->getJson('/api/v1/pos/finance/close')->assertOk()->json('data.pos'))->toBe(['tunai' => 1250000, 'qris' => 200000, 'transfer' => 150000, 'edc' => 0]);
+
+    $close = fn (array $actual, string $note = '') => $this->postJson('/api/v1/pos/finance/close', ['actual' => $actual, 'note' => $note]);
+    $close(['tunai' => 1250000, 'qris' => 200000])->assertStatus(422);
+    $close(['tunai' => 1240000, 'qris' => 200000, 'transfer' => 150000])->assertStatus(422);
+    $close(['tunai' => 1248000, 'qris' => 200000, 'transfer' => 150000, 'lain' => 1])->assertStatus(422);
+    $closed = $close(['tunai' => 1248000, 'qris' => 200000, 'transfer' => 150000, 'edc' => null])->assertOk()->json('data');
+    expect($closed['lines'][0])->toBe(['method' => 'tunai', 'pos' => 1250000, 'actual' => 1248000])
+        ->and($closed['lines'])->toHaveCount(4)->and($closed['open_shifts'])->toBe([])
         ->and(DayClose::query()->where('day', $day)->value('closed'))->toBeTrue();
 
-    $this->postJson('/api/v1/pos/finance/close', ['cash_counted' => 998000])->assertStatus(409);
+    $close(['tunai' => 1248000, 'qris' => 200000, 'transfer' => 150000])->assertStatus(409);
     $this->postJson("/api/v1/pos/members/{$member->id}/topup", ['amount' => 100000, 'method' => 'tunai'])->assertStatus(409);
     $this->postJson('/api/v1/pos/finance/reopen', ['day' => $day])->assertForbidden();
     $this->getJson('/api/v1/pos/finance/close?day=2020-01-01')->assertForbidden();
 
+    $cash = function () use ($day): int {
+        $bs = $this->getJson("/api/v1/pos/finance/balance?to={$day}")->assertOk()->json('data');
+        expect($bs['balanced'])->toBeTrue();
+
+        return collect($bs['assets'])->firstWhere('code', Acc::KAS)['balance'];
+    };
     financeActAs($owner);
+    expect($cash())->toBe(1248000);
     $this->postJson('/api/v1/pos/finance/reopen', ['day' => $day])->assertOk();
     $this->postJson('/api/v1/pos/finance/reopen', ['day' => $day])->assertStatus(409);
-    $bs = $this->getJson("/api/v1/pos/finance/balance?to={$day}")->assertOk()->json('data');
-    $cash = collect($bs['assets'])->firstWhere('code', Acc::KAS)['balance'];
-    expect($bs['balanced'])->toBeTrue()->and($cash)->toBe(998000);
 
-    $this->getJson('/api/v1/pos/finance/closes')->assertOk()->assertJsonCount(1, 'data');
+    // Ditutup ulang: angka POS tidak berubah, dan hanya perubahan selisihnya yang dibukukan.
+    expect($this->getJson('/api/v1/pos/finance/close')->json('data.pos.tunai'))->toBe(1250000);
+    $close(['tunai' => 1249000, 'qris' => 190000, 'transfer' => 150000], 'QRIS belum masuk')->assertOk();
+    expect($cash())->toBe(1249000);
+    $this->getJson('/api/v1/pos/finance/closes')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.diff', fn (mixed $v): bool => (int) $v === -11000);
 });
 
 it('manages accounts and system accounts cannot be disabled', function (): void {

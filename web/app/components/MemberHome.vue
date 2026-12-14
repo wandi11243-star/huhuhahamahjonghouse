@@ -78,18 +78,20 @@ async function logout(): Promise<void> {
       >
         <UIcon name="i-lucide-nfc" /> Kembali ke meja
       </NuxtLink>
-      <div
+      <NuxtLink
         v-else
+        to="/scan"
         class="mt-6 flex items-center gap-3 rounded-2xl border-2 border-dashed border-tile/40 p-4"
       >
         <UIcon
-          name="i-lucide-nfc"
-          class="shrink-0"
+          name="i-lucide-qr-code"
+          class="size-8 shrink-0 text-gold"
         />
         <p class="text-sm">
-          Di meja, tempel HP ke stiker NFC atau scan QR untuk mulai mencatat skor.
+          <b class="block text-base">Scan QR di meja</b>
+          Ketuk di sini untuk membuka kamera, atau tempel HP ke stiker NFC di meja.
         </p>
-      </div>
+      </NuxtLink>
       <section class="mt-7">
         <h3 class="mb-2 text-xl font-bold">
           Game terakhir

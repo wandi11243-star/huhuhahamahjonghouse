@@ -2,7 +2,7 @@
 import type { StaffMe } from '~/types/api'
 import type { NavGroup } from '~/utils/nav'
 
-defineProps<{ groups: NavGroup[], venue: string, day: string, staff: StaffMe | null }>()
+defineProps<{ groups: NavGroup[], venue: string, kitchen: boolean, staff: StaffMe | null }>()
 defineEmits<{ logout: [] }>()
 const route = useRoute()
 const { logo } = useVenue()
@@ -25,7 +25,6 @@ function active(to: string, exact?: boolean): boolean {
       >
       <span class="min-w-0">
         <span class="block font-display font-extrabold text-base leading-tight">{{ venue }}</span>
-        <span class="block text-xs text-tile/75 mt-0.5 num">Hari usaha {{ day }}</span>
       </span>
     </NuxtLink>
 
@@ -78,6 +77,7 @@ function active(to: string, exact?: boolean): boolean {
           class="size-[18px]"
         /> Papan TV</a>
         <NuxtLink
+          v-if="kitchen"
           to="/pos/pesanan?layar=semua"
           class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-tile/85 hover:bg-white/10"
         >

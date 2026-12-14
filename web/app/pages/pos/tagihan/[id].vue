@@ -3,12 +3,15 @@ import { durasi, jam, parseServerTime, rupiah, tanggal } from '~/utils/format'
 import type { OptionLine, OptionProduct } from '~/components/OptionSheet.vue'
 import type { PickedMember } from '~/components/MemberPicker.vue'
 import type { ReceiptRow } from '~/components/PosReceipt.vue'
+import type { SplitPay } from '~/components/PosSplitBill.vue'
+import { undoLeave } from '~/utils/split'
+import type { PaidShare, Sitter, SplitState } from '~/utils/split'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
 interface Item { id: number, product_id: number | null, name: string, qty: number, price: number, status: string, source: string, options: string | null, note: string | null }
 interface Adjustment { id: number, label: string | null, amount: number, kind: string, approved_name: string | null }
-interface Payment { id: number, method: string, amount: number, voided: boolean | number, cash_received: number | null, minutes: number | null, nickname: string | null }
+interface Payment { id: number, method: string, amount: number, voided: boolean | number, cash_received: number | null, minutes: number | null, nickname: string | null, payer_name: string | null, advance: boolean | number, occurred_at: string }
 interface Line { label: string, minutes?: number, amount: number, hh?: boolean }
 interface MemberBrief extends PickedMember { hours: number, vouchers: { id: number, code: string, name: string, kind: string }[] }
 interface Bill {
@@ -31,6 +34,9 @@ interface Bill {
   items: Item[]
   adjustments: Adjustment[]
   payments: Payment[]
+  /** Jumlah yang sudah dibayar duluan selagi tagihan terbuka. */
+  prepaid: number
+  split: SplitState | null
   member: MemberBrief | null
   points_estimate: number
   opened_at: string
@@ -38,6 +44,7 @@ interface Bill {
   staff_name: string | null
   void_reason: string | null
   seated: PickedMember[]
+  sitters: Sitter[]
   dp_available: { id: number, name: string, dp_amount: number }[]
   game: { id: number, hands: number } | null
 }
@@ -51,7 +58,9 @@ const STATUS: Record<string, string> = { menunggu: 'Menunggu konfirmasi', baru: 
 const STATUS_TONE: Record<string, 'gold' | 'soft' | 'green' | 'white' | 'red'> = { menunggu: 'gold', baru: 'soft', proses: 'soft', siap: 'green', diantar: 'white', ditolak: 'red' }
 
 const route = useRoute()
-const { staff } = useSession()
+const { staff, staffStatus } = useSession()
+/** Menu sedang ditahan: daftar makanan dan minuman tidak ditampilkan di tagihan. */
+const noMenu = computed(() => featureList(staffStatus.value?.features_off).includes('menu'))
 const { get, post } = useApi()
 const toast = useToast()
 const { prompt: supPrompt, withSup } = useSupervisor()
@@ -64,7 +73,7 @@ const settings = ref<Record<string, string | number> | null>(null)
 const discounts = ref<{ id: number, name: string, pct: number, active: boolean | number }[]>([])
 const cat = ref('Semua')
 const q = ref('')
-const modal = ref<'member' | 'reward' | 'voucher' | 'discount' | 'void' | 'extend' | 'pay' | null>(null)
+const modal = ref<'member' | 'reward' | 'voucher' | 'discount' | 'void' | 'extend' | 'pay' | 'split' | 'custom' | null>(null)
 const opt = ref<Product | null>(null)
 const isOwner = computed(() => staff.value?.role === 'owner')
 const money = computed(() => staff.value?.role !== 'floor')
@@ -112,6 +121,10 @@ const startMs = computed(() => parseServerTime(bill.value?.started_at))
 const elapsed = computed(() => (running.value ? (now.value - startMs.value) / 60000 : 0))
 const left = computed(() => (running.value && bill.value?.mode !== 'terbuka' ? (bill.value?.planned_min ?? 0) - elapsed.value : null))
 const shownTotal = computed(() => (running.value && bill.value?.live ? bill.value.total + bill.value.live.amount : bill.value?.total ?? 0))
+/** Yang masih harus dibayar setelah bayar duluan. */
+const dueTotal = computed(() => shownTotal.value - (bill.value?.prepaid ?? 0))
+const paidShares = computed<PaidShare[]>(() => (bill.value?.payments ?? []).filter(p => !p.voided && p.advance)
+  .map(p => ({ id: p.id, name: p.payer_name ?? p.nickname ?? '', amount: p.amount, at: parseServerTime(p.occurred_at) })))
 const tableLines = computed(() => (running.value ? bill.value?.live?.lines : bill.value?.table_lines) ?? [])
 
 function addProduct(p: Product): void {
@@ -142,17 +155,12 @@ async function pickMember(m: PickedMember): Promise<void> {
 }
 
 // Item luar menu
-const custom = reactive({ name: '', price: 0, qty: 1 })
-const customPrice = computed<number | ''>({
-  get: () => custom.price || '',
-  set: (v) => {
-    custom.price = v === '' ? 0 : v
-  },
-})
-async function addCustom(): Promise<void> {
-  if (await call('/custom', { name: custom.name, price: custom.price, qty: custom.qty || 1 })) {
-    Object.assign(custom, { name: '', price: 0, qty: 1 })
+async function addCustom(item: { name: string, price: number, qty: number }): Promise<unknown> {
+  const r = await call('/custom', item)
+  if (r && modal.value === 'custom') {
+    modal.value = null
   }
+  return r
 }
 
 // Voucher, diskon, batal
@@ -202,7 +210,7 @@ function voidPaid(): void {
 }
 
 // Pembayaran campuran
-interface PayLine { method: string, amount: number, member_id: number | '', pin: string, cash_received: number | '', minutes: number, reservation_id: number | null }
+interface PayLine { payer: string, method: string, amount: number, member_id: number | '', pin: string, cash_received: number | '', minutes: number, reservation_id: number | null }
 const lines = ref<PayLine[]>([])
 const extraMembers = ref<Member[]>([])
 const pickingFor = ref<number | null>(null)
@@ -223,26 +231,30 @@ const needsMember = (m: string): boolean => m === 'deposit' || m === 'jam'
 const jamValue = (min: number): number => (bill.value?.table_minutes ? Math.min(bill.value.total, Math.round((bill.value.table_amount * min) / bill.value.table_minutes)) : 0)
 const amountOf = (l: PayLine): number => (l.method === 'jam' ? jamValue(Number(l.minutes) || 0) : Number(l.amount) || 0)
 const paid = computed(() => lines.value.reduce((a, l) => a + amountOf(l), 0))
-const remaining = computed(() => (bill.value?.total ?? 0) - paid.value)
-const methods = computed(() => Object.entries(METHOD).filter(([k]) => (k !== 'jam' || (bill.value?.table_minutes ?? 0) > 0) && (k !== 'dp' || bill.value?.dp_available.length)))
+/** Orang yang sedang membayar bagiannya selagi tagihan masih terbuka. Null = pembayaran yang melunasi tagihan. */
+const early = ref<SplitPay | null>(null)
+const payTarget = computed(() => early.value?.amount ?? dueTotal.value)
+const remaining = computed(() => payTarget.value - paid.value)
+const methods = computed(() => Object.entries(METHOD).filter(([k]) => !(early.value && ['jam', 'dp'].includes(k)) && (k !== 'jam' || (bill.value?.table_minutes ?? 0) > 0) && (k !== 'dp' || bill.value?.dp_available.length)))
 const valid = computed(() => remaining.value === 0 && lines.value.every(l => amountOf(l) > 0
   && (!needsMember(l.method) || (l.member_id && /^\d{6}$/.test(l.pin)))
   && (l.method !== 'tunai' || l.cash_received === '' || Number(l.cash_received) >= Number(l.amount))))
 
 function payLine(method: string, amount: number, extra: Partial<PayLine> = {}): PayLine {
-  return { method, amount, member_id: '', pin: '', cash_received: '', minutes: 0, reservation_id: null, ...extra }
+  return { payer: '', method, amount, member_id: '', pin: '', cash_received: '', minutes: 0, reservation_id: null, ...extra }
 }
 function openPay(): void {
   const b = bill.value
+  early.value = null
   if (!b) {
     return
   }
   const dp = b.dp_available[0]
   if (dp) {
-    lines.value = [payLine('dp', Math.min(dp.dp_amount, b.total), { reservation_id: dp.id }), ...(b.total > dp.dp_amount ? [payLine('qris', b.total - dp.dp_amount)] : [])]
+    lines.value = [payLine('dp', Math.min(dp.dp_amount, dueTotal.value), { reservation_id: dp.id }), ...(dueTotal.value > dp.dp_amount ? [payLine('qris', dueTotal.value - dp.dp_amount)] : [])]
   }
   else {
-    lines.value = [payLine('qris', b.total)]
+    lines.value = dueTotal.value > 0 ? [payLine('qris', dueTotal.value)] : []
   }
   payErr.value = ''
   modal.value = 'pay'
@@ -250,6 +262,7 @@ function openPay(): void {
 function addPayLine(method: string): void {
   const first = members.value[0]
   lines.value.push(payLine(method, Math.max(0, remaining.value), {
+    payer: early.value?.name ?? '',
     member_id: needsMember(method) && first ? first.id : '',
     minutes: method === 'jam' ? Math.min(bill.value?.table_minutes ?? 0, first?.hours ?? 0) : 0,
     reservation_id: method === 'dp' ? bill.value?.dp_available[0]?.id ?? null : null,
@@ -264,11 +277,46 @@ function setMethod(l: PayLine, k: string): void {
     reservation_id: k === 'dp' ? bill.value?.dp_available[0]?.id ?? null : null,
   })
 }
-function splitEvenly(): void {
-  const total = bill.value?.total ?? 0
-  const n = people.value.length
-  const each = Math.floor(total / n)
-  lines.value = people.value.map((m, i) => payLine(m.balance >= each ? 'deposit' : 'qris', i === n - 1 ? total - each * (n - 1) : each, { member_id: m.id }))
+/** Pembagian disimpan di tagihan, jadi tidak hilang saat halaman dimuat ulang dan sama di kasir lain. */
+async function saveSplit(state: SplitState | null): Promise<void> {
+  if (bill.value) {
+    bill.value.split = state
+  }
+  try {
+    await post(`/pos/bills/${id.value}/split`, { split: state })
+  }
+  catch (e) {
+    err.value = (e as Error).message
+  }
+}
+const splitEnd = computed(() => (running.value ? now.value : parseServerTime(bill.value?.ended_at)))
+const splitItems = computed(() => visibleItems.value.map(i => ({ id: i.id, name: `${i.qty}x ${i.name}`, amount: i.price * i.qty })))
+function payShare(r: SplitPay): void {
+  // Orang terakhir setelah waktu berhenti langsung melunasi tagihan.
+  const last = !running.value && r.amount >= dueTotal.value && !waiting.value.length
+  payEach([r])
+  early.value = last ? null : r
+}
+/** Naik setelah uang dikembalikan, supaya jendela bagi tagihan memuat ulang jam pulangnya. */
+const splitKey = ref(0)
+async function refundShare(paymentId: number): Promise<void> {
+  const share = paidShares.value.find(p => p.id === paymentId)
+  const ok = await callSup(`/prepay/${paymentId}/cancel`, {}, 'Pembayaran dikembalikan.')
+  const state = bill.value?.split
+  if (ok && share && state) {
+    await saveSplit(undoLeave(state, share))
+    splitKey.value++
+  }
+  if (err.value) {
+    // Garis merah halaman tertutup jendela bagi tagihan.
+    toast.add({ title: err.value, color: 'error' })
+  }
+}
+function payEach(rows: SplitPay[]): void {
+  early.value = null
+  lines.value = rows.map(r => payLine('qris', r.amount, { payer: r.name, member_id: r.memberId ?? '' }))
+  payErr.value = ''
+  modal.value = 'pay'
 }
 function onMemberSelect(l: PayLine, e: Event): void {
   const v = (e.target as HTMLSelectElement).value
@@ -291,12 +339,15 @@ async function submitPay(): Promise<void> {
   if (busy.value || !valid.value) return
   busy.value = true
   payErr.value = ''
+  const who = early.value
   try {
-    await post(`/pos/bills/${id.value}/pay`, {
+    bill.value = await post<Bill>(`/pos/bills/${id.value}/${who ? 'prepay' : 'pay'}`, {
+      paid_before: who ? bill.value?.prepaid ?? 0 : undefined,
       payments: lines.value.map(l => ({
         method: l.method,
         amount: amountOf(l),
         member_id: l.member_id || undefined,
+        payer_name: l.payer || undefined,
         pin: l.pin || undefined,
         minutes: l.method === 'jam' ? Number(l.minutes) : undefined,
         reservation_id: l.reservation_id ?? undefined,
@@ -304,10 +355,25 @@ async function submitPay(): Promise<void> {
       })),
     })
     modal.value = null
+    if (who) {
+      toast.add({ title: `${who.name} sudah bayar ${rupiah(who.amount)}.`, color: 'success' })
+      const state = bill.value?.split
+      if (running.value && state) {
+        // Yang bayar saat meja masih jalan dihitung pulang sekarang, kecuali jam pulangnya sudah diisi.
+        await saveSplit({ ...state, people: state.people.map(p => (p.name.trim() === who.name && p.spans.some(s => s[1] === null)
+          ? { ...p, edited: true, spans: p.spans.map(([a, b]) => [a, b ?? now.value]) }
+          : p)) })
+      }
+    }
     await reload()
+    if (who) {
+      modal.value = 'split'
+    }
   }
   catch (e) {
     payErr.value = (e as Error).message
+    // Kalau jawabannya hilang di jalan, pembayarannya mungkin sudah masuk: tampilkan keadaan terbaru.
+    await reload()
   }
   finally {
     busy.value = false
@@ -362,10 +428,13 @@ const receiptRows = computed<ReceiptRow[]>(() => {
   }
   rows.push(['Total', rupiah(b.ended_at || !b.session_id ? b.total : b.total + (b.live?.amount ?? 0)), true])
   for (const p of b.payments.filter(x => !x.voided)) {
-    rows.push([`${METHOD[p.method] ?? p.method}${p.method === 'jam' ? ` ${durasi(p.minutes ?? 0)}` : ''}${p.nickname ? ` ${p.nickname}` : ''}`, rupiah(p.method === 'tunai' ? p.cash_received ?? p.amount : p.amount)])
+    rows.push([`${METHOD[p.method] ?? p.method}${p.method === 'jam' ? ` ${durasi(p.minutes ?? 0)}` : ''}${p.payer_name || p.nickname ? ` ${p.payer_name || p.nickname}` : ''}`, rupiah(p.method === 'tunai' ? p.cash_received ?? p.amount : p.amount)])
     if (p.method === 'tunai' && (p.cash_received ?? 0) > p.amount) {
       rows.push(['Kembali', rupiah((p.cash_received ?? 0) - p.amount)])
     }
+  }
+  if (b.status === 'open' && b.prepaid) {
+    rows.push(['Sisa', rupiah(dueTotal.value), true])
   }
   return rows
 })
@@ -472,8 +541,14 @@ const print = (): void => {
       </p>
       <KitErr :msg="err" />
 
-      <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <section class="min-w-0">
+      <div
+        class="grid grid-cols-1 items-start gap-5"
+        :class="noMenu ? 'max-w-xl' : 'lg:grid-cols-[minmax(0,1fr)_400px]'"
+      >
+        <section
+          v-if="!noMenu"
+          class="min-w-0"
+        >
           <div class="flex flex-wrap gap-2 mb-3">
             <label class="relative flex-1 min-w-48">
               <UIcon
@@ -508,41 +583,9 @@ const print = (): void => {
 
           <div
             v-if="cat === 'Lain-lain'"
-            class="bg-white rounded-2xl p-4 max-w-md space-y-3"
+            class="bg-white rounded-2xl p-4 max-w-md"
           >
-            <p class="text-sm">
-              Untuk item di luar menu, misalnya sewa kartu atau titipan. Masuk pendapatan lain-lain dan tercatat di log.
-            </p>
-            <KitField label="Nama item">
-              <input
-                v-model="custom.name"
-                class="field w-full"
-              >
-            </KitField>
-            <div class="grid grid-cols-2 gap-3">
-              <KitField label="Harga">
-                <KitMoney
-                  v-model="customPrice"
-                  label="Harga"
-                />
-              </KitField>
-              <KitField label="Jumlah">
-                <input
-                  :value="custom.qty"
-                  class="field num w-full"
-                  inputmode="numeric"
-                  @input="custom.qty = Number(($event.target as HTMLInputElement).value.replace(/\D/g, '')) || 1"
-                >
-              </KitField>
-            </div>
-            <button
-              type="button"
-              class="btn btn-main w-full"
-              :disabled="custom.name.length < 2 || custom.price < 1"
-              @click="addCustom"
-            >
-              Tambah ke tagihan
-            </button>
+            <PosCustomItem :add="addCustom" />
           </div>
           <div
             v-else
@@ -723,7 +766,10 @@ const print = (): void => {
             </div>
           </div>
 
-          <ul class="border-t border-pos pt-1">
+          <ul
+            v-if="visibleItems.length || !noMenu"
+            class="border-t border-pos pt-1"
+          >
             <li
               v-if="!visibleItems.length"
               class="py-2 text-sm text-ink/60"
@@ -815,6 +861,19 @@ const print = (): void => {
               :v="rupiah(shownTotal)"
               strong
             />
+            <template v-if="bill.prepaid">
+              <KitRow
+                v-for="p in paidShares"
+                :key="p.id"
+                :k="`${p.name} sudah bayar`"
+                :v="`-${rupiah(p.amount)}`"
+              />
+              <KitRow
+                :k="dueTotal < 0 ? 'Kelebihan bayar' : running ? 'Sisa sementara' : 'Sisa'"
+                :v="rupiah(Math.abs(dueTotal))"
+                strong
+              />
+            </template>
             <p
               v-if="bill.member && bill.points_estimate > 0 && !running"
               class="text-xs"
@@ -839,10 +898,10 @@ const print = (): void => {
               v-else-if="money"
               type="button"
               class="btn btn-main w-full py-3 text-lg"
-              :disabled="!!waiting.length"
+              :disabled="!!waiting.length || dueTotal < 0"
               @click="openPay"
             >
-              Bayar {{ rupiah(bill.total) }}
+              {{ bill.prepaid && dueTotal === 0 ? 'Sudah dibayar semua, tutup tagihan' : `Bayar ${rupiah(Math.max(0, dueTotal))}` }}
             </button>
             <p
               v-else
@@ -850,6 +909,17 @@ const print = (): void => {
             >
               Pembayaran oleh kasir.
             </p>
+            <button
+              v-if="bill.session_id && shownTotal > 0"
+              type="button"
+              class="btn btn-gold w-full"
+              @click="modal = 'split'"
+            >
+              <UIcon
+                name="i-lucide-users"
+                class="size-4"
+              /> Bagi menurut lama duduk
+            </button>
             <div class="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -881,6 +951,14 @@ const print = (): void => {
               </button>
             </div>
             <button
+              v-if="noMenu"
+              type="button"
+              class="btn btn-soft w-full"
+              @click="modal = 'custom'"
+            >
+              Tambah biaya lain-lain
+            </button>
+            <button
               v-if="money"
               type="button"
               class="w-full text-sm underline"
@@ -906,6 +984,36 @@ const print = (): void => {
         @close="opt = null"
         @add="addOptioned"
       />
+      <PosSplitBill
+        v-if="modal === 'split'"
+        :key="splitKey"
+        :state="bill.split"
+        :paid="paidShares"
+        :sitters="bill.sitters"
+        :member-name="bill.member?.nickname ?? null"
+        :member-id="bill.member?.id ?? null"
+        :start="startMs"
+        :end="splitEnd"
+        :running="running"
+        :money="money"
+        :can-close="money && !waiting.length"
+        :total="shownTotal"
+        :table="running ? bill.live?.amount ?? 0 : bill.table_amount"
+        :items="splitItems"
+        @close="modal = null"
+        @save="saveSplit"
+        @pay="payShare"
+        @pay-each="payEach"
+        @pay-rest="openPay"
+        @refund="refundShare"
+      />
+      <KitModal
+        v-if="modal === 'custom'"
+        title="Biaya lain-lain"
+        @close="modal = null"
+      >
+        <PosCustomItem :add="addCustom" />
+      </KitModal>
       <MemberPicker
         v-if="modal === 'member'"
         @close="modal = null"
@@ -1065,21 +1173,21 @@ const print = (): void => {
 
       <KitModal
         v-if="modal === 'pay'"
-        title="Bayar"
+        :title="early ? `Bayar bagian ${early.name}` : bill.prepaid ? 'Bayar sisa' : 'Bayar'"
         wide
         @close="modal = null"
       >
         <div class="flex items-end justify-between gap-3 flex-wrap">
           <p class="font-display text-5xl font-extrabold num">
-            {{ rupiah(bill.total) }}
+            {{ rupiah(payTarget) }}
           </p>
           <button
-            v-if="people.length > 1"
+            v-if="bill.session_id"
             type="button"
             class="btn btn-soft"
-            @click="splitEvenly"
+            @click="modal = 'split'"
           >
-            Bagi rata {{ people.length }} orang
+            Bagi menurut lama duduk
           </button>
         </div>
         <KitErr :msg="payErr" />
@@ -1089,6 +1197,12 @@ const print = (): void => {
             :key="i"
             class="rounded-xl border-2 border-pos p-3 space-y-2"
           >
+            <p
+              v-if="l.payer"
+              class="flex justify-between gap-3 font-bold"
+            >
+              <span class="min-w-0 truncate">{{ l.payer }}</span><span class="num">{{ rupiah(amountOf(l)) }}</span>
+            </p>
             <div class="flex gap-1 items-center flex-wrap">
               <button
                 v-for="[k, t] in methods"
@@ -1268,7 +1382,7 @@ const print = (): void => {
           :aria-busy="busy"
           @click="submitPay"
         >
-          {{ busy ? 'Memproses pembayaran…' : 'Selesaikan pembayaran' }}
+          {{ busy ? 'Memproses pembayaran…' : early ? 'Terima pembayaran' : 'Selesaikan pembayaran' }}
         </button>
       </KitModal>
       <MemberPicker

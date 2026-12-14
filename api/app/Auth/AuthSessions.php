@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Auth;
  * Masuk dan keluar untuk dua guard (staff dan member) pada satu session.
  *
  * Selain session Laravel, sesi dibatasi umurnya secara mutlak (staf 16 jam, member 90 hari sejak masuk)
- * dan diikat ke sidik jari PIN: mengganti PIN atau menonaktifkan akun langsung mengakhiri semua sesinya.
+ * dan diikat ke sidik jari PIN dan password: menggantinya atau menonaktifkan akun langsung mengakhiri semua sesinya.
  */
 class AuthSessions
 {
@@ -65,6 +65,8 @@ class AuthSessions
 
     private function fingerprint(Staff|Member $account): string
     {
-        return hash('sha256', $account->pin_hash);
+        $password = $account instanceof Staff ? (string) $account->password_hash : '';
+
+        return hash('sha256', $account->pin_hash.$password);
     }
 }

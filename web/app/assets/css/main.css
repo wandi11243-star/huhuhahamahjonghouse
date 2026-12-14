@@ -82,6 +82,8 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
   }
   .field:disabled { opacity: 0.6; cursor: not-allowed; }
   .field::placeholder { color: rgb(42 21 18 / 0.4); }
+  /* Label di atas, kotak isian selebar kolom di bawahnya, dengan jarak yang lega. */
+  .field-box { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .field-sm { padding: 6px 10px; font-size: 0.875rem; border-radius: 10px; }
 
   /* Tombol versi lama: merah utama dengan "punggung" lebih gelap, krem lembut, emas. */

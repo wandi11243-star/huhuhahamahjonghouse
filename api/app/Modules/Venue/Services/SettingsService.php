@@ -36,12 +36,16 @@ class SettingsService
         'points_per_rp' => '10000', 'points_on_partner' => '0', 'points_visit' => '2', 'points_per_hour' => '1', 'points_per_game' => '0',
         'tier_window_days' => '90', 'tier_silver_spend' => '1000000', 'tier_gold_spend' => '3000000',
         'tier_silver_disc' => '5', 'tier_gold_disc' => '10',
-        'guest_start' => '1', 'guest_order' => '1', 'kitchen_late_min' => '15', 'queue_public' => '0', 'reserve_dp' => '50000',
+        'guest_start' => '1', 'guest_order' => '1', 'kitchen_late_min' => '15', 'queue_public' => '0', 'reserve_dp' => '50000', 'tv_seconds' => '15',
         'pos_tabs' => 'meja,pesanan,member',
+        'features_off' => 'pesanan,menu,tetangga,cek',
     ];
 
     /** Menu yang boleh ditaruh di tab bawah kasir (tampilan HP dan tablet). */
     public const POS_TABS = ['beranda', 'meja', 'pesanan', 'reservasi', 'game', 'member', 'acara', 'tutup', 'laporan', 'staf'];
+
+    /** Fitur yang bisa ditahan (disembunyikan) pemilik. Kuncinya sama dengan FEATURES di web/app/utils/nav.ts. */
+    public const FEATURES = ['pesanan', 'menu', 'tetangga', 'cek'];
 
     /** Kunci yang bernilai angka. */
     public const NUMERIC = [
@@ -51,13 +55,13 @@ class SettingsService
         'deposit_max', 'deposit_min_topup', 'deposit_bonus_from', 'deposit_bonus_pct',
         'points_per_rp', 'points_on_partner', 'points_visit', 'points_per_hour', 'points_per_game',
         'tier_window_days', 'tier_silver_spend', 'tier_gold_spend', 'tier_silver_disc', 'tier_gold_disc',
-        'guest_start', 'guest_order', 'kitchen_late_min', 'queue_public', 'reserve_dp',
+        'guest_start', 'guest_order', 'kitchen_late_min', 'queue_public', 'reserve_dp', 'tv_seconds',
     ];
 
     /** Kunci yang bernilai teks dan boleh diubah pemilik. */
     public const TEXT = [
         'venue_name', 'venue_tagline', 'venue_address', 'venue_logo', 'venue_whatsapp', 'receipt_footer',
-        'prize_1', 'prize_2', 'prize_3', 'qris_image', 'game_ruleset', 'pos_tabs',
+        'prize_1', 'prize_2', 'prize_3', 'qris_image', 'game_ruleset', 'pos_tabs', 'features_off',
     ];
 
     /** @var array<string, int|float|string>|null */
@@ -91,6 +95,23 @@ class SettingsService
     {
         DB::table('settings')->updateOrInsert(['name' => $name], ['value' => (string) $value]);
         $this->cache = null;
+    }
+
+    /**
+     * Fitur sedang ditahan pemilik: menunya disembunyikan, datanya tetap ada.
+     */
+    public function held(string $feature): bool
+    {
+        return in_array($feature, explode(',', (string) $this->get('features_off', '')), true);
+    }
+
+    /**
+     * Tamu boleh memesan dari HP: pengaturannya menyala dan layar pesanan tidak sedang ditahan,
+     * karena pesanan tamu hanya bisa diterima dari layar itu.
+     */
+    public function guestCanOrder(): bool
+    {
+        return (bool) $this->get('guest_order', 0) && ! $this->held('pesanan');
     }
 
     /**

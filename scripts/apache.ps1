@@ -8,7 +8,7 @@ function Start-TestApache {
   }
   $root = Split-Path -Parent $PSScriptRoot
   $apache =(Get-ChildItem 'C:\laragon\bin\apache' -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
-  $tmp = Join-Path $env:TEMP 'hh-apache'
+  $tmp = Join-Path $env:TEMP $(if ($Port -eq 8001) { 'hh-apache' } else { "hh-apache-$Port" })
   New-Item -ItemType Directory -Force $tmp | Out-Null
   $phpdir = Split-Path -Parent (Get-Command php).Source
   $docroot = Join-Path $root 'api\public'

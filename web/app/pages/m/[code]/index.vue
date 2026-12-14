@@ -318,10 +318,12 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
 
         <nav
           v-if="data.running"
-          class="mt-4 grid grid-cols-4 gap-2"
+          class="mt-4 grid gap-2"
+          :class="data.orders_held ? 'grid-cols-3' : 'grid-cols-4'"
           aria-label="Aksi meja"
         >
           <NuxtLink
+            v-if="!data.orders_held"
             :to="`/m/${code}/pesan`"
             class="flex flex-col items-center gap-1 rounded-2xl bg-felt-deep py-3 text-xs font-semibold"
           >

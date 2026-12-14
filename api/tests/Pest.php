@@ -4,6 +4,7 @@ use App\Auth\PinHasher;
 use App\Models\Member;
 use App\Models\Staff;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /*
@@ -61,7 +62,7 @@ function something()
 function financeStaff(string $role, string $name, string $pin = '111111'): Staff
 {
     return Staff::query()->create([
-        'name' => $name, 'role' => $role, 'phone' => '', 'supervisor' => $role === 'owner',
+        'name' => $name, 'username' => Str::slug($name, '.'), 'role' => $role, 'phone' => '', 'supervisor' => $role === 'owner',
         'pin_hash' => app(PinHasher::class)->make($pin), 'created_at' => now(),
     ]);
 }
@@ -72,7 +73,7 @@ function financeStaff(string $role, string $name, string $pin = '111111'): Staff
 function financeActAs(Staff $staff, string $pin = '111111'): void
 {
     test()->postJson('/api/v1/staff/logout');
-    test()->postJson('/api/v1/staff/login', ['id' => $staff->id, 'pin' => $pin])->assertOk();
+    test()->postJson('/api/v1/staff/login', ['username' => $staff->username, 'password' => $pin])->assertOk();
 }
 
 function financeMember(string $nick): Member

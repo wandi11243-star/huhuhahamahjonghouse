@@ -31,7 +31,7 @@ class StaffAuthController extends Controller
     ) {}
 
     /**
-     * Status awal untuk layar masuk: perlu setup pemilik atau tidak, siapa yang sudah masuk, dan daftar nama staf aktif.
+     * Status awal untuk layar masuk: perlu setup pemilik atau tidak, dan siapa yang sudah masuk. Daftar staf tidak dibuka ke umum.
      */
     public function status(Request $request): JsonResponse
     {
@@ -42,13 +42,11 @@ class StaffAuthController extends Controller
             'needs_setup' => ! $hasStaff,
             'setup_key_required' => ! $hasStaff && $this->setupKey() !== '',
             'me' => $me instanceof Staff && $me->active ? StaffResource::make($me)->resolve() : null,
-            'names' => $hasStaff
-                ? Staff::query()->where('active', true)->orderBy('id')->get(['id', 'name', 'role'])->all()
-                : [],
             'today' => $this->settings->today(),
             'venue' => $this->settings->get('venue_name'),
             'cutoff' => $this->settings->get('day_cutoff'),
             'tabs' => $this->settings->get('pos_tabs'),
+            'features_off' => $this->settings->get('features_off'),
         ]);
     }
 
@@ -70,10 +68,12 @@ class StaffAuthController extends Controller
 
             return Staff::query()->create([
                 'name' => trim((string) $request->validated('name')),
+                'username' => (string) $request->validated('username'),
                 'role' => StaffRole::Owner->value,
                 'phone' => (string) $request->validated('phone', ''),
                 'supervisor' => true,
                 'pin_hash' => $this->hasher->make((string) $request->validated('pin')),
+                'password_hash' => $this->hasher->make((string) $request->validated('password')),
                 'created_at' => now(),
             ]);
         });
@@ -86,18 +86,17 @@ class StaffAuthController extends Controller
 
     public function login(StaffLoginRequest $request): JsonResponse
     {
-        $phone = $request->validated('phone');
-        $staff = $phone
-            ? Staff::query()->where('active', true)->where('phone', $phone)->first()
-            : Staff::query()->where('active', true)->find((int) $request->validated('id'));
-        $pin = (string) $request->validated('pin');
+        $staff = Staff::query()->where('active', true)->where('username', $request->validated('username'))->first();
+        $password = (string) $request->validated('password');
+        // Pesan sama untuk username yang tidak ada dan password yang salah, supaya username tidak bisa ditebak.
+        $wrong = 'Username atau password salah.';
 
         if ($staff === null) {
-            $this->hasher->burn($pin);
-            throw new DomainFail($phone ? 'Nomor HP tidak terdaftar sebagai staf.' : 'Pilih nama staf.', 401, 'staf_tidak_ada');
+            $this->hasher->burn($password);
+            throw new DomainFail($wrong, 401, 'pin_salah');
         }
 
-        $this->pinGate->verify($staff, $pin, 'PIN salah.');
+        $this->pinGate->verifyPassword($staff, $password, $wrong);
         $this->sessions->login($request, 'staff', $staff);
 
         return ApiResponse::ok(StaffResource::make($staff)->resolve());

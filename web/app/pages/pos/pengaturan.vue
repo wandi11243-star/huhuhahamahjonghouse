@@ -10,10 +10,10 @@ interface TableType { id: number, name: string }
 interface AuditRow { id: number, action: string, detail: string, staff_name: string | null, occurred_at: string }
 
 const AUDIT: Record<string, string> = {
-  batal_ronde: 'Batal ronde', batal_tagihan: 'Batal tagihan', buka_hari: 'Buka kembali hari', daftar_member_kasir: 'Daftar member', diskon: 'Diskon',
+  batal_ronde: 'Batal ronde', batal_bayar_duluan: 'Batal bayar duluan', batal_tagihan: 'Batal tagihan', buka_hari: 'Buka kembali hari', daftar_member_kasir: 'Daftar member', diskon: 'Diskon',
   hubungkan_nfc: 'Hubungkan NFC', isi_deposit: 'Isi deposit', item_manual: 'Item manual', jurnal_manual: 'Jurnal manual', koreksi_poin: 'Koreksi poin',
   kurangi_item: 'Kurangi item', pindah_meja: 'Pindah meja', refund_deposit: 'Pengembalian deposit', reset_pin_member: 'Atur ulang PIN member',
-  setor_tetangga: 'Setor tetangga', tetapkan_juara: 'Tetapkan juara', transaksi_kas: 'Transaksi kas', tutup_hari: 'Tutup hari', ubah_meja: 'Ubah meja', ubah_pengaturan: 'Ubah pengaturan',
+  setor_tetangga: 'Setor tetangga', tetapkan_juara: 'Tetapkan juara', transaksi_kas: 'Transaksi kas', tutup_hari: 'Tutup kasir', ubah_meja: 'Ubah meja', ubah_pengaturan: 'Ubah pengaturan',
 }
 const TABS = [['venue', 'Tampilan venue'], ['usaha', 'Jam dan struk'], ['meja', 'Meja dan denah'], ['skor', 'Skor dan musim'], ['bayar', 'Pembayaran'], ['tamu', 'Layanan tamu'], ['qr', 'QR dan NFC meja'], ['log', 'Log aktivitas']] as const
 type Tab = typeof TABS[number][0]
@@ -173,6 +173,10 @@ const printAll = () => window.print()
             </button>
           </div>
         </KitPanel>
+        <PosFeatureSettings
+          :value="s.features_off"
+          @saved="reloadSettings"
+        />
         <PosTabSettings
           :value="s.pos_tabs"
           @saved="reloadSettings"
@@ -322,7 +326,7 @@ const printAll = () => window.print()
         v-if="tab === 'tamu'"
         title="Layanan dari HP tamu"
         :s="s"
-        :fields="[['guest_start', 'Pemain bisa memulai meja sendiri dari QR (1 ya, 0 tidak)'], ['guest_order', 'Tamu bisa pesan dari HP (1 ya, 0 tidak)'], ['kitchen_late_min', 'Pesanan dianggap terlambat setelah (menit)'], ['queue_public', 'Tampilkan antrian di halaman publik (1 ya, 0 tidak)'], ['alarm_min', 'Alarm meja sebelum waktu habis (menit)']]"
+        :fields="[['guest_start', 'Pemain bisa memulai meja sendiri dari QR (1 ya, 0 tidak)'], ['guest_order', 'Tamu bisa pesan dari HP (1 ya, 0 tidak)'], ['kitchen_late_min', 'Pesanan dianggap terlambat setelah (menit)'], ['queue_public', 'Tampilkan antrian di halaman publik (1 ya, 0 tidak)'], ['alarm_min', 'Alarm meja sebelum waktu habis (menit)'], ['tv_seconds', 'Papan TV berganti setiap (detik, 5 sampai 120)']]"
         note="Pesanan dari HP masuk sebagai menunggu konfirmasi. Stok baru dipotong setelah staf menerima."
         @saved="reloadSettings"
       />

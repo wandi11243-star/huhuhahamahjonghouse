@@ -39,6 +39,7 @@ class BillViewBuilder
         $payments = DB::table('payments as p')->leftJoin('members as m', 'm.id', '=', 'p.member_id')
             ->where('p.bill_id', $id)->orderBy('p.id')->get(['p.*', 'm.nickname']);
 
+        $sitters = $b->session_id === null ? [] : $this->sitters((int) $b->session_id);
         $live = null;
         if ($b->session_id !== null && $b->ended_at === null) {
             $live = TablePricing::charge(
@@ -59,12 +60,53 @@ class BillViewBuilder
             'items' => $items->map(fn (object $r): array => (array) $r)->all(),
             'adjustments' => $adjustments->map(fn (object $r): array => (array) $r)->all(),
             'payments' => $payments->map(fn (object $r): array => (array) $r)->all(),
+            'prepaid' => (int) $payments->where('advance', 1)->where('voided', 0)->sum('amount'),
+            'split' => $b->split === null ? null : json_decode((string) $b->split, true),
             'live' => $live,
-            'game' => null,
+            'game' => $this->game($b->session_id),
             'dp_available' => [],
             'member' => $b->member_id === null ? null : $this->wallet->brief((int) $b->member_id),
-            'seated' => [],
+            'seated' => $this->seated($sitters),
+            'sitters' => $sitters,
             'points_estimate' => $perPoint > 0 ? intdiv($pointBase, $perPoint) : 0,
         ];
+    }
+
+    /**
+     * Siapa duduk dari jam berapa sampai jam berapa selama sewa meja ini. Dasar bagi tagihan menurut lama duduk.
+     *
+     * @return list<array{member_id: int|null, name: string, joined_at: string, left_at: string|null}>
+     */
+    private function sitters(int $sessionId): array
+    {
+        return DB::table('game_seats as gs')->join('games as g', 'g.id', '=', 'gs.game_id')->leftJoin('members as m', 'm.id', '=', 'gs.member_id')
+            ->where('g.session_id', $sessionId)->where('g.status', '!=', 'batal')->orderBy('gs.joined_at')->orderBy('gs.id')
+            ->get(['gs.member_id', 'gs.seat', 'm.nickname', 'gs.guest_name', 'gs.joined_at', DB::raw('COALESCE(gs.left_at, g.ended_at) AS left_at')])
+            ->map(fn (object $r): array => [
+                'member_id' => $r->member_id === null ? null : (int) $r->member_id,
+                'name' => $r->nickname ?? $r->guest_name ?? 'Kursi '.($r->seat + 1),
+                'joined_at' => $r->joined_at, 'left_at' => $r->left_at,
+            ])->all();
+    }
+
+    /**
+     * @param  list<array{member_id: int|null, name: string, joined_at: string, left_at: string|null}>  $sitters
+     * @return list<array<string, mixed>>
+     */
+    private function seated(array $sitters): array
+    {
+        $ids = array_values(array_unique(array_filter(array_column($sitters, 'member_id'))));
+
+        return array_values(array_filter(array_map(fn (int $id): ?array => $this->wallet->brief($id), $ids)));
+    }
+
+    /**
+     * @return array{id: int, hands: int}|null
+     */
+    private function game(?int $sessionId): ?array
+    {
+        $id = $sessionId === null ? null : DB::table('games')->where('session_id', $sessionId)->where('status', '!=', 'batal')->orderByDesc('id')->value('id');
+
+        return $id === null ? null : ['id' => (int) $id, 'hands' => DB::table('hands')->where('game_id', $id)->where('status', '!=', 'batal')->whereIn('kind', ['menang', 'seri'])->count()];
     }
 }

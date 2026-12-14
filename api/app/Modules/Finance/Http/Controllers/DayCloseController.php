@@ -38,8 +38,7 @@ class DayCloseController extends Controller
 
         return ApiResponse::ok($this->close->close(
             $day,
-            (int) $data['cash_counted'],
-            (int) ($data['qris_counted'] ?? 0),
+            array_map(intval(...), array_filter($data['actual'], fn (mixed $v): bool => $v !== null)),
             (string) ($data['note'] ?? ''),
             $staff,
         ));

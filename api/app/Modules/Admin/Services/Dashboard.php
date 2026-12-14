@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Services;
 
+use App\Exceptions\DomainFail;
 use App\Models\Staff;
 use App\Modules\Finance\Services\SalesReport;
 use App\Modules\Game\Services\Standings;
@@ -25,6 +26,7 @@ class Dashboard
     ) {}
 
     /**
+     * @param  string  $period  hari, kemarin, 7, bulan, atau satu bulan tertentu (YYYY-MM)
      * @return array<string, mixed>
      */
     public function make(string $period, Staff $staff): array
@@ -36,7 +38,8 @@ class Dashboard
             'kemarin' => [BusinessDay::addDays($d0, -1), BusinessDay::addDays($d0, -1)],
             '7' => [BusinessDay::addDays($d0, -6), $d0],
             'bulan' => [substr($d0, 0, 7).'-01', $d0],
-            default => [$d0, $d0],
+            'hari' => [$d0, $d0],
+            default => $this->month($period, $d0),
         };
         $sales = $staff->role === 'owner' || ($from === $d0 && $to === $d0) ? $this->sales->make($from, $to) : null;
         $weekAgo = $period === 'hari' ? $this->sales->make(BusinessDay::addDays($d0, -7), BusinessDay::addDays($d0, -7), false)['totals'] : null;
@@ -72,6 +75,22 @@ class Dashboard
             ],
             'checklist' => $this->checklist($s),
         ];
+    }
+
+    /**
+     * Rentang satu bulan (YYYY-MM). Bulan berjalan berhenti di hari ini.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function month(string $month, string $today): array
+    {
+        $first = $month.'-01';
+        if ($first > $today) {
+            throw new DomainFail('Bulan itu belum berjalan.', 422, 'validasi');
+        }
+        $last = CarbonImmutable::parse($first, 'UTC')->endOfMonth()->format('Y-m-d');
+
+        return [$first, min($last, $today)];
     }
 
     /**
@@ -171,7 +190,7 @@ class Dashboard
     {
         $has = fn (string $q): bool => DB::selectOne("SELECT 1 AS x FROM {$q} LIMIT 1") !== null;
 
-        return [
+        $steps = [
             ['key' => 'tarif', 'label' => 'Tarif meja diisi', 'done' => $has('table_types WHERE rate_weekday > 0'), 'to' => '/pos/harga', 'must' => true],
             ['key' => 'kasir', 'label' => 'Akun kasir dibuat', 'done' => $has("staff WHERE role != 'owner' AND active = 1"), 'to' => '/pos/staf', 'must' => true],
             ['key' => 'stok', 'label' => 'Stok minuman dicatat', 'done' => $has('products WHERE stock > 0'), 'to' => '/pos/menu', 'must' => true],
@@ -184,5 +203,8 @@ class Dashboard
             ['key' => 'member', 'label' => 'Member pertama', 'done' => $has('members'), 'to' => '/pos/member', 'must' => false],
             ['key' => 'nfc', 'label' => 'Gantungan NFC pertama', 'done' => $has('nfc_tags'), 'to' => '/pos/member', 'must' => false],
         ];
+
+        // Langkah stok tidak bisa dikerjakan selama menu stok ditahan.
+        return array_values(array_filter($steps, fn (array $x): bool => $x['key'] !== 'stok' || ! $this->settings->held('menu')));
     }
 }

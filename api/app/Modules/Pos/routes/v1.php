@@ -33,6 +33,9 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
         Route::post('items/{item}/qty', [BillController::class, 'qty']);
         Route::post('discount', [BillController::class, 'discount'])->middleware('cashier');
         Route::post('pay', [PaymentController::class, 'pay'])->middleware('cashier');
+        Route::post('split', [BillController::class, 'split']);
+        Route::post('prepay', [PaymentController::class, 'prepay'])->middleware('cashier');
+        Route::post('prepay/{payment}/cancel', [PaymentController::class, 'cancelPrepay'])->whereNumber('payment')->middleware('cashier');
         Route::post('void', [PaymentController::class, 'void'])->middleware('cashier');
         Route::post('reward', [PaymentController::class, 'reward']);
         Route::post('voucher', [PaymentController::class, 'voucher']);

@@ -7,7 +7,7 @@ definePageMeta({ layout: false })
 interface Choice { name: string, price: number }
 interface OptionGroup { name: string, required: boolean, multi: boolean, choices: Choice[] }
 interface Product { id: number, name: string, description: string | null, price: number, category: string, icon: string | null, photo: string | null, sold_out: boolean, partner_id: number | null, partner_name: string | null, options: OptionGroup[] }
-interface Menu { categories: string[], products: Product[], guest_order: boolean }
+interface Menu { categories: string[], products: Product[], guest_order: boolean, orders_held?: boolean }
 interface BillLine { label: string, rate?: number, minutes?: number, amount: number }
 interface Bill {
   running: boolean
@@ -27,7 +27,7 @@ const code = String(route.params.code)
 const { get, post } = useApi()
 const { data: bill, reload } = usePoll<Bill>(`/play/bill/${encodeURIComponent(code)}`, 8000)
 const menu = ref<Menu | null>(null)
-const tab = computed(() => (route.query.tab === 'tagihan' ? 'tagihan' : 'pesan'))
+const tab = computed(() => (route.query.tab === 'tagihan' || menu.value?.orders_held ? 'tagihan' : 'pesan'))
 const q = ref('')
 const cat = ref<string | null>(null)
 const cart = ref<CartLine[]>([])
@@ -131,7 +131,10 @@ async function askBill(): Promise<void> {
     </header>
 
     <div class="mx-auto -mt-3 max-w-xl px-4">
-      <div class="grid grid-cols-3 gap-1 rounded-full bg-white p-1 shadow-sm">
+      <div
+        class="grid gap-1 rounded-full bg-white p-1 shadow-sm"
+        :class="menu?.orders_held ? 'grid-cols-2' : 'grid-cols-3'"
+      >
         <NuxtLink
           :to="`/m/${code}`"
           class="rounded-full py-2.5 text-center font-semibold"
@@ -139,6 +142,7 @@ async function askBill(): Promise<void> {
           Skor
         </NuxtLink>
         <button
+          v-if="!menu?.orders_held"
           class="rounded-full py-2.5 font-semibold"
           :class="tab === 'pesan' ? 'bg-felt text-tile' : ''"
           @click="setTab('pesan')"

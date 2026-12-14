@@ -5,11 +5,11 @@ import type { StaffRole } from '~/types/api'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
-interface StaffRow { id: number, name: string, role: StaffRole, phone: string | null, supervisor: boolean | number, active: boolean | number }
+interface StaffRow { id: number, name: string, username: string | null, has_password: boolean | number, role: StaffRole, phone: string | null, supervisor: boolean | number, active: boolean | number }
 interface Att { day: string, rows: { id: number, name: string, role: string, clock_in: string, clock_out: string | null }[], mine: { clock_in: string } | null }
 interface Summary { name: string, days: number, minutes: number }
 interface ShiftRow { id: number, staff_name: string, opened_at: string, closed_at: string | null, expected_cash: number | null, counted_cash: number | null, note: string | null }
-interface Edit { id?: number, name: string, phone: string, role: StaffRole, supervisor: boolean, active: boolean, pin: string }
+interface Edit { id?: number, name: string, username: string, password: string, phone: string, role: StaffRole, supervisor: boolean, active: boolean, pin: string }
 
 const ROLE_NOTE: Record<string, string> = { kasir: 'Buka meja, tagihan, bayar, deposit, tutup shift.', floor: 'Buka meja, pesanan, skor, antrian. Tidak bisa menerima uang.' }
 
@@ -74,8 +74,8 @@ async function clock(): Promise<void> {
 }
 function openEdit(s?: StaffRow): void {
   edit.value = s
-    ? { id: s.id, name: s.name, phone: s.phone ?? '', role: s.role, supervisor: Boolean(s.supervisor), active: Boolean(s.active), pin: '' }
-    : { name: '', phone: '', role: 'kasir', supervisor: false, active: true, pin: '' }
+    ? { id: s.id, name: s.name, username: s.username ?? '', password: '', phone: s.phone ?? '', role: s.role, supervisor: Boolean(s.supervisor), active: Boolean(s.active), pin: '' }
+    : { name: '', username: '', password: '', phone: '', role: 'kasir', supervisor: false, active: true, pin: '' }
 }
 async function save(): Promise<void> {
   const e = edit.value
@@ -87,6 +87,10 @@ async function save(): Promise<void> {
     body.id = e.id
     body.active = e.active
   }
+  body.username = e.username || undefined
+  if (e.password) {
+    body.password = e.password
+  }
   if (e.pin) {
     body.pin = e.pin
   }
@@ -96,7 +100,7 @@ async function save(): Promise<void> {
   }
 }
 const worked = (r: { clock_in: string, clock_out: string | null }) => (r.clock_out ? durasi((parseServerTime(r.clock_out) - parseServerTime(r.clock_in)) / 60000) : '')
-const shiftDiff = (s: ShiftRow) => (s.closed_at ? Number(s.counted_cash) - Number(s.expected_cash) : null)
+const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Number(s.counted_cash) - Number(s.expected_cash) : null)
 </script>
 
 <template>
@@ -182,7 +186,11 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at ? Number(s.counted_cash) - Numbe
                 tone="gold"
               >supervisor</KitPill>
               <KitPill v-if="!s.active">nonaktif</KitPill>
-              <span class="block text-xs text-ink/60">{{ ROLE_LABEL[s.role] }}{{ s.phone ? `, ${s.phone}` : '' }}</span></span>
+              <KitPill
+                v-if="!s.has_password"
+                tone="gold"
+              >belum ada password</KitPill>
+              <span class="block text-xs text-ink/60">{{ ROLE_LABEL[s.role] }}{{ s.username ? `, ${s.username}` : '' }}{{ s.phone ? `, ${s.phone}` : '' }}</span></span>
             <button
               type="button"
               class="text-sm underline"
@@ -297,9 +305,30 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at ? Number(s.counted_cash) - Numbe
           >
         </KitField>
         <KitField
-          label="Nomor HP"
-          hint="Bisa dipakai untuk masuk"
+          label="Username"
+          hint="Huruf kecil atau angka, tanpa spasi. Dipakai untuk masuk."
         >
+          <input
+            v-model="edit.username"
+            class="field"
+            autocomplete="off"
+            autocapitalize="none"
+            maxlength="30"
+          >
+        </KitField>
+        <KitField
+          :label="edit.id ? 'Password baru (kosongkan kalau tidak diganti)' : 'Password'"
+          hint="Minimal 8 karakter."
+        >
+          <input
+            v-model="edit.password"
+            class="field"
+            type="password"
+            autocomplete="new-password"
+            maxlength="100"
+          >
+        </KitField>
+        <KitField label="Nomor HP">
           <input
             v-model="edit.phone"
             class="field num"
@@ -324,7 +353,11 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at ? Number(s.counted_cash) - Numbe
             type="checkbox"
           > Supervisor</label>
         </template>
-        <KitField :label="edit.id ? 'PIN baru (kosongkan kalau tidak diganti)' : 'PIN 6 angka'">
+        <KitField
+          v-if="edit.supervisor || edit.role === 'owner'"
+          :label="edit.id ? 'PIN persetujuan (kosongkan kalau tidak diganti)' : 'PIN persetujuan 6 angka'"
+          hint="Untuk menyetujui diskon besar dan pembatalan di layar kasir."
+        >
           <input
             v-model="edit.pin"
             class="field num tracking-widest"
@@ -343,7 +376,7 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at ? Number(s.counted_cash) - Numbe
         <button
           type="button"
           class="btn btn-main w-full"
-          :disabled="edit.name.length < 2 || (!edit.id && edit.pin.length < 4)"
+          :disabled="edit.name.length < 2 || edit.username.length < 3 || (!edit.id && edit.password.length < 8)"
           @click="save"
         >
           Simpan

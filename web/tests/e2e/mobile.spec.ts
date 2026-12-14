@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { encode } from 'uqr'
 
 // Tampilan HP: beranda tamu, tab bawah, kalkulator, dan tab bawah kasir.
 // Jalan setelah alur.spec.ts (butuh pemilik, shift terbuka, dan data meja).
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
-const PUBLIC_PAGES = ['/', '/ranking', '/acara', '/aturan', '/hitung', '/masuk']
+const PUBLIC_PAGES = ['/', '/ranking', '/acara', '/aturan', '/hitung', '/scan', '/masuk']
 const POS_PAGES = ['', '/meja', '/pesanan', '/reservasi', '/game', '/member', '/acara', '/tutup', '/laporan', '/pembukuan', '/cek', '/harga', '/menu', '/tetangga', '/loyalty', '/staf', '/pengaturan']
 
 test.use(PHONE)
@@ -82,22 +83,42 @@ async function insideBoxes(page: Page): Promise<void> {
 
 async function loginOwner(page: Page): Promise<void> {
   await page.goto('/pos/masuk')
-  await page.locator('form select').selectOption({ label: 'Pemilik, Pemilik' })
-  await page.getByLabel('PIN 6 angka').fill('111111')
+  await page.getByLabel('Username').fill('pemilik')
+  await page.getByLabel('Password').fill('rahasia-toko')
   await page.getByRole('button', { name: 'Masuk', exact: true }).click()
   await expect(page).toHaveURL(/\/pos\/?$/)
 }
+
+test('layar masuk POS memakai username dan password', async ({ page }) => {
+  await page.goto('/pos/masuk')
+  await page.getByLabel('Username').fill('pemilik')
+  await page.getByLabel('Password').fill('salah-semua')
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText('Username atau password salah.')
+  await noSideScroll(page)
+  await shot(page, 'hp-masuk-pos')
+})
 
 test('tamu di HP: beranda, tab bawah, dan hitung poin', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Main malam ini?' })).toBeVisible()
   await expect(page.getByText(/dari \d+ meja kosong/)).toBeVisible()
-  await expect(bottom(page).getByRole('link')).toHaveText(['Beranda', 'Ranking', 'Acara', 'Aturan', 'Masuk'])
+  await expect(bottom(page).getByRole('link')).toHaveText(['Beranda', 'Ranking', 'Scan meja', 'Kalkulator', 'Aturan'])
+  const account = page.getByRole('navigation', { name: 'Akun' })
+  await expect(account.getByRole('link')).toHaveText([/Masuk/, /Daftar/])
+  await account.getByRole('link', { name: 'Daftar' }).click()
+  await expect(page.getByLabel('Nama lengkap')).toBeVisible()
+  await expect(account).toHaveCount(0)
+  await page.goto('/ranking')
+  await account.getByRole('link', { name: 'Masuk' }).click()
+  await expect(page).toHaveURL(/\/masuk\?next=\/ranking/)
+  await page.goto('/')
+  await expect(page.getByText(/dari \d+ meja kosong/)).toBeVisible()
   await shot(page, 'hp-beranda-tamu')
 
   await bottom(page).getByRole('link', { name: 'Aturan' }).click()
-  await page.getByRole('link', { name: 'Hitung poin' }).first().click()
-  await expect(page.getByRole('heading', { name: 'Hitung poin' })).toBeVisible()
+  await page.getByRole('link', { name: 'Kalkulator faan' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Kalkulator faan' })).toBeVisible()
   await expect(page.getByText('Pilih 14 ubin di atas')).toBeVisible()
   for (const [tile, n] of [['1', 3], ['2', 3], ['3', 3], ['4', 3], ['5', 2]] as const) {
     for (let i = 0; i < n; i++) {
@@ -131,6 +152,60 @@ test('tamu di HP: beranda, tab bawah, dan hitung poin', async ({ page }) => {
   await shot(page, 'hp-ranking-jam')
 })
 
+test('tombol tengah memindai QR meja lewat kamera atau foto', async ({ page, baseURL }) => {
+  const qr = (text: string) => encode(text, { border: 4 }).data
+  // Kamera tiruan yang menampilkan sebuah QR, karena mesin tes tidak punya kamera.
+  await page.addInitScript((data) => {
+    const draw = (rows: boolean[][]) => {
+      const c = document.createElement('canvas')
+      c.width = c.height = 480
+      const g = c.getContext('2d')!
+      const paint = () => {
+        const s = 480 / rows.length
+        g.fillStyle = '#fff'
+        g.fillRect(0, 0, 480, 480)
+        g.fillStyle = '#000'
+        rows.forEach((r, y) => r.forEach((on, x) => on && g.fillRect(x * s, y * s, s + 0.5, s + 0.5)))
+      }
+      paint()
+      setInterval(paint, 100)
+      return c
+    }
+    Object.assign(window, { qrCanvas: draw })
+    const streams: MediaStream[] = []
+    Object.assign(window, { qrStreams: streams })
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => {
+      if (sessionStorage.getItem('tanpa-kamera')) {
+        throw new DOMException('ditolak', 'NotAllowedError')
+      }
+      const s = draw(data).captureStream(10)
+      streams.push(s)
+      return s
+    } } })
+  }, qr(`${baseURL}/m/m5-x`))
+  const code = 'm3-t8d3'
+  await page.goto('/')
+  await bottom(page).getByRole('link', { name: 'Scan meja' }).click()
+  await expect(page).toHaveURL(/\/m\/m5-x$/)
+  expect(await page.evaluate(() => (window as unknown as { qrStreams: MediaStream[] }).qrStreams.every(s => s.getTracks().every(t => t.readyState === 'ended')))).toBe(true)
+
+  // Kamera ditolak: foto QR tetap bisa dipakai, dan QR asing tidak dibuka.
+  await page.evaluate(() => sessionStorage.setItem('tanpa-kamera', '1'))
+  await page.goto('/scan')
+  await expect(page.getByText(/Izin kamera ditolak/)).toBeVisible()
+  const photo = async (text: string) => {
+    const url = await page.evaluate(d => (window as unknown as { qrCanvas: (r: boolean[][]) => HTMLCanvasElement }).qrCanvas(d).toDataURL('image/png'), qr(text))
+    await page.getByLabel('Foto QR').last().setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1]!, 'base64') })
+  }
+  await photo('https://situs-lain.example/promo')
+  await expect(page.getByRole('alert')).toHaveText(/bukan QR meja/)
+  await noSideScroll(page)
+  await shot(page, 'hp-scan')
+  await photo(`https://alamat-lain.example/m/${code}`)
+  await expect(page).toHaveURL(new RegExp(`/m/${code}$`))
+  await expect(page.getByText('Meja ini belum dibuka.')).toBeVisible()
+})
+
 test('pemain pertama yang scan memulai meja sendiri', async ({ page }) => {
   await page.goto('/m/m3-t8d3')
   await expect(page.getByText('Meja ini belum dibuka.')).toBeVisible()
@@ -158,6 +233,7 @@ test('halaman pemain tidak melebar di semua ukuran layar', async ({ browser }) =
     for (const path of PUBLIC_PAGES) {
       await page.goto(path)
       await noSideScroll(page)
+      await shot(page, `tamu${path.replace('/', '-')}-${width}`)
     }
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Main malam ini?' })).toBeVisible()
@@ -169,6 +245,7 @@ test('halaman pemain tidak melebar di semua ukuran layar', async ({ browser }) =
 })
 
 test('kasir di HP: tab bawah, tombol Bayar tidak tertutup, dan menu bisa diatur', async ({ page }) => {
+  page.on('dialog', d => void d.accept())
   await loginOwner(page)
   await expect(bottom(page).getByRole('link')).toHaveText([/Meja/, /Pesanan/, /Member/])
 
@@ -217,6 +294,27 @@ test('kasir di HP: tab bawah, tombol Bayar tidak tertutup, dan menu bisa diatur'
     await expect(page).toHaveURL(/\/pos\/laporan/)
   })
 
+  await test.step('tutup kasir: POS dan Actual per metode', async () => {
+    await page.goto('/pos/tutup')
+    await expect(page.getByRole('button', { name: /^Tutup kasir \d/ })).toBeDisabled()
+    const posText = await page.locator('p', { hasText: /^POS/ }).first().innerText()
+    const pos = posText.replace(/\D/g, '')
+    expect(Number(pos)).toBeGreaterThan(200000)
+    await page.getByLabel('Actual Tunai').fill(String(Number(pos) - 10000))
+    await expect(page.getByText('uang kurang')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Tutup kasir \d/ })).toBeDisabled()
+    await noSideScroll(page)
+    await shot(page, 'hp-tutup-kasir')
+    await page.getByLabel('Catatan').fill('Kembalian kurang')
+    await page.getByRole('button', { name: /^Tutup kasir \d/ }).click()
+    await expect(page.getByText(/Ditutup Pemilik pada/)).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await shot(page, 'tutup-kasir-selesai')
+    await page.setViewportSize(PHONE.viewport)
+    await page.getByRole('button', { name: 'Buka kembali' }).click()
+    await expect(page.getByLabel('Actual Tunai')).toBeVisible()
+  })
+
   await test.step('halaman kasir tidak melebar di 360px', async () => {
     await page.setViewportSize({ width: 360, height: 780 })
     for (const path of POS_PAGES) {
@@ -225,5 +323,20 @@ test('kasir di HP: tab bawah, tombol Bayar tidak tertutup, dan menu bisa diatur'
       await noSideScroll(page)
       await shot(page, `hp360-kasir${path.replace('/', '-') || '-beranda'}`)
     }
+  })
+  await test.step('pesanan dimatikan: tombol Pesan hilang dari HP pemain', async () => {
+    await page.setViewportSize(PHONE.viewport)
+    await page.goto('/pos/pengaturan')
+    const toggle = page.getByRole('switch', { name: 'Pesanan & dapur' })
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await expect(bottom(page).getByRole('link')).toHaveText([/Meja/, /Game/])
+    await page.goto('/m/m3-t8d3')
+    const actions = page.getByRole('navigation', { name: 'Aksi meja' })
+    await expect(actions.getByRole('link')).toHaveText([/Tagihan/])
+    await shot(page, 'hp-meja-tanpa-pesan')
+    await page.goto('/m/m3-t8d3/pesan')
+    await expect(page.getByRole('heading', { name: 'Tagihan meja' })).toBeVisible()
+    await noSideScroll(page)
   })
 })

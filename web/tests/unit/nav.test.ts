@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bottomTabs, navGroups, playerMenu, playerTabs } from '~/utils/nav'
+import { bottomTabs, featureList, heldPath, navGroups, playerMenu, playerTabs } from '~/utils/nav'
 import type { Badges } from '~/types/api'
 
 const labels = (role: 'owner' | 'kasir' | 'floor') => navGroups(role, null).flatMap(g => g.items.map(i => i.label))
@@ -13,7 +13,7 @@ describe('navGroups', () => {
   it('menyembunyikan uang dari staf lantai', () => {
     const l = labels('floor')
     expect(l).not.toContain('Laporan')
-    expect(l).not.toContain('Tutup hari')
+    expect(l).not.toContain('Tutup kasir')
     expect(l).toContain('Absen & shift')
   })
 
@@ -58,10 +58,31 @@ describe('bottomTabs', () => {
   })
 })
 
+describe('fitur yang ditahan', () => {
+  const off = featureList('pesanan,menu,tetangga,cek')
+
+  it('hilang dari menu samping dan tab bawah', () => {
+    const groups = navGroups('owner', null, off)
+    const to = groups.flatMap(g => g.items.map(i => i.to))
+    for (const path of ['/pos/pesanan', '/pos/menu', '/pos/tetangga', '/pos/cek']) {
+      expect(to).not.toContain(path)
+    }
+    expect(to).toContain('/pos/laporan')
+    expect(bottomTabs(groups, 'meja,pesanan,member').map(t => t.label)).toEqual(['Meja', 'Member'])
+  })
+
+  it('menutup alamatnya tanpa menyentuh halaman lain', () => {
+    expect(heldPath('/pos/pesanan', off)).toBe(true)
+    expect(heldPath('/pos/menu/1', off)).toBe(true)
+    expect(heldPath('/pos/meja', off)).toBe(false)
+    expect(heldPath('/pos/pesanan', featureList(''))).toBe(false)
+  })
+})
+
 describe('menu pemain', () => {
-  it('memberi tamu jalan masuk, dan member meja serta kartunya', () => {
-    expect(playerTabs(false).map(i => i.to)).toEqual(['/', '/ranking', '/acara', '/aturan', '/masuk'])
-    expect(playerTabs(true).map(i => i.to)).toEqual(['/', '/main', '/ranking', '/acara', '/kartu'])
+  it('memberi member meja dan kartunya, tamu halaman umum saja', () => {
+    expect(playerTabs(false).map(i => i.to)).toEqual(['/', '/ranking', '/scan', '/hitung', '/aturan'])
+    expect(playerTabs(true).map(i => i.to)).toEqual(['/', '/ranking', '/scan', '/hitung', '/kartu'])
   })
 
   it('menu samping memuat semua tab bawah ditambah kalkulator', () => {
@@ -69,6 +90,7 @@ describe('menu pemain', () => {
       const menu = playerMenu(member).map(i => i.to)
       expect(menu).toEqual(expect.arrayContaining(playerTabs(member).map(i => i.to)))
       expect(menu).toContain('/hitung')
+      expect(menu).toContain('/acara')
     }
   })
 })

@@ -69,9 +69,11 @@ class VoidService
                     ]);
                 }
             }
-            if ($b->status === 'paid') {
+            // Tagihan terbuka bisa sudah dibayar sebagian (bayar duluan); uangnya ikut dikembalikan.
+            if ($b->status === 'paid' || DB::table('payments')->where('bill_id', $billId)->where('voided', false)->exists()) {
                 $day = $this->journals->assertOpen();
                 $this->journals->reverse($day, 'tagihan', $billId, 'batal_tagihan', "Batal tagihan #{$billId}: {$reason}");
+                $this->journals->reverse($day, PaymentService::ADVANCE, $billId, 'batal_tagihan', "Batal bayar duluan tagihan #{$billId}: {$reason}");
 
                 foreach (DB::table('payments')->where('bill_id', $billId)->where('method', 'deposit')->where('voided', false)->get() as $d) {
                     DB::table('deposit_moves')->insert([

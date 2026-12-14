@@ -99,10 +99,10 @@ const back = (): void => {
         </UButton>
         <span class="flex-1" />
         <UButton
-          to="/hitung"
+          :to="`/hitung?r=${key}`"
           icon="i-lucide-calculator"
         >
-          Hitung poin
+          Kalkulator faan
         </UButton>
         <UButton
           color="neutral"

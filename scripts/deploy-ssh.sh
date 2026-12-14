@@ -19,7 +19,7 @@ case "$1" in
         "${connection[@]}" 'test -w "$HOME/huhuhahamahjong" && test -w "$HOME/public_html/huhuhahamahjong/public" && php -v'
         ;;
     deploy)
-        tar -C release -czf - . | "${connection[@]}" "bash -c '$(cat scripts/install-cpanel-release.sh)'"
+        tar -C release -czf - . | "${connection[@]}" "bash -c '$(cat scripts/backup-database.sh scripts/install-cpanel-release.sh)'"
         ;;
     *) exit 2 ;;
 esac

@@ -61,6 +61,17 @@ class BillService
         $this->calculator->recalc($id);
     }
 
+    /**
+     * Siapa duduk kapan menurut kasir, dasar bagi tagihan. Null = kembali ke catatan kursi.
+     *
+     * @param  array<string, mixed>|null  $split
+     */
+    public function setSplit(int $id, ?array $split): void
+    {
+        $this->open($id);
+        DB::table('bills')->where('id', $id)->update(['split' => $split === null ? null : json_encode($split, JSON_THROW_ON_ERROR)]);
+    }
+
     public function setLabel(int $id, ?string $label, ?string $guestName): void
     {
         $this->open($id);

@@ -252,3 +252,67 @@ Diminta pemilik 14 Des 2026. Versi lama mewajibkan kasir membuka meja.
 | Pengaman | Kasir cukup membuka shift, tidak perlu membuka meja (permintaan pemilik). Ditolak bila belum ada shift terbuka, meja dipesan orang lain dalam 60 menit, dipakai game acara, atau member masih punya tagihan meja terbuka. QR tidak membuktikan orangnya ada di venue, jadi kasir melihat tanda "dimulai pemain" di kartu meja. |
 | Game sisa | Bila game rombongan lama lupa diselesaikan, game itu ditutup otomatis pada jam timernya berhenti. |
 | Matikan | Pengaturan, Layanan tamu: isi 0. |
+
+## Masuk staf dengan username dan password
+
+| Hal | Keputusan |
+|---|---|
+| Masuk POS | Username dan password saja (permintaan pemilik). Pilih nama dan nomor HP dihapus, dan daftar staf tidak lagi terbuka untuk umum. |
+| Akun lama | Username dibuat dari nama. PIN lama berlaku sebagai password sampai pemilik mengisi password baru di menu Staf. |
+| PIN | Hanya untuk persetujuan supervisor (diskon besar, pembatalan). Wajib bagi supervisor, tidak perlu bagi staf lain. |
+| Pengaman | 5 percobaan salah mengunci akun 15 menit. Pesan galat sama untuk username dan password yang salah. Mengganti password mengakhiri sesi lama. |
+
+## Tutup kasir: POS dan Actual per metode
+
+| Hal | Keputusan |
+|---|---|
+| Konsep | Mengikuti Report Daily Laksamana: tiap metode (tunai, QRIS, transfer, EDC) punya angka POS, Actual, dan Selisih. Hitung per pecahan uang dihapus. |
+| Tunai | POS = modal laci shift pertama + kas masuk - kas keluar hari itu. Kasir mengetik semua uang di laci. |
+| Wajib diisi | Actual untuk metode yang ada transaksinya. Kosong berarti belum dicek, bukan nol. |
+| Catatan | Wajib bila selisih salah satu metode lebih dari Rp5.000. |
+| Pembukuan | Hanya selisih tunai yang dijurnal. Bila hari dibuka lalu ditutup ulang, yang dijurnal hanya perubahannya. |
+| Shift | Tutup kasir ikut menutup semua shift yang masih terbuka. |
+
+## Fitur yang ditahan (`features_off`)
+
+Diminta pemilik 14 Des 2026: Pesanan & dapur, Layar dapur, Menu & stok, Tetangga, dan Perlu dicek belum dipakai.
+
+| Hal | Keputusan |
+|---|---|
+| Bawaan | Keempatnya mati. Pemilik menyalakannya di Pengaturan, Fitur yang dipakai. |
+| Saat mati | Menu, tab bawah, kartu beranda, dan langkah "siap buka" yang terkait hilang, dan alamatnya kembali ke beranda. API dan datanya tetap ada; ini soal tampilan, bukan hak akses. |
+| HP pemain | Bila Pesanan mati, tombol Pesan hilang dan server menolak pesanan tamu, karena tidak ada layar untuk menerimanya. Tagihan dan Panggil staf tetap ada. |
+| Kasir | Bila Menu & stok mati, daftar menu di tagihan dan tombol Pesanan tanpa meja ikut hilang. "Tambah biaya lain-lain" tetap ada. |
+
+## Bagi tagihan menurut lama duduk
+
+Diminta pemilik 14 Des 2026, untuk meja yang isinya orang tidak saling kenal.
+
+| Hal | Keputusan |
+|---|---|
+| Cara hitung | Sewa meja dipotong menurut waktu. Tiap potongan dibagi rata hanya di antara yang sedang duduk saat itu, jadi bagian orang yang sudah pulang tidak berubah karena yang lain lanjut main. |
+| Sumber jam | Catatan kursi game (scan QR). Scan dalam 10 menit pertama dihitung sejak meja mulai. Kasir bisa mengubah jam, menambah, atau menghapus orang. Bila tidak ada yang scan, mulai dari empat orang yang duduk penuh. |
+| Pesanan dan potongan | Pesanan dibagi rata atau ke satu orang. Diskon dan pajak mengikuti perbandingan bagian. Dibulatkan ke Rp100, sisanya masuk bagian terbesar supaya jumlahnya pas. |
+| Pembayaran | Tiap orang satu baris dengan cara bayar sendiri. Nama tersimpan di `payments.payer_name` dan tercetak di struk. Poin belanja hanya untuk pembayar yang member; tamu yang disebut namanya tidak memberi poin ke member tagihan. |
+| Bayar duluan | Tiap orang bisa membayar bagiannya kapan saja, juga saat meja masih jalan; setelah itu dihitung pulang dan tidak ditagih lagi. Atau satu orang melunasi semua atau sisanya setelah waktu dihentikan. Saat meja jalan tidak bisa pakai paket jam atau DP. |
+| Pembukuan bayar duluan | Uangnya masuk kas atau bank pada hari diterima, lawannya akun 2-400 (titipan), jurnal `bayar_duluan`. Baru menjadi penjualan saat tagihan lunas. Pengembalian perlu persetujuan supervisor; membatalkan tagihan mengembalikan semuanya. |
+| Kiriman ganda | Layar mengirim jumlah yang sudah dibayar menurutnya. Bila tidak cocok, server menolak, jadi tombol yang terkirim dua kali tidak menagih dua kali. |
+| Penyimpanan | Nama dan jam tersimpan di `bills.split`, jadi sama di semua layar kasir. |
+
+## Lihat per bulan
+
+Beranda, Laporan, dan Pembukuan bisa menampilkan satu bulan, sampai 36 bulan ke belakang. Bulan berjalan berhenti di hari ini.
+
+## Scan QR meja dan tombol masuk di layar pemain
+
+| Hal | Keputusan |
+|---|---|
+| Masuk dan Daftar | Di pojok kanan atas semua halaman umum, bukan lagi di tab bawah. |
+| Tab bawah | Scan meja di tengah. Kalkulator faan masuk tab; Acara dan Meja pindah ke menu samping, beranda, dan halaman scan. |
+| Pembaca QR | `jsqr` (Apache-2.0), dimuat hanya di halaman scan. iPhone tidak punya pembaca QR bawaan untuk situs web. Gambar dibaca di HP, tidak dikirim ke server. |
+| Keamanan | Kamera diizinkan hanya untuk situs sendiri (`camera=(self)`). QR selain `/m/{kode}` ditolak, dan alamat situs di QR diabaikan. |
+| Tanpa https | Browser melarang kamera langsung, jadi ada tombol Foto QR. |
+
+## Papan TV
+
+Satu papan besar yang berganti tiap 15 detik, bisa diubah di Pengaturan, Layanan tamu (permintaan pemilik, susunannya mengikuti layar TV TileRank; warna, teks, dan gambar milik sendiri). Aturan utama bulan ini selalu tampil. Aturan lain, jam bermain, malam ini, juara musim, dan hand terbesar hanya tampil bila ada isinya, supaya TV tidak menayangkan papan kosong.

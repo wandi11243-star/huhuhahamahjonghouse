@@ -7,9 +7,9 @@ const route = useRoute()
 const { post } = useApi()
 const { staffStatus, staff, loadStaff, staffSetup } = useSession()
 const { logo, name } = useVenue()
-const by = ref<'nama' | 'hp'>('nama')
-const form = reactive({ id: '' as number | '', phone: '', pin: '' })
-const setup = reactive({ name: '', phone: '', pin: '', setup_key: '' })
+const form = reactive({ username: '', password: '' })
+const show = ref(false)
+const setup = reactive({ name: '', phone: '', username: '', password: '', pin: '', setup_key: '' })
 const error = ref('')
 const busy = ref(false)
 
@@ -21,16 +21,9 @@ function safeNext(): string {
 }
 
 onMounted(async () => {
-  const st = await loadStaff()
+  await loadStaff()
   if (staff.value) {
     await navigateTo(safeNext(), { replace: true })
-    return
-  }
-  if (st.names.length) {
-    form.id = st.names[0]!.id
-  }
-  else {
-    by.value = 'hp'
   }
 })
 
@@ -41,17 +34,17 @@ async function submit(): Promise<void> {
   busy.value = true
   try {
     if (staffStatus.value?.needs_setup) {
-      await staffSetup({ name: setup.name, pin: setup.pin, phone: setup.phone || undefined, setup_key: setup.setup_key || undefined })
+      await staffSetup({ name: setup.name, username: setup.username, password: setup.password, pin: setup.pin, phone: setup.phone || undefined, setup_key: setup.setup_key || undefined })
     }
     else {
-      await post('/staff/login', by.value === 'hp' ? { phone: form.phone, pin: form.pin } : { id: form.id, pin: form.pin })
+      await post('/staff/login', { ...form })
       await loadStaff()
     }
     await navigateTo(safeNext(), { replace: true })
   }
   catch (e) {
     error.value = e instanceof ApiError ? e.message : 'Terjadi kesalahan. Coba lagi.'
-    form.pin = ''
+    form.password = ''
   }
   finally {
     busy.value = false
@@ -75,7 +68,7 @@ async function submit(): Promise<void> {
           Meja, kasir, skor, dan pembukuan dalam satu layar.
         </h1>
         <p class="mt-3 text-tile/80 max-w-md">
-          Masuk dengan PIN staf. Pemilik bisa membuat akun kasir dan staf lantai di menu Staf.
+          Masuk dengan username dan password. Pemilik bisa membuat akun kasir dan staf lantai di menu Staf.
         </p>
       </div>
       <p class="text-xs text-tile/60">
@@ -101,7 +94,7 @@ async function submit(): Promise<void> {
           <p class="text-sm">
             Pertama kali dipakai. Akun ini memegang semua pengaturan.
           </p>
-          <label class="block text-sm font-semibold space-y-1">
+          <label class="field-box text-sm font-semibold">
             <span>Nama pemilik</span>
             <input
               v-model="setup.name"
@@ -109,7 +102,7 @@ async function submit(): Promise<void> {
               required
             >
           </label>
-          <label class="block text-sm font-semibold space-y-1">
+          <label class="field-box text-sm font-semibold">
             <span>Nomor HP</span>
             <input
               v-model="setup.phone"
@@ -119,7 +112,7 @@ async function submit(): Promise<void> {
           </label>
           <label
             v-if="staffStatus.setup_key_required"
-            class="block text-sm font-semibold space-y-1"
+            class="field-box text-sm font-semibold"
           >
             <span>Kunci pemasangan</span>
             <input
@@ -130,8 +123,44 @@ async function submit(): Promise<void> {
               required
             >
           </label>
-          <label class="block text-sm font-semibold space-y-1">
+          <label class="field-box text-sm font-semibold">
+            <span>Username</span>
+            <input
+              v-model="setup.username"
+              class="field w-full"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="30"
+              required
+            >
+          </label>
+          <label class="field-box text-sm font-semibold">
+            <span>Password</span>
+            <span class="relative block">
+              <input
+                v-model="setup.password"
+                class="field w-full !pr-12"
+                :type="show ? 'text' : 'password'"
+                autocomplete="new-password"
+                required
+              >
+              <button
+                type="button"
+                class="absolute inset-y-0 right-0 grid w-12 place-items-center"
+                :aria-label="show ? 'Sembunyikan' : 'Tampilkan'"
+                @click="show = !show"
+              >
+                <UIcon
+                  :name="show ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                  class="size-5"
+                />
+              </button>
+            </span>
+          </label>
+          <label class="field-box text-sm font-semibold">
             <span>PIN 6 angka</span>
+            <span class="block text-xs font-normal">Untuk menyetujui diskon besar dan pembatalan.</span>
             <input
               :value="setup.pin"
               class="field w-full num tracking-[0.5em] text-center text-xl"
@@ -146,65 +175,40 @@ async function submit(): Promise<void> {
         </template>
 
         <template v-else>
-          <div
-            class="grid grid-cols-2 gap-1 rounded-xl bg-pos p-1"
-            role="tablist"
-            aria-label="Cara masuk"
-          >
-            <button
-              v-for="[k, l] in ([['nama', 'Pilih nama'], ['hp', 'Nomor HP']] as const)"
-              :key="k"
-              type="button"
-              role="tab"
-              :aria-selected="by === k"
-              class="rounded-lg py-2 text-sm font-semibold"
-              :class="by === k ? 'bg-felt text-tile' : ''"
-              @click="by = k"
-            >
-              {{ l }}
-            </button>
-          </div>
-          <label
-            v-if="by === 'nama'"
-            class="block text-sm font-semibold space-y-1"
-          >
-            <span>Staf</span>
-            <select
-              v-model="form.id"
+          <label class="field-box text-sm font-semibold">
+            <span>Username</span>
+            <input
+              v-model="form.username"
               class="field w-full"
-            >
-              <option
-                v-for="n in staffStatus?.names ?? []"
-                :key="n.id"
-                :value="n.id"
-              >{{ n.name }}, {{ ROLE_LABEL[n.role] }}</option>
-            </select>
-          </label>
-          <label
-            v-else
-            class="block text-sm font-semibold space-y-1"
-          >
-            <span>Nomor HP</span>
-            <input
-              v-model="form.phone"
-              class="field w-full num"
-              inputmode="tel"
               autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="30"
               required
             >
           </label>
-          <label class="block text-sm font-semibold space-y-1">
-            <span>PIN 6 angka</span>
-            <input
-              :value="form.pin"
-              class="field w-full num tracking-[0.5em] text-center text-xl"
-              type="password"
-              inputmode="numeric"
-              maxlength="6"
-              autocomplete="current-password"
-              required
-              @input="form.pin = digits(($event.target as HTMLInputElement).value)"
-            >
+          <label class="field-box text-sm font-semibold">
+            <span>Password</span>
+            <span class="relative block">
+              <input
+                v-model="form.password"
+                class="field w-full !pr-12"
+                :type="show ? 'text' : 'password'"
+                autocomplete="current-password"
+                required
+              >
+              <button
+                type="button"
+                class="absolute inset-y-0 right-0 grid w-12 place-items-center"
+                :aria-label="show ? 'Sembunyikan' : 'Tampilkan'"
+                @click="show = !show"
+              >
+                <UIcon
+                  :name="show ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                  class="size-5"
+                />
+              </button>
+            </span>
           </label>
         </template>
 

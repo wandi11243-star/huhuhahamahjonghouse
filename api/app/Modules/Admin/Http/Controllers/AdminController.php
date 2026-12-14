@@ -17,6 +17,7 @@ use App\Modules\Admin\Services\StaffAdmin;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 /**
  * Pengurusan: akun staf, akun member (NFC, PIN, blokir), harga, beranda pemilik.
@@ -30,9 +31,17 @@ class AdminController extends Controller
         private readonly Dashboard $dashboard,
     ) {}
 
-    public function staffList(): JsonResponse
+    /**
+     * Kasir hanya perlu nama dan peran (untuk persetujuan supervisor); data login hanya untuk pemilik.
+     */
+    public function staffList(Request $request): JsonResponse
     {
-        return ApiResponse::ok($this->staff->list());
+        $staff = $this->staff->list();
+        if ($this->me($request)->role !== 'owner') {
+            $staff = array_map(fn (array $s): array => Arr::except($s, ['username', 'has_password']), $staff);
+        }
+
+        return ApiResponse::ok($staff);
     }
 
     public function staffSave(StaffRequest $request): JsonResponse
@@ -82,7 +91,7 @@ class AdminController extends Controller
 
     public function dashboard(Request $request): JsonResponse
     {
-        $q = validator($request->query(), ['period' => ['nullable', 'in:hari,kemarin,7,bulan']])->validate();
+        $q = validator($request->query(), ['period' => ['nullable', 'string', 'regex:/\A(hari|kemarin|7|bulan|20\d{2}-(0[1-9]|1[0-2]))\z/']])->validate();
 
         return ApiResponse::ok($this->dashboard->make($q['period'] ?? 'hari', $this->me($request)));
     }

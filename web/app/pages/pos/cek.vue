@@ -23,6 +23,7 @@ interface GameChecks {
   excluded: { member_id: number, season: string, nickname: string, reason: string, staff_name: string | null }[]
 }
 
+const { staffStatus } = useSession()
 const { post } = useApi()
 const tab = ref<'uang' | 'main'>('uang')
 const days = ref(7)
@@ -179,7 +180,7 @@ async function saveDecision(): Promise<void> {
               :key="s.day"
               class="py-1.5 flex justify-between gap-2"
             >
-              <span>Tutup hari {{ s.day }}{{ s.note ? `: ${s.note}` : '' }}</span>
+              <span>Tutup kasir {{ s.day }}{{ s.note ? `: ${s.note}` : '' }}</span>
               <b
                 class="num"
                 :class="{ 'text-red-dot': s.diff < 0 }"
@@ -241,6 +242,7 @@ async function saveDecision(): Promise<void> {
             </li>
           </ul>
           <NuxtLink
+            v-if="!featureList(staffStatus?.features_off).includes('menu')"
             to="/pos/menu"
             class="text-sm underline"
           >
