@@ -252,6 +252,7 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await expect(tv.getByText('Koh Ahong').first()).toBeVisible()
     await tv.screenshot({ path: 'test-results/shots/tv-1.png' })
     await expect(tv.getByRole('heading', { name: 'Jam bermain' })).toBeVisible({ timeout: 18_000 })
+    await expect(tv.getByRole('heading', { name: 'Skor hari ini' })).toBeVisible({ timeout: 18_000 })
     await tv.screenshot({ path: 'test-results/shots/tv-2.png' })
     await tv.setViewportSize({ width: 1280, height: 600 })
     await tv.screenshot({ path: 'test-results/shots/tv-pendek.png' })

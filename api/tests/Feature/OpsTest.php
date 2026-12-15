@@ -111,7 +111,7 @@ it('serves public venue, tv and player pages without private data, and lets a me
     $this->getJson('/api/v1/public/venue')->assertOk()->assertJsonStructure(['data' => ['name', 'tagline']]);
     $tv = $this->getJson('/api/v1/public/tv')->assertOk()->json('data');
     expect($tv)->toHaveKeys(['malam', 'minggu', 'musim', 'live_info', 'season_key'])
-        ->and(array_column($tv['slides'], 'key'))->toBe(['bulan-orama108', 'hari'])->and($tv['slides'][0]['rows'])->toBe([])->and($tv['slides'][1]['title'])->toBe('Peringkat hari ini');
+        ->and(array_column($tv['slides'], 'key'))->toBe(['bulan-orama108', 'hari'])->and($tv['slides'][0]['rows'])->toBe([])->and($tv['slides'][1]['title'])->toBe('Skor hari ini');
     expect($tv['slide_seconds'])->toBe(15);
     financeActAs(financeStaff('owner', 'Bu Owner'));
     $this->postJson('/api/v1/pos/settings', ['tv_seconds' => 2])->assertStatus(422);
