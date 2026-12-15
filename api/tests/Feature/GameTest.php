@@ -363,3 +363,31 @@ it('closes a forgotten game at the time its timer stopped when the next group st
     expect($game->status)->toBe('selesai')->and((string) $game->ended_at)->toStartWith('2026-03-18 12:00:00')
         ->and((int) DB::table('loyalty_moves')->where('member_id', $old->id)->where('kind', 'jam')->sum('points'))->toBe(2);
 });
+
+it('lets the owner switch rulesets off, but never the main one', function (): void {
+    financeActAs(financeStaff('kasir', 'Sari'));
+    $this->postJson('/api/v1/pos/settings', ['rules_off' => 'chicken'])->assertForbidden();
+
+    financeActAs(financeStaff('owner', 'Bu Owner'));
+    $this->postJson('/api/v1/pos/settings', ['rules_off' => 'orama108'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/settings', ['rules_off' => 'chicken,hack'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/settings', ['rules_off' => 'chicken,hk18'])->assertOk()->assertJsonPath('data.rules_off', 'chicken,hk18');
+
+    $rules = $this->getJson('/api/v1/public/rules')->assertOk();
+    expect(array_column($rules->json('data.rules'), 'key'))->not->toContain('chicken')->not->toContain('hk18')->toContain('orama108')
+        ->and($rules->json('data.off'))->toBe(['chicken', 'hk18']);
+
+    [$tableId, $code] = gameTable();
+    $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
+    $gameId = $this->postJson("/api/v1/pos/tables/{$tableId}/game")->assertOk()->json('data.id');
+    $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['ruleset' => 'chicken'])->assertStatus(422);
+    $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['ruleset' => 'orama108_pemula'])->assertOk();
+    expect(array_column($this->getJson("/api/v1/play/table/{$code}")->assertOk()->json('data.rules'), 'key'))->not->toContain('hk18');
+
+    $form = ['name' => 'Turnamen', 'date' => '2027-01-10', 'time' => '19:00', 'ruleset' => 'hk18'];
+    $this->postJson('/api/v1/pos/events', $form)->assertStatus(422);
+
+    // Aturan utama diganti ke yang tadinya mati: otomatis menyala lagi.
+    $this->postJson('/api/v1/pos/settings', ['game_ruleset' => 'chicken'])->assertOk();
+    expect($this->getJson('/api/v1/public/rules')->json('data.off'))->toBe(['hk18']);
+});

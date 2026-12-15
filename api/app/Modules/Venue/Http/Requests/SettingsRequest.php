@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Venue\Http\Requests;
 
+use App\Modules\Game\Services\RuleBook;
 use App\Modules\Venue\Services\SettingsService;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -30,6 +31,7 @@ class SettingsRequest extends FormRequest
             'tv_seconds' => ['sometimes', 'required', 'integer', 'between:5,120'],
             'pos_tabs' => ['sometimes', 'required', 'string', 'max:100', $this->posTabs(...)],
             'features_off' => ['sometimes', 'nullable', 'string', 'max:100', $this->features(...)],
+            'rules_off' => ['sometimes', 'nullable', 'string', 'max:200', $this->rulesOff(...)],
         ];
     }
 
@@ -49,6 +51,20 @@ class SettingsRequest extends FormRequest
         $tabs = explode(',', (string) $value);
         if (count($tabs) > 4 || array_diff($tabs, SettingsService::POS_TABS) !== [] || count(array_unique($tabs)) !== count($tabs)) {
             $fail('Pilih 1 sampai 4 menu yang berbeda untuk tab bawah.');
+        }
+    }
+
+    /**
+     * Aturan main yang dimatikan, dipisah koma. Aturan utama harus tetap menyala.
+     */
+    private function rulesOff(string $attribute, mixed $value, Closure $fail): void
+    {
+        $off = array_filter(explode(',', (string) $value));
+        $main = (string) ($this->input('game_ruleset') ?: app(SettingsService::class)->get('game_ruleset', 'orama108'));
+        if (array_filter($off, fn (string $k): bool => ! RuleBook::exists($k)) !== [] || count(array_unique($off)) !== count($off)) {
+            $fail('Aturan yang dimatikan tidak dikenal.');
+        } elseif (in_array($main, $off, true)) {
+            $fail('Aturan utama tidak bisa dimatikan. Ganti aturan utama dulu.');
         }
     }
 

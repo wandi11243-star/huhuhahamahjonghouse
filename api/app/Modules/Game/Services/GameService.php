@@ -68,7 +68,7 @@ class GameService
             'game' => $view, 'me' => $me, 'seated' => $view !== null && in_array(true, array_column($view['seats'], 'you'), true),
             'guest_order' => $this->settings->guestCanOrder(), 'orders_held' => $this->settings->held('pesanan'),
             'calls' => DB::table('table_calls')->where('table_id', $t->id)->whereNull('done_at')->get(['kind', 'occurred_at'])->all(),
-            'rules' => array_map(fn (array $r): array => ['key' => $r['key'], 'name' => $r['name'], 'short' => $r['short']], RuleBook::all()),
+            'rules' => array_values(array_map(fn (array $r): array => ['key' => $r['key'], 'name' => $r['name'], 'short' => $r['short']], array_filter(RuleBook::all(), fn (array $r): bool => $this->settings->ruleOn($r['key']) || $r['key'] === ($game->ruleset ?? null)))),
             'venue' => $this->settings->get('venue_name', ''),
         ];
     }
@@ -277,6 +277,9 @@ class GameService
             throw DomainFail::conflict('Dealer pertama dan aturan hanya bisa diubah sebelum hand pertama.');
         }
         if ($ruleset !== null) {
+            if ($ruleset !== $game->ruleset && ! $this->settings->ruleOn($ruleset)) {
+                throw new DomainFail('Aturan ini sedang dimatikan di Pengaturan.', 422, 'validasi');
+            }
             DB::table('games')->where('id', $gameId)->update(['ruleset' => RuleBook::require($ruleset)]);
             $this->log($gameId, 'Aturan diganti ke '.RuleBook::get($ruleset)['name'], $by['member'] ?? null, $by['staff'] ?? null);
         }

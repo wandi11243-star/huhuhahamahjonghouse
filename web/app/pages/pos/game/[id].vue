@@ -185,7 +185,7 @@ async function seatTo(body: Record<string, unknown>): Promise<void> {
             <button
               v-if="live"
               type="button"
-              class="text-xs underline mt-1"
+              class="btn btn-xs btn-line mt-1"
               @click="seatEdit = s"
             >
               {{ s.empty ? 'Isi kursi' : 'Ganti pemain' }}
@@ -366,7 +366,7 @@ async function seatTo(body: Record<string, unknown>): Promise<void> {
           <template #right>
             <button
               type="button"
-              class="text-sm underline"
+              class="btn btn-xs btn-line"
               @click="showLog = !showLog"
             >
               <UIcon
@@ -468,4 +468,8 @@ async function seatTo(body: Record<string, unknown>): Promise<void> {
       />
     </KitModal>
   </div>
+  <KitSkel
+    v-else
+    kind="page"
+  />
 </template>

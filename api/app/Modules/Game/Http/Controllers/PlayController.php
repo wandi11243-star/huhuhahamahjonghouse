@@ -126,7 +126,9 @@ class PlayController extends Controller
 
     public function rules(SettingsService $settings): JsonResponse
     {
-        return ApiResponse::ok(['main' => $settings->get('game_ruleset', 'orama108'), 'rules' => RuleBook::all(), 'venue' => $settings->get('venue_name', '')]);
+        $rules = array_values(array_filter(RuleBook::all(), fn (array $r): bool => $settings->ruleOn($r['key'])));
+
+        return ApiResponse::ok(['main' => $settings->get('game_ruleset', 'orama108'), 'rules' => $rules, 'off' => $settings->rulesOff(), 'venue' => $settings->get('venue_name', '')]);
     }
 
     public function card(Request $request): JsonResponse
