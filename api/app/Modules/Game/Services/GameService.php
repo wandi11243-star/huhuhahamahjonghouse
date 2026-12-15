@@ -300,7 +300,7 @@ class GameService
      */
     public function preview(object $game, array $input): array
     {
-        $hands = DB::table('hands')->where('game_id', $game->id)->get(['kind', 'status']);
+        $hands = DB::table('hands')->where('game_id', $game->id)->orderBy('id')->get(['kind', 'status', 'winner', 'dealer']);
 
         return $this->computer->compute((string) $game->ruleset, $this->state->position($game, $hands), $input);
     }
@@ -318,7 +318,7 @@ class GameService
             if ($game->status !== 'main') {
                 throw DomainFail::conflict('Game ini sudah selesai. Perbaiki hand yang ada, jangan menambah.');
             }
-            $pos = $this->state->position($game, DB::table('hands')->where('game_id', $gameId)->get(['kind', 'status']));
+            $pos = $this->state->position($game, DB::table('hands')->where('game_id', $gameId)->orderBy('id')->get(['kind', 'status', 'winner', 'dealer']));
             if ($needTwoPlayers && count($this->state->liveSeats($gameId)) < 2) {
                 throw DomainFail::conflict('Butuh minimal 2 pemain di meja.');
             }

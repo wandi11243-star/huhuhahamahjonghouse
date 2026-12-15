@@ -15,25 +15,36 @@ class GameState
     public function __construct(private readonly SettingsService $settings) {}
 
     /**
-     * Posisi game berikutnya. Hand yang dihitung maju: menang, seri, dan skor bebas (kong dan penalti tidak memutar dealer).
+     * Posisi game berikutnya. Hand yang memajukan dealer: menang, seri, dan skor bebas (kong dan penalti tidak).
+     * Aturan bisa membuat dealer tetap saat dealer menang (atau menang dan seri); putaran angin berganti setiap
+     * "hands" kali dealer pindah. Hand butuh kolom kind, status, winner, dan dealer, urut dari yang pertama.
      *
      * @param  iterable<object>  $hands
      * @return array{index: int, number: int, per: int, babak: int, in_babak: int, round_wind: int, dealer: int}
      */
     public function position(object $game, iterable $hands): array
     {
-        $per = (int) RuleBook::get((string) $game->ruleset)['hands'];
-        $k = 0;
+        $rule = RuleBook::get((string) $game->ruleset);
+        $per = (int) $rule['hands'];
+        $stays = (string) $rule['dealerStays'];
+        $played = 0;
+        $moves = 0;
         foreach ($hands as $h) {
-            if ($h->status !== 'batal' && in_array($h->kind, ['menang', 'seri', 'manual'], true)) {
-                $k++;
+            if ($h->status === 'batal' || ! in_array($h->kind, ['menang', 'seri', 'manual'], true)) {
+                continue;
+            }
+            $played++;
+            $dealerWon = $h->kind === 'menang' && isset($h->winner, $h->dealer) && (int) $h->winner === (int) $h->dealer;
+            $keep = ($stays === 'win' && $dealerWon) || ($stays === 'win_or_draw' && ($dealerWon || $h->kind === 'seri'));
+            if (! $keep) {
+                $moves++;
             }
         }
-        $babak = $per > 0 ? intdiv($k, $per) : 0;
+        $babak = $per > 0 ? intdiv($moves, $per) : 0;
 
         return [
-            'index' => $k, 'number' => $k + 1, 'per' => $per, 'babak' => $babak, 'in_babak' => $per > 0 ? ($k % $per) + 1 : $k + 1,
-            'round_wind' => $babak % 4, 'dealer' => ((int) $game->first_dealer + $k) % 4,
+            'index' => $played, 'number' => $played + 1, 'per' => $per, 'babak' => $babak, 'in_babak' => $per > 0 ? ($moves % $per) + 1 : $played + 1,
+            'round_wind' => $babak % 4, 'dealer' => ((int) $game->first_dealer + $moves) % 4,
         ];
     }
 
@@ -88,7 +99,7 @@ class GameState
 
         return [
             'id' => $game->id, 'status' => $game->status, 'ruleset' => $game->ruleset,
-            'rule' => ['key' => $rule['key'], 'name' => $rule['name'], 'short' => $rule['short'], 'min' => $rule['minFaan'], 'faan' => $rule['faan'], 'manual' => $rule['manual']],
+            'rule' => ['key' => $rule['key'], 'name' => $rule['name'], 'short' => $rule['short'], 'min' => $rule['minFaan'], 'faan' => $rule['faan'], 'manual' => $rule['manual'], 'def' => $rule],
             'table' => $table, 'event_id' => $game->event_id, 'event_round' => $game->event_round,
             'started_at' => $game->started_at, 'ended_at' => $game->ended_at, 'first_dealer' => (int) $game->first_dealer,
             'position' => $pos + ['wind_name' => RuleBook::WIND_NAMES[$pos['round_wind']]],

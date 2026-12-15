@@ -170,7 +170,6 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await p0.getByRole('button', { name: 'Siapa yang menang?' }).click()
     await p0.getByRole('dialog').getByRole('button', { name: /Koh Ahong/ }).click()
     await p0.getByRole('button', { name: /Tarik sendiri/ }).click()
-    await p0.getByRole('button', { name: 'Lanjut' }).click()
     await p0.getByRole('button', { name: 'Pilih kombinasi' }).click()
     await p0.getByLabel('4 Trio', { exact: true }).check()
     await p0.getByLabel('Trio Naga Merah').check()

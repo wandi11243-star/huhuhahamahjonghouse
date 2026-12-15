@@ -7,7 +7,7 @@ namespace App\Modules\Game\Mahjong;
 /**
  * Membaca 14 ubin (+ kuartet + bunga) dan memilih susunan dengan poin tertinggi.
  *
- * Konteks ($ctx): selfDrawn, concealed (bool), seatWind 0-3, roundWind 0-3, noFlowers.
+ * Konteks ($ctx): selfDrawn, concealed (bool), seatWind 0-3, roundWind 0-3, noFlowers, rule (kunci atau aturan lengkap; nilai combo ikut aturan ini).
  */
 final class HandEvaluator
 {
@@ -66,7 +66,9 @@ final class HandEvaluator
             if (! empty($ctx['noFlowers']) && count($flowers) === 0 && ! $hasHonor) {
                 $all[35] = 1;
             }
-            $score = Scoring::scoreCombos($all, $jokers);
+            /** @var string|array<string, mixed> $rule */
+            $rule = $ctx['rule'] ?? 'orama108';
+            $score = Scoring::scoreCombos($all, $jokers, $rule);
             $candidates[] = [...$score, 'picks' => $all, 'form' => $form];
         };
 

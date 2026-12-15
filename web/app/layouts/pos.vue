@@ -22,6 +22,26 @@ watch(() => route.path, () => {
   open.value = false
 })
 
+// Tamu menekan Panggil: bel berbunyi di semua halaman kasir, lalu diulang tiap 30 detik selama belum ditangani.
+let lastRing = 0
+let lastCalls = 0
+watch(badges, (b) => {
+  const n = b?.calls ?? 0
+  if (n > lastCalls || (n > 0 && Date.now() - lastRing >= 30000)) {
+    lastRing = Date.now()
+    ringBell()
+  }
+  lastCalls = n
+})
+onMounted(() => {
+  window.addEventListener('pointerdown', unlockBell)
+  window.addEventListener('keydown', unlockBell)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('pointerdown', unlockBell)
+  window.removeEventListener('keydown', unlockBell)
+})
+
 async function logout(): Promise<void> {
   await staffLogout()
   await navigateTo('/pos/masuk')

@@ -24,7 +24,11 @@ class SettingsRequest extends FormRequest
         return [
             'qris_image' => ['nullable', 'string', 'max:3000000'],
             'venue_logo' => ['nullable', 'string', 'max:3000000'],
-            'game_ruleset' => ['nullable', 'string', 'max:50'],
+            'game_ruleset' => ['nullable', 'string', 'max:50', function (string $attribute, mixed $value, Closure $fail): void {
+                if ($value !== null && $value !== '' && ! RuleBook::exists((string) $value)) {
+                    $fail('Aturan utama tidak dikenal.');
+                }
+            }],
             'prize_1' => ['nullable', 'string', 'max:200'],
             'prize_2' => ['nullable', 'string', 'max:200'],
             'prize_3' => ['nullable', 'string', 'max:200'],

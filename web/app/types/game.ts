@@ -1,3 +1,5 @@
+import type { RuleDef } from '~/utils/mahjong'
+
 /** Tampilan game dari server (`/play/table/{kode}` dan layar staf). */
 export interface Seat {
   seat: number
@@ -38,7 +40,7 @@ export interface GameView {
   id: number
   status: string
   ruleset: string
-  rule: { key: string, name: string, short: string, min: number, faan: boolean, manual: boolean }
+  rule: { key: string, name: string, short: string, min: number, faan: boolean, manual: boolean, def?: RuleDef }
   table: { name: string, code: string } | null
   started_at: string
   first_dealer: number

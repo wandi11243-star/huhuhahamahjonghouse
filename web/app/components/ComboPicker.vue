@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { COMBO_INFO, HK_COMBO_INFO } from '~/utils/combo-info'
-import { HK_SELF_DRAW, comboAllowed, combosFor } from '~/utils/mahjong'
-import type { Picks } from '~/utils/mahjong'
+import { HK_SELF_DRAW, comboAllowed, combosFor, ruleDef } from '~/utils/mahjong'
+import type { Picks, RuleDef } from '~/utils/mahjong'
 
-const props = withDefaults(defineProps<{ selfDrawn: boolean | null, rule?: string, isDealer?: boolean }>(), { rule: 'orama108', isDealer: false })
+const props = withDefaults(defineProps<{ selfDrawn: boolean | null, rule?: string | RuleDef, isDealer?: boolean }>(), { rule: 'orama108', isDealer: false })
 const picks = defineModel<Picks>('picks', { required: true })
 const jokers = defineModel<number>('jokers', { required: true })
 
-const isHk = computed(() => props.rule === 'hk18')
-const list = computed(() => (isHk.value ? HK_COMBO_INFO : COMBO_INFO))
+const isHk = computed(() => ruleDef(props.rule).combos === 'hk')
+// Nilai dan daftar ikut aturan (aturan buatan bisa mengubah nilai atau mematikan combo).
+const catalog = computed(() => combosFor(props.rule))
+const list = computed(() => (isHk.value ? HK_COMBO_INFO : COMBO_INFO)
+  .filter(c => catalog.value[c.id])
+  .map(c => ({ ...c, v: catalog.value[c.id]!.v, vj: catalog.value[c.id]!.vj ?? c.vj })))
 const GROUPS = computed(() => [...new Set(list.value.map(c => c.group))])
 const toggle = (id: number): void => {
   picks.value = { ...picks.value, [id]: picks.value[id] ? 0 : 1 }
@@ -20,7 +24,7 @@ function shown(id: number): boolean {
   if (!isHk.value) {
     return !(props.selfDrawn === false && [17, 19].includes(id))
   }
-  const c = combosFor(props.rule)[id]
+  const c = catalog.value[id]
   // Tarik sendiri HK ditambahkan otomatis, jadi tidak perlu dicentang.
   return !!c && id !== HK_SELF_DRAW && (props.selfDrawn === null || comboAllowed(c, props.selfDrawn, props.isDealer))
 }

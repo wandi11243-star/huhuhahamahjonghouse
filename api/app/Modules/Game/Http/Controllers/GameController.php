@@ -6,12 +6,14 @@ namespace App\Modules\Game\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Staff;
+use App\Modules\Game\Http\Requests\CustomRuleRequest;
 use App\Modules\Game\Http\Requests\ExclusionRequest;
 use App\Modules\Game\Http\Requests\HandRequest;
 use App\Modules\Game\Http\Requests\PatternDecisionRequest;
 use App\Modules\Game\Http\Requests\SetupRequest;
 use App\Modules\Game\Http\Requests\StaffSeatRequest;
 use App\Modules\Game\Http\Requests\VoidHandRequest;
+use App\Modules\Game\Services\CustomRuleService;
 use App\Modules\Game\Services\GameService;
 use App\Modules\Game\Services\GameState;
 use App\Modules\Game\Services\Standings;
@@ -131,6 +133,18 @@ class GameController extends Controller
         $this->standings->award($season, $this->staffId($request));
 
         return ApiResponse::ok(['awarded' => true]);
+    }
+
+    public function saveRule(CustomRuleRequest $request, CustomRuleService $rules): JsonResponse
+    {
+        return ApiResponse::ok(['key' => $rules->save($request->validated(), $this->staffId($request))]);
+    }
+
+    public function archiveRule(Request $request, CustomRuleService $rules, int $rule): JsonResponse
+    {
+        $rules->archive($rule, $this->staffId($request));
+
+        return ApiResponse::ok(['archived' => true]);
     }
 
     private function staffId(Request $request): int
