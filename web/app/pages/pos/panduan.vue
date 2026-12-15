@@ -139,7 +139,7 @@ onMounted(() => {
         <NuxtLink
           v-if="next"
           :to="{ query: { topik: next.id } }"
-          class="mt-6 inline-flex items-center gap-1.5 font-semibold underline"
+          class="btn btn-line mt-6"
         >
           Berikutnya: {{ next.title }}
         </NuxtLink>

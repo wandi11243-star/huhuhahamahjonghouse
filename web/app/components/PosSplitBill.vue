@@ -181,7 +181,7 @@ function payEach(): void {
           <button
             v-if="money"
             type="button"
-            class="underline"
+            class="btn btn-xs btn-danger"
             :aria-label="`Kembalikan uang ${p.name}`"
             @click="emit('refund', x.id)"
           >

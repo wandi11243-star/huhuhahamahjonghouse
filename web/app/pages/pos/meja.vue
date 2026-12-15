@@ -10,6 +10,7 @@ interface Call { id: number, table_id: number, kind: string, occurred_at: string
 interface Table {
   id: number
   name: string
+  code: string
   type_id: number
   type_name: string
   needs_clean: boolean | number
@@ -57,6 +58,8 @@ const err = ref('')
 const moving = ref<Table | null>(null)
 const starting = ref<Table | null>(null)
 const extending = ref<Table | null>(null)
+/** Meja yang QR-nya sedang ditampilkan, supaya tamu bisa scan dari layar kasir. */
+const showQr = ref<Table | null>(null)
 const type = ref(0)
 const view = ref<'grid' | 'denah'>('grid')
 
@@ -315,7 +318,7 @@ function card(m: Table) {
       Pilih meja kosong untuk memindahkan {{ moving.name }}.
       <button
         type="button"
-        class="underline"
+        class="btn btn-xs btn-danger"
         @click="moving = null"
       >
         Batal
@@ -417,17 +420,28 @@ function card(m: Table) {
               <button
                 v-if="card(m).timed"
                 type="button"
-                class="underline"
+                class="btn btn-xs btn-line"
                 @click="extending = m"
               >
                 Tambah waktu
               </button>
               <button
                 type="button"
-                class="underline"
+                class="btn btn-xs btn-line"
                 @click="moving = m"
               >
                 Pindah meja
+              </button>
+              <button
+                type="button"
+                class="btn btn-xs btn-line"
+                :aria-label="`QR ${m.name}`"
+                @click="showQr = m"
+              >
+                <UIcon
+                  name="i-lucide-qr-code"
+                  class="size-3.5"
+                /> QR
               </button>
             </div>
           </div>
@@ -442,7 +456,21 @@ function card(m: Table) {
               <h2 class="text-2xl font-extrabold leading-none whitespace-nowrap">
                 {{ m.name }}
               </h2>
-              <KitPill>{{ m.type_name }}</KitPill>
+              <span class="flex items-center gap-1.5">
+                <KitPill>{{ m.type_name }}</KitPill>
+                <button
+                  type="button"
+                  class="btn btn-xs btn-line px-2"
+                  :aria-label="`Tampilkan QR ${m.name}`"
+                  title="Tampilkan QR"
+                  @click="showQr = m"
+                >
+                  <UIcon
+                    name="i-lucide-qr-code"
+                    class="size-4"
+                  />
+                </button>
+              </span>
             </div>
             <p class="text-sm flex-1 mt-2">
               <span
@@ -664,5 +692,23 @@ function card(m: Table) {
         </button>
       </div>
     </KitModal>
+
+    <KitModal
+      v-if="showQr"
+      :title="`QR ${showQr.name}`"
+      @close="showQr = null"
+    >
+      <p class="mb-3 text-sm">
+        Tamu bisa langsung scan dari layar ini untuk masuk ke meja {{ showQr.name }}.
+      </p>
+      <TableQr
+        :table="showQr.name"
+        :code="showQr.code"
+      />
+    </KitModal>
   </div>
+  <KitSkel
+    v-else
+    kind="page"
+  />
 </template>

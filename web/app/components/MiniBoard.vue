@@ -73,7 +73,7 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
     </ol>
     <NuxtLink
       to="/ranking"
-      class="mt-2 block text-center text-sm font-semibold underline"
+      class="btn btn-sm btn-line mt-3 w-full"
     >
       Lihat semua
     </NuxtLink>

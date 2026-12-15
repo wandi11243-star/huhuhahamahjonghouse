@@ -407,7 +407,7 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
             </h2>
             <NuxtLink
               to="/pos/game"
-              class="text-sm underline"
+              class="btn btn-xs btn-line"
             >Game</NuxtLink>
           </div>
           <p
@@ -469,7 +469,7 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
             <li v-if="data.alerts.low_stock > 0 && !off.includes('menu')">
               <NuxtLink
                 to="/pos/menu"
-                class="underline"
+                class="btn btn-xs btn-line"
               >
                 {{ data.alerts.low_stock }} menu stoknya menipis
               </NuxtLink>

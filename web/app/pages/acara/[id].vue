@@ -55,7 +55,7 @@ async function act(path: 'signup' | 'cancel'): Promise<void> {
   <div class="pt-5">
     <NuxtLink
       to="/acara"
-      class="text-sm underline"
+      class="btn btn-sm btn-ghost"
     >
       Semua acara
     </NuxtLink>

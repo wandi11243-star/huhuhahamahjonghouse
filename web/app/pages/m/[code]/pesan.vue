@@ -355,7 +355,7 @@ async function askBill(): Promise<void> {
           >
             <span>{{ x.qty }}× {{ x.product.name }}<template v-if="optionText(x.options)">, {{ optionText(x.options) }}</template></span>
             <button
-              class="text-xs underline"
+              class="btn btn-xs btn-danger"
               :disabled="sending"
               @click="cart.splice(i, 1)"
             >

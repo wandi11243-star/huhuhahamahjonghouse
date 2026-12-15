@@ -49,13 +49,22 @@ const err = ref('')
 const edit = ref<Form | null>(null)
 const pick = ref(false)
 
+/** Aturan yang dinyalakan pemilik, dan aturan utama sebagai pilihan awal. */
+const ruleOn = ref<string[]>(Object.keys(RULESETS))
+const mainRule = ref('orama108')
+const ruleChoices = computed(() => Object.entries(RULESETS).filter(([k]) => ruleOn.value.includes(k) || k === edit.value?.ruleset))
 onMounted(async () => {
   tables.value = (await get<{ tables: { id: number, name: string }[] }>('/pos/tables').catch(() => ({ tables: [] }))).tables
+  const r = await get<{ main: string, rules: { key: string }[] }>('/public/rules').catch(() => null)
+  if (r) {
+    ruleOn.value = r.rules.map(x => x.key)
+    mainRule.value = r.main
+  }
 })
 
 function blank(): Form {
   const d = new Date(Date.now() + 7 * 864e5 + 7 * 3600e3).toISOString()
-  return { kind: 'turnamen', name: '', date: d.slice(0, 10), time: '19:00', ruleset: 'orama108', rounds: 3, hands_per_round: 8, max_players: 16, table_ids: [], prize: '', public_signup: true, note: '' }
+  return { kind: 'turnamen', name: '', date: d.slice(0, 10), time: '19:00', ruleset: mainRule.value, rounds: 3, hands_per_round: 8, max_players: 16, table_ids: [], prize: '', public_signup: true, note: '' }
 }
 function editEvent(x: EventDetail): void {
   const w = wib(x.starts_at)
@@ -116,6 +125,10 @@ const show = (eid: number | null) => router.push({ query: eid ? { id: eid } : {}
         </template>
       </KitTitle>
       <KitErr :msg="err" />
+      <KitSkel
+        v-if="!list"
+        :count="4"
+      />
       <KitEmpty v-if="list && !list.length">
         Belum ada acara. Turnamen bulanan biasanya jadi alasan member datang lagi.
         <template
@@ -352,7 +365,7 @@ const show = (eid: number | null) => router.push({ query: eid ? { id: eid } : {}
               </KitPill>
               <button
                 type="button"
-                class="text-xs underline"
+                class="btn btn-xs btn-line"
                 @click="player(p.member_id, p.status !== 'batal' ? 'batal' : 'daftar')"
               >
                 {{ p.status !== 'batal' ? 'Batal' : 'Daftarkan' }}
@@ -438,7 +451,7 @@ const show = (eid: number | null) => router.push({ query: eid ? { id: eid } : {}
               class="field"
             >
               <option
-                v-for="(r, k) in RULESETS"
+                v-for="[k, r] in ruleChoices"
                 :key="k"
                 :value="k"
               >

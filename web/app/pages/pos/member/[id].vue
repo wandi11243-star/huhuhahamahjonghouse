@@ -659,4 +659,8 @@ const asMoney = (v: number): number | '' => (v ? v : '')
       </div>
     </div>
   </div>
+  <KitSkel
+    v-else
+    kind="page"
+  />
 </template>

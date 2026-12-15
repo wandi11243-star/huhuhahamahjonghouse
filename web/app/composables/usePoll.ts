@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useApi } from '~/composables/useApi'
+import { track } from '~/utils/busy'
 
 /**
  * Ambil data berkala (alamat boleh reaktif, data dimuat ulang saat alamat berganti). Berhenti saat tab tersembunyi supaya hemat kuota, dan berhenti saat komponen dilepas.
@@ -12,6 +13,8 @@ export function usePoll<T>(path: MaybeRefOrGetter<string>, ms = 3000) {
   const requests = new Map<string, Promise<void>>()
   let timer: ReturnType<typeof setInterval> | undefined
   let disposed = false
+  /** Muatan pertama tiap alamat ditandai sebagai "Memuat data…"; penyegaran berkala tidak. */
+  let firstDone = false
 
   async function load(): Promise<void> {
     const p = toValue(path)
@@ -22,7 +25,10 @@ export function usePoll<T>(path: MaybeRefOrGetter<string>, ms = 3000) {
     const pending = requests.get(p)
     if (pending) return pending
 
-    const request = get<T>(p).then((result) => {
+    const first = !firstDone
+    firstDone = true
+    const fetching = get<T>(p)
+    const request = (first ? track('reads', fetching) : fetching).then((result) => {
       if (!disposed && toValue(path) === p) {
         data.value = result
         error.value = null
@@ -39,6 +45,7 @@ export function usePoll<T>(path: MaybeRefOrGetter<string>, ms = 3000) {
   onMounted(() => {
     void load()
     watch(() => toValue(path), () => {
+      firstDone = false
       data.value = null
       error.value = null
       void load()

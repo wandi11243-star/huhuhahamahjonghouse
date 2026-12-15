@@ -304,4 +304,8 @@ const setScreen = (v: string | null) => router.replace({ query: v ? { layar: v }
       </article>
     </div>
   </div>
+  <KitSkel
+    v-else
+    kind="page"
+  />
 </template>

@@ -54,7 +54,7 @@ const top = computed(() => board.value?.rows.slice(0, 5) ?? [])
         </h2>
         <NuxtLink
           to="/ranking"
-          class="py-2 text-sm underline"
+          class="btn btn-sm btn-ghost"
         >
           Semua
         </NuxtLink>

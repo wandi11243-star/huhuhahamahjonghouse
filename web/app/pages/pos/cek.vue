@@ -79,6 +79,10 @@ async function saveDecision(): Promise<void> {
       :items="tabs"
     />
 
+    <KitSkel
+      v-if="(tab === 'uang' && !m) || (tab === 'main' && !g)"
+      kind="page"
+    />
     <template v-if="tab === 'uang' && m">
       <div class="flex gap-1 mb-4">
         <button
@@ -203,7 +207,7 @@ async function saveDecision(): Promise<void> {
           </ul>
           <NuxtLink
             to="/pos/reservasi"
-            class="text-sm underline"
+            class="btn btn-sm btn-line mt-2"
           >
             Ke reservasi
           </NuxtLink>
@@ -244,7 +248,7 @@ async function saveDecision(): Promise<void> {
           <NuxtLink
             v-if="!featureList(staffStatus?.features_off).includes('menu')"
             to="/pos/menu"
-            class="text-sm underline"
+            class="btn btn-sm btn-line mt-2"
           >
             Catat pembelian
           </NuxtLink>
@@ -325,7 +329,7 @@ async function saveDecision(): Promise<void> {
           >
             <span><b>{{ x.nickname }}</b>, musim {{ x.season }}: {{ x.reason }} ({{ x.staff_name }})</span>
             <button
-              class="underline"
+              class="btn btn-xs btn-danger"
               @click="restore(x)"
             >
               Kembalikan

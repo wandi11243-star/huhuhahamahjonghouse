@@ -438,7 +438,7 @@ const printNow = (): void => {
               >
                 <button
                   type="button"
-                  class="underline"
+                  class="btn btn-xs btn-line num"
                   @click="day = h.day"
                 >
                   {{ h.day }}

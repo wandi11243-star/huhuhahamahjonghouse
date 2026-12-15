@@ -6,6 +6,7 @@ namespace App\Modules\Game\Services;
 
 use App\Exceptions\DomainFail;
 use App\Modules\Venue\Services\SettingsEditor;
+use App\Modules\Venue\Services\SettingsService;
 use App\Support\AuditLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 class EventService
 {
-    public function __construct(private readonly GameService $games, private readonly AuditLogger $audit) {}
+    public function __construct(private readonly GameService $games, private readonly AuditLogger $audit, private readonly SettingsService $settings) {}
 
     // ---------- publik ----------
 
@@ -96,10 +97,15 @@ class EventService
         if (SettingsEditor::prizeIsMoney($x['prize'] ?? '')) {
             throw new DomainFail('Hadiah acara tidak boleh berupa uang, voucher, saldo, atau nilai rupiah.', 422, 'validasi');
         }
+        $rule = RuleBook::exists((string) ($x['ruleset'] ?? '')) ? (string) $x['ruleset'] : 'orama108';
+        $was = empty($x['id']) ? null : DB::table('events')->where('id', $x['id'])->value('ruleset');
+        if ($rule !== $was && ! $this->settings->ruleOn($rule)) {
+            throw new DomainFail('Aturan ini sedang dimatikan di Pengaturan.', 422, 'validasi');
+        }
         $row = [
             'kind' => ($x['kind'] ?? '') === 'komunitas' ? 'komunitas' : 'turnamen', 'name' => trim($x['name']),
             'starts_at' => CarbonImmutable::parse("{$x['date']} {$x['time']}:00", 'Asia/Jakarta')->utc(),
-            'ruleset' => RuleBook::exists((string) ($x['ruleset'] ?? '')) ? $x['ruleset'] : 'orama108',
+            'ruleset' => $rule,
             'rounds' => max(1, min(10, (int) ($x['rounds'] ?? 3))), 'hands_per_round' => max(1, min(16, (int) ($x['hands_per_round'] ?? 8))),
             'max_players' => max(4, (int) ($x['max_players'] ?? 16)), 'table_ids' => json_encode(array_values(array_unique(array_filter(array_map('intval', $x['table_ids'] ?? [])))), JSON_THROW_ON_ERROR),
             'prize' => (string) ($x['prize'] ?? ''), 'public_signup' => ($x['public_signup'] ?? true) !== false, 'note' => (string) ($x['note'] ?? ''),

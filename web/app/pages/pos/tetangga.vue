@@ -62,7 +62,14 @@ const save = () => act(async () => {
     <p class="text-sm mb-2">
       Saldo dihitung dari tagihan yang sudah lunas dan belum disetor.
     </p>
-    <div class="bg-white rounded-2xl overflow-x-auto">
+    <KitSkel
+      v-if="!data"
+      :count="3"
+    />
+    <div
+      v-else
+      class="bg-white rounded-2xl overflow-x-auto"
+    >
       <table class="w-full text-sm">
         <thead>
           <tr class="text-left">
@@ -107,7 +114,7 @@ const save = () => act(async () => {
             </td>
             <td class="p-3 text-right whitespace-nowrap">
               <button
-                class="underline mr-3"
+                class="btn btn-xs btn-line mr-1.5"
                 @click="edit = { ...p }"
               >
                 Ubah

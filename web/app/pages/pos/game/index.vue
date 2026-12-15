@@ -116,6 +116,11 @@ const reject = (h: Pending) => act(() => post(`/pos/hands/${h.id}/void`, { reaso
           /> {{ t.name }}
         </button>
       </section>
+      <KitSkel
+        v-if="!games"
+        kind="cards"
+        :count="4"
+      />
       <KitEmpty v-if="games && !games.length">
         {{ tab === 'main' ? 'Belum ada game berjalan. Pemain bisa mulai dengan scan QR di meja, atau staf membuat dari meja yang sedang jalan.' : 'Belum ada game.' }}
       </KitEmpty>
@@ -147,7 +152,7 @@ const reject = (h: Pending) => act(() => post(`/pos/hands/${h.id}/void`, { reaso
     <p class="text-sm mt-6">
       <button
         type="button"
-        class="underline"
+        class="btn btn-sm btn-line"
         @click="reload"
       >
         Muat ulang

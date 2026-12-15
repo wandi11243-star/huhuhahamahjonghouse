@@ -447,6 +447,10 @@ const waitMin = (r: QueueRow): number => Math.max(0, Math.round((now.value - par
             @arrive="openArrive(r)"
           />
         </div>
+        <KitSkel
+          v-if="!reservations"
+          :count="4"
+        />
         <KitEmpty v-if="reservations && !reservations.length">
           Belum ada reservasi di tanggal ini.
         </KitEmpty>

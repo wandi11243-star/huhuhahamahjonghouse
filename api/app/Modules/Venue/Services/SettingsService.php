@@ -39,6 +39,7 @@ class SettingsService
         'guest_start' => '1', 'guest_order' => '1', 'kitchen_late_min' => '15', 'queue_public' => '0', 'reserve_dp' => '50000', 'tv_seconds' => '15',
         'pos_tabs' => 'meja,pesanan,member',
         'features_off' => 'pesanan,menu,tetangga,cek',
+        'rules_off' => '',
     ];
 
     /** Menu yang boleh ditaruh di tab bawah kasir (tampilan HP dan tablet). */
@@ -61,7 +62,7 @@ class SettingsService
     /** Kunci yang bernilai teks dan boleh diubah pemilik. */
     public const TEXT = [
         'venue_name', 'venue_tagline', 'venue_address', 'venue_logo', 'venue_whatsapp', 'receipt_footer',
-        'prize_1', 'prize_2', 'prize_3', 'qris_image', 'game_ruleset', 'pos_tabs', 'features_off',
+        'prize_1', 'prize_2', 'prize_3', 'qris_image', 'game_ruleset', 'pos_tabs', 'features_off', 'rules_off',
     ];
 
     /** @var array<string, int|float|string>|null */
@@ -89,6 +90,23 @@ class SettingsService
     public function get(string $name, int|float|string|null $default = null): int|float|string|null
     {
         return $this->all()[$name] ?? $default;
+    }
+
+    /**
+     * Aturan main yang dimatikan pemilik. Aturan utama tidak pernah ikut mati.
+     *
+     * @return list<string>
+     */
+    public function rulesOff(): array
+    {
+        $main = (string) $this->get('game_ruleset', 'orama108');
+
+        return array_values(array_filter(explode(',', (string) $this->get('rules_off', '')), fn (string $k): bool => $k !== '' && $k !== $main));
+    }
+
+    public function ruleOn(string $key): bool
+    {
+        return ! in_array($key, $this->rulesOff(), true);
     }
 
     public function set(string $name, int|float|string $value): void

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { renderSVG } from 'uqr'
 import defaultLogo from '~/assets/logo.webp'
 import { jam, seasonLabel, tanggal } from '~/utils/format'
 import { RULESETS } from '~/utils/mahjong'
+import { downloadPng, qrCardUrl, qrFileName, tableUrl } from '~/utils/qr-card'
 
 definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner'] })
 
@@ -172,10 +172,22 @@ async function award(): Promise<void> {
   }
 }
 
-/* QR meja */
-const tableUrl = (code: string) => `${window.location.origin}/m/${code}`
-const qrOf = (code: string) => `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(tableUrl(code), { border: 1 }).replace(/#000(000)?/gi, '#2A1512'))}`
+/* QR meja: kartu berbingkai, bisa diunduh satu per satu atau sekaligus. */
 const printAll = () => window.print()
+const venueInfo = useVenue()
+const downloading = ref(false)
+async function downloadAll(): Promise<void> {
+  downloading.value = true
+  try {
+    for (const t of board.value?.tables ?? []) {
+      downloadPng(await qrCardUrl({ table: t.name, url: tableUrl(t.code), venue: venueInfo.name.value, logo: venueInfo.logo.value }), qrFileName(t.name))
+      await new Promise(r => setTimeout(r, 400))
+    }
+  }
+  finally {
+    downloading.value = false
+  }
+}
 </script>
 
 <template>
@@ -363,12 +375,12 @@ const printAll = () => window.print()
               <span class="flex gap-3">
                 <button
                   type="button"
-                  class="min-h-9 font-semibold text-felt underline"
+                  class="btn btn-xs btn-line"
                   @click="moving = t"
                 >Atur di denah</button>
                 <button
                   type="button"
-                  class="min-h-9 font-semibold text-felt underline"
+                  class="btn btn-xs btn-line"
                   @click="edit = { ...t }"
                 >Ubah</button>
               </span>
@@ -414,6 +426,11 @@ const printAll = () => window.print()
             ['beginner_max', 'Masih disebut pemula sampai', { unit: 'game' }],
           ]"
           note="Skor hanya untuk peringkat. Tidak ada hubungannya dengan uang, deposit, atau poin belanja."
+          @saved="reloadSettings"
+        />
+        <PosRuleSettings
+          :value="s.rules_off"
+          :main="s.game_ruleset"
           @saved="reloadSettings"
         />
         <KitPanel
@@ -560,35 +577,48 @@ const printAll = () => window.print()
         class="lg:col-span-2"
       >
         <p class="text-sm mb-2 print:hidden">
-          Cetak, gunting, lalu tempel satu di tiap meja. Punya stiker NFC? Isi dengan alamat di bawah QR memakai aplikasi NFC Tools.
+          Unduh kartu QR tiap meja (gambar PNG berbingkai Huhuhaha), lalu cetak dan tempel di mejanya. Punya stiker NFC? Isi dengan alamat di bawah kartu memakai aplikasi NFC Tools.
         </p>
-        <button
-          class="btn btn-soft mb-3 print:hidden"
-          @click="printAll"
-        >
-          <UIcon
-            name="i-lucide-printer"
-            class="size-4"
-          /> Cetak semua QR
-        </button>
-        <div class="print-area grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div
-            v-for="t in board?.tables ?? []"
-            :key="t.id"
-            class="text-center break-inside-avoid"
+        <div class="mb-3 flex flex-wrap gap-2 print:hidden">
+          <button
+            class="btn btn-main"
+            :disabled="downloading || !board?.tables.length"
+            @click="downloadAll"
           >
-            <img
-              :src="qrOf(t.code)"
-              :alt="`QR ${t.name}`"
-              class="w-full"
-            >
-            <p class="font-display font-extrabold text-xl">
-              {{ t.name }}
-            </p>
-            <p class="text-xs">
-              Scan atau tempel HP untuk catat skor
-            </p>
-            <p class="text-[10px] break-all print:hidden">
+            <UIcon
+              :name="downloading ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+              class="size-4"
+              :class="{ 'animate-spin': downloading }"
+            /> {{ downloading ? 'Mengunduh…' : 'Unduh semua QR' }}
+          </button>
+          <button
+            class="btn btn-soft"
+            @click="printAll"
+          >
+            <UIcon
+              name="i-lucide-printer"
+              class="size-4"
+            /> Cetak semua QR
+          </button>
+        </div>
+        <KitSkel
+          v-if="!board"
+          kind="cards"
+        />
+        <div
+          v-else
+          class="print-area grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4"
+        >
+          <div
+            v-for="t in board.tables"
+            :key="t.id"
+          >
+            <TableQr
+              :table="t.name"
+              :code="t.code"
+              compact
+            />
+            <p class="mt-1 text-center text-[10px] break-all print:hidden">
               {{ tableUrl(t.code) }}
             </p>
           </div>
