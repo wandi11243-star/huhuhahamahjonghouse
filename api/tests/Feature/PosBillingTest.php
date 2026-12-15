@@ -298,6 +298,32 @@ it('keeps only the Bakso Mas Apit menu and hides what history still needs', func
     expect($partners)->toBe(['Bakso Mas Apit']);
 });
 
+it('clears practice games and money but keeps members, menu and settings', function (): void {
+    $reset = require database_path('migrations/2026_12_15_000030_reset_games_and_money.php');
+    financeActAs(financeStaff('owner', 'Bos'));
+    $member = financeMember('Rina');
+    $table = tid(1);
+    $bill = openTable($table);
+    $this->postJson("/api/v1/pos/bills/{$bill}/items", ['product_id' => productId('Kebab ayam'), 'qty' => 1])->assertOk();
+    $game = $this->postJson("/api/v1/pos/tables/{$table}/game")->assertOk()->json('data.id');
+    $this->postJson("/api/v1/pos/games/{$game}/seat", ['seat' => 0, 'member_id' => $member->id])->assertOk();
+    $this->postJson("/api/v1/pos/games/{$game}/seat", ['seat' => 1, 'guest_name' => 'Tamu'])->assertOk();
+    $this->postJson("/api/v1/pos/games/{$game}/hand", ['kind' => 'seri'])->assertOk();
+    DB::table('loyalty_moves')->insert(['member_id' => $member->id, 'points' => 50, 'kind' => 'koreksi', 'occurred_at' => now()]);
+    expect(DB::table('hand_scores')->count())->toBeGreaterThan(0);
+
+    $reset->up();
+
+    foreach (['bills', 'bill_items', 'payments', 'games', 'hands', 'hand_scores', 'loyalty_moves', 'table_sessions', 'journals'] as $t) {
+        expect(DB::table($t)->count())->toBe(0, $t);
+    }
+    expect(DB::table('members')->where('id', $member->id)->exists())->toBeTrue()
+        ->and(DB::table('products')->where('name', 'Kebab ayam')->exists())->toBeTrue()
+        ->and(DB::table('settings')->count())->toBeGreaterThan(0);
+    $this->getJson('/api/v1/pos/tables')->assertOk();
+    $this->getJson('/api/v1/public/tv')->assertOk();
+});
+
 function tid(int $n): int
 {
     return (int) DB::table('venue_tables')->orderBy('sort')->orderBy('id')->skip($n - 1)->value('id');
