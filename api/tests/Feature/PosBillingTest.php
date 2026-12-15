@@ -274,6 +274,30 @@ it('loads the Bakso Mas Apit menu once through the migration without overwriting
     expect((int) DB::table('products')->where('partner_id', $partner)->where('name', 'Miso')->value('price'))->toBe(15000);
 });
 
+it('keeps only the Bakso Mas Apit menu and hides what history still needs', function (): void {
+    $load = require database_path('migrations/2026_12_15_000010_load_bakso_mas_apit_menu.php');
+    $trim = require database_path('migrations/2026_12_15_000020_keep_only_bakso_mas_apit_menu.php');
+    financeActAs(financeStaff('owner', 'Bos'));
+    $bill = openTable(tid(1));
+    $this->postJson("/api/v1/pos/bills/{$bill}/items", ['product_id' => productId('Kebab ayam'), 'qty' => 1])->assertOk();
+
+    $load->up();
+    $trim->up();
+
+    $menu = $this->getJson('/api/v1/pos/products')->assertOk()->json('data');
+    expect(collect($menu['products'])->pluck('partner_name')->unique()->values()->all())->toBe(['Bakso Mas Apit'])
+        ->and(count($menu['products']))->toBe(10)
+        ->and(DB::table('products')->where('name', 'Es teh')->exists())->toBeFalse()
+        ->and((bool) DB::table('products')->where('name', 'Kebab ayam')->value('active'))->toBeFalse()
+        ->and((bool) DB::table('rewards')->where('name', 'Gratis wedang jahe')->value('active'))->toBeFalse()
+        ->and(DB::table('partners')->where('name', 'Ajo Nasgor')->exists())->toBeFalse()
+        ->and((bool) DB::table('partners')->where('name', 'Kebab')->value('active'))->toBeFalse()
+        ->and(collect($menu['categories'])->pluck('name')->sort()->values()->all())->toBe(['Bakso', 'Mie ayam', 'Miso & soto', 'Pangsit', 'Tahu isi']);
+
+    $partners = collect($this->getJson('/api/v1/pos/partners')->assertOk()->json('data.partners'))->pluck('name')->all();
+    expect($partners)->toBe(['Bakso Mas Apit']);
+});
+
 function tid(int $n): int
 {
     return (int) DB::table('venue_tables')->orderBy('sort')->orderBy('id')->skip($n - 1)->value('id');
