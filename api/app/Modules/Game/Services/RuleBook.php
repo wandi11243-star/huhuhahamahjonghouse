@@ -6,6 +6,7 @@ namespace App\Modules\Game\Services;
 
 use App\Exceptions\DomainFail;
 use App\Modules\Game\Mahjong\Scoring;
+use App\Modules\Venue\Services\SettingsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
 
@@ -71,6 +72,9 @@ final class RuleBook
         }
         $key = isset(self::INFO[$key]) ? $key : 'orama108';
         $def = Scoring::def($key);
+        if ($def['hands'] > 0) {
+            $def['dealerStays'] = self::dealerOverrides()[$key] ?? $def['dealerStays'];
+        }
 
         return self::finish(['key' => $key] + self::INFO[$key] + $def + ['custom' => false, 'archived' => false]);
     }
@@ -105,6 +109,26 @@ final class RuleBook
     public static function forget(): void
     {
         Once::flush();
+    }
+
+    /**
+     * Aturan bawaan yang pilihan dealernya bisa diubah pemilik (skor bebas tidak punya putaran).
+     *
+     * @return list<string>
+     */
+    public static function dealerKeys(): array
+    {
+        return array_values(array_filter(array_keys(self::INFO), fn (string $k): bool => Scoring::def($k)['hands'] > 0));
+    }
+
+    /**
+     * Pilihan dealer aturan bawaan dari pengaturan, dibaca sekali per permintaan.
+     *
+     * @return array<string, string>
+     */
+    private static function dealerOverrides(): array
+    {
+        return once(fn (): array => app(SettingsService::class)->ruleDealer());
     }
 
     /**
@@ -154,6 +178,8 @@ final class RuleBook
             $unit = $r['unit'];
             $r['short'] = 'Buatan sendiri · '.($r['faan'] ? ($r['minFaan'] > 0 ? "min {$r['minFaan']} {$unit}" : 'tanpa minimum') : 'poin tetap');
             $r['summary'] = self::describe($r);
+        } elseif ($r['hands'] > 0) {
+            $r['summary'] .= ' '.self::dealerText($r);
         }
 
         return $r;
@@ -184,8 +210,16 @@ final class RuleBook
         if ($r['penalty'] > 0) {
             $parts[] = "Penalti: setiap pemain lain +{$r['penalty']}.";
         }
-        $parts[] = "Satu putaran angin {$r['hands']} ".($r['dealerStays'] === 'never' ? 'hand; dealer selalu pindah.' : 'giliran dealer; dealer tetap bila '.($r['dealerStays'] === 'win' ? 'dealer menang.' : 'dealer menang atau seri.'));
+        $parts[] = self::dealerText($r);
 
         return implode(' ', $parts);
+    }
+
+    /**
+     * @param  array<string, mixed>  $r
+     */
+    private static function dealerText(array $r): string
+    {
+        return "Satu putaran angin {$r['hands']} ".($r['dealerStays'] === 'never' ? 'hand; dealer selalu pindah.' : 'giliran dealer; dealer tetap bila '.($r['dealerStays'] === 'win' ? 'dealer menang.' : 'dealer menang atau seri.'));
     }
 }

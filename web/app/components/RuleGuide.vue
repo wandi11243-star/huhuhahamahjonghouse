@@ -237,7 +237,7 @@ const back = (): void => {
               <ul class="mt-2 list-disc space-y-2 pl-5 text-sm">
                 <li>Kong terbuka +3 dan kong tertutup +6 langsung ke pemiliknya, siapa pun yang menang, juga saat seri.</li>
                 <li>Salah hu, salah chi, pong, kong, atau membuka dinding: setiap pemain lain +5, pelanggar 0 dan tidak boleh menang di hand itu.</li>
-                <li>Satu putaran angin 4 hand: 4 hand pertama putaran Timur, lalu Selatan, Barat, dan Utara. Dealer selalu pindah ke pemain di kanannya, juga saat dealer menang atau seri.</li>
+                <li>Satu putaran angin 4 giliran dealer: putaran Timur, lalu Selatan, Barat, dan Utara. {{ def.dealerStays === 'never' ? 'Dealer selalu pindah ke pemain di kanannya, juga saat dealer menang atau seri.' : `Dealer tetap bila ${def.dealerStays === 'win' ? 'dealer menang; kalau pemain lain menang atau seri' : 'dealer menang atau seri; kalau pemain lain menang'}, dealer pindah ke pemain di kanannya.` }}</li>
                 <li>Seri berarti skor 0 untuk semua. Kong di hand itu tetap dihitung.</li>
                 <li>Joker harus tetap tertutup. Membuang joker, atau chi dan pong dengan joker dari buangan, membuat tangan mati.</li>
                 <li>Yang tidak ada di daftar tidak dapat poin.</li>

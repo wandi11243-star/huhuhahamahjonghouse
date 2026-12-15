@@ -95,3 +95,29 @@ it('archives a rule but keeps old games readable, never the main one', function 
     $this->getJson("/api/v1/pos/games/{$gameId}")->assertOk()->assertJsonPath('data.rule.name', 'Aturan Rumah');
     $this->postJson('/api/v1/pos/rules', houseRule(['id' => $id]))->assertNotFound();
 });
+
+it('keeps the Orama dealer after a dealer win, and lets the owner change that for built-in rules', function (): void {
+    financeActAs(financeStaff('owner', 'Bu Owner'));
+    $orama = fn (): array => collect($this->getJson('/api/v1/public/rules')->assertOk()->json('data.rules'))->firstWhere('key', 'orama108');
+    expect($orama()['dealerStays'])->toBe('win')->and($orama()['summary'])->toContain('dealer tetap bila dealer menang');
+
+    $tableId = (int) DB::table('venue_tables')->where('active', true)->orderBy('id')->value('id');
+    $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
+    $gameId = $this->postJson("/api/v1/pos/tables/{$tableId}/game")->assertOk()->json('data.id');
+    foreach (['Ani', 'Budi', 'Cici', 'Dodi'] as $i => $n) {
+        $this->postJson("/api/v1/pos/games/{$gameId}/seat", ['seat' => $i, 'guest_name' => $n])->assertOk();
+    }
+    $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['first_dealer' => 0, 'ruleset' => 'orama108'])->assertOk();
+    $this->postJson("/api/v1/pos/games/{$gameId}/hand", ['kind' => 'menang', 'winner' => 0, 'from' => 1, 'input' => ['mode' => 'combos', 'picks' => [1 => 1, 3 => 1]]])->assertOk();
+    $this->postJson("/api/v1/pos/games/{$gameId}/hand", ['kind' => 'seri'])->assertOk();
+    $dealer = fn (): int => $this->getJson("/api/v1/pos/games/{$gameId}")->assertOk()->json('data.position.dealer');
+    expect($dealer())->toBe(1);
+
+    $this->postJson('/api/v1/pos/settings', ['rule_dealer' => 'manual:win'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/settings', ['rule_dealer' => 'orama108:kadang'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/settings', ['rule_dealer' => 'orama108:win_or_draw,hk18:win'])->assertOk();
+    expect($dealer())->toBe(0)->and($orama()['dealerStays'])->toBe('win_or_draw');
+
+    $this->postJson('/api/v1/pos/settings', ['rule_dealer' => 'orama108:never'])->assertOk();
+    expect($dealer())->toBe(2)->and($orama()['summary'])->toContain('dealer selalu pindah');
+});

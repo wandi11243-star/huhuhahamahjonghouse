@@ -21,7 +21,7 @@ function gameTable(): array
     return [(int) $t->id, (string) $t->code];
 }
 
-it('seats members, records hands with the dealer rotating, and ends with play points', function (): void {
+it('seats members, records hands with the dealer staying after a dealer win, and ends with play points', function (): void {
     financeActAs(financeStaff('kasir', 'Sari'));
     [$tableId, $code] = gameTable();
     $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
@@ -43,7 +43,7 @@ it('seats members, records hands with the dealer rotating, and ends with play po
     $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'menang', 'winner' => 0, 'from' => 1, 'input' => ['mode' => 'combos', 'picks' => [1 => 1]]])
         ->assertStatus(422);
     $game = $this->postJson('/api/v1/play/hand', $win)->assertOk()->json('data.game');
-    expect($game['seats'][0]['total'])->toBe(30)->and($game['position']['dealer'])->toBe(1)->and($game['hands'][0]['title'])->toContain('makan buangan');
+    expect($game['seats'][0]['total'])->toBe(30)->and($game['position']['dealer'])->toBe(0)->and($game['hands'][0]['title'])->toContain('makan buangan');
 
     memberLogin($b);
     $this->postJson('/api/v1/play/join', ['code' => $code, 'seat' => 2])->assertOk()->assertJsonPath('data.seat', 2);
