@@ -47,7 +47,10 @@ class PartnerService
         $history = DB::table('partner_settlements as s')->join('partners as p', 'p.id', '=', 's.partner_id')
             ->orderByDesc('s.occurred_at')->limit(20)->get(['s.*', 'p.name'])->all();
 
-        return ['partners' => $this->balances(), 'history' => $history];
+        // Tetangga yang sudah dinonaktifkan tetap tampil selama masih ada uang yang belum disetor.
+        $partners = array_values(array_filter($this->balances(), fn (array $p): bool => (bool) $p['active'] || $p['gross'] > 0));
+
+        return ['partners' => $partners, 'history' => $history];
     }
 
     /**
