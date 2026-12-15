@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RULESETS, WIND_NAMES, capFaan, effectivePicks, evaluateTiles, handScores, questionsFor, scoreCombos } from '~/utils/mahjong'
+import { RULESETS, WIND_NAMES, capFaan, effectivePicks, evaluateTiles, handScores, jokerText, questionsFor, scoreCombos } from '~/utils/mahjong'
 import type { Picks } from '~/utils/mahjong'
 
 /**
@@ -316,6 +316,12 @@ function reset(): void {
             </template></span><b class="num">{{ l.points }}</b>
           </li>
         </ul>
+        <p
+          v-if="result.jokerAs.length"
+          class="mt-2 rounded-xl bg-gold/20 px-3 py-2 text-sm font-semibold"
+        >
+          {{ jokerText(result.jokerAs) }}
+        </p>
         <dl
           v-if="scores && result.faan >= rule.minFaan"
           class="mt-3 border-t border-line pt-3 text-sm"

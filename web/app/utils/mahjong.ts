@@ -185,8 +185,8 @@ export const combosFor = (rule: string): Record<number, Combo> => (rule === 'hk1
 /** maxFaan 0 berarti tanpa batas. */
 interface Ruleset { name: string, minFaan: number, maxFaan: number, hands: number, kong: Record<string, number> | null, penalty: number }
 export const RULESETS: Record<string, Ruleset> = {
-  orama108: { name: 'Poin 108 PB ORAMA', minFaan: 5, maxFaan: 0, hands: 8, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 },
-  orama108_pemula: { name: 'Poin 108 pemula', minFaan: 0, maxFaan: 0, hands: 8, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 },
+  orama108: { name: 'Poin 108 PB ORAMA', minFaan: 5, maxFaan: 0, hands: 4, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 },
+  orama108_pemula: { name: 'Poin 108 pemula', minFaan: 0, maxFaan: 0, hands: 4, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 },
   hk18: { name: 'HK New 18 ½ pedas', minFaan: 3, maxFaan: 13, hands: 4, kong: null, penalty: 0 },
   chicken: { name: 'Chicken Hand', minFaan: 0, maxFaan: 0, hands: 8, kong: null, penalty: 0 },
   manual: { name: 'Skor bebas', minFaan: 0, maxFaan: 0, hands: 0, kong: null, penalty: 0 },
@@ -360,7 +360,7 @@ export interface HandContext {
 }
 export type HandResult
   = | { ok: false, reason: string, need?: number }
-    | (ComboScore & { ok: true, picks: Picks, form: string, jokers: number, flowers: number })
+    | (ComboScore & { ok: true, picks: Picks, form: string, jokers: number, flowers: number, jokerAs: string[] })
 
 interface SetShape { kind: 'kong' | 'pong' | 'chi', type: string, jokers: number }
 interface PairShape { type: string, jokers: number }
@@ -394,8 +394,8 @@ export function evaluateTiles(tiles: string[], ctx: HandContext = {}): HandResul
   }
 
   const base = flowerCombos(flowers, ctx.seatWind ?? 0)
-  const candidates: (ComboScore & { picks: Picks, form: string })[] = []
-  const add = (picks: Picks, form: string): void => {
+  const candidates: (ComboScore & { picks: Picks, form: string, jokerAs: string[] })[] = []
+  const add = (picks: Picks, form: string, jokerAs: string[]): void => {
     const all = withWinType({ ...picks, ...base, 18: ctx.concealed ? 1 : 0 }, !!ctx.selfDrawn)
     if (jokers > 0) {
       all[25] = jokers
@@ -406,30 +406,78 @@ export function evaluateTiles(tiles: string[], ctx: HandContext = {}): HandResul
     if (ctx.noFlowers && !flowers.length && !body.some(isHonor)) {
       all[35] = 1
     }
-    candidates.push({ ...scoreCombos(all, { jokers }), picks: all, form })
+    candidates.push({ ...scoreCombos(all, { jokers }), picks: all, form, jokerAs })
   }
 
-  const standard = decompose(counts, jokers, quads).map(d => structurePicks(d, real, counts, jokers, ctx))
+  const splits = decompose(counts, jokers, quads)
+  const standard = splits.map(d => structurePicks(d, real, counts, jokers, ctx))
   if (quads === 0) {
     const pairs = sevenPairs(counts, jokers)
     if (pairs) {
       // Pasangan yang juga terbaca sebagai empat deret (223344 667788 99) ikut dapat 4 Deret Urut.
       const runs: Picks = standard.some(p => p[1]) ? { 1: 1 } : {}
-      add({ 7: 1, ...runs, ...flushPicks(real, pairs.honorsOnly) }, 'pairs')
+      const odd = TYPES.filter((_, i) => (counts[i] ?? 0) % 2 === 1)
+      add({ 7: 1, ...runs, ...flushPicks(real, pairs.honorsOnly) }, 'pairs', padJokers(odd, jokers))
     }
     if (thirteenOrphans(counts, jokers)) {
-      add({ 14: 1 }, 'orphans')
+      const missing = TYPES.filter(t => (isTerminal(t) || isHonor(t)) && !(counts[idxOf(t)] ?? 0))
+      add({ 14: 1 }, 'orphans', padJokers(missing, jokers))
     }
   }
-  for (const picks of standard) {
-    add(picks, 'standard')
-  }
+  standard.forEach((picks, i) => {
+    add(picks, 'standard', splitJokers(splits[i]!, real))
+  })
 
   const best = [...candidates].sort((a, b) => b.faan - a.faan)[0]
   if (!best) {
     return { ok: false, reason: 'Ubin ini belum membentuk tangan menang. Cek lagi ubinnya.' }
   }
   return { ok: true, ...best, jokers, flowers: flowers.length }
+}
+
+/** Ubin yang digantikan joker: isi lengkap tiap kelompok dikurangi ubin asli. Sisa 'jk' berarti joker berdiri sendiri (pasangan atau trio joker). */
+function splitJokers(d: Split, real: string[]): string[] {
+  const full: string[] = [d.pair.type, d.pair.type]
+  for (const s of d.sets) {
+    if (s.kind === 'chi') {
+      const i = idxOf(s.type)
+      full.push(TYPES[i] ?? '', TYPES[i + 1] ?? '', TYPES[i + 2] ?? '')
+    }
+    else {
+      full.push(...Array<string>(s.kind === 'kong' ? 4 : 3).fill(s.type))
+    }
+  }
+  const left = [...real]
+  const out: string[] = []
+  for (const t of full) {
+    const k = left.indexOf(t)
+    if (k >= 0) {
+      left.splice(k, 1)
+    }
+    else {
+      out.push(t)
+    }
+  }
+  return sortTiles(out)
+}
+
+function padJokers(tiles: string[], jokers: number): string[] {
+  const out = tiles.slice(0, jokers)
+  while (out.length < jokers) {
+    out.push('jk')
+  }
+  return sortTiles(out)
+}
+
+/** Kalimat singkat untuk pemain: joker menggantikan ubin apa saja. Kosong bila tidak ada joker. */
+export function jokerText(jokerAs: string[]): string {
+  if (!jokerAs.length) {
+    return ''
+  }
+  const named = jokerAs.filter(t => t !== 'jk').map(tileLabel)
+  const free = jokerAs.length - named.length
+  const parts = [...named, ...(free ? [free === 2 ? 'pasangan joker' : free === 3 ? 'trio joker' : free === 4 ? 'kuartet joker' : `${free} joker bebas`] : [])]
+  return `Joker jadi: ${parts.join(', ')}`
 }
 
 function flowerCombos(flowers: string[], seat: number): Picks {

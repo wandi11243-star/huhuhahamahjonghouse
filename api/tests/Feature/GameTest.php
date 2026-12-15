@@ -391,3 +391,33 @@ it('lets the owner switch rulesets off, but never the main one', function (): vo
     $this->postJson('/api/v1/pos/settings', ['game_ruleset' => 'chicken'])->assertOk();
     expect($this->getJson('/api/v1/public/rules')->json('data.off'))->toBe(['hk18']);
 });
+
+it('turns the Orama round wind every four hands and lets another member carry on', function (): void {
+    financeActAs(financeStaff('kasir', 'Sari'));
+    [$tableId, $code] = gameTable();
+    $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
+    $a = financeMember('Ani');
+    $b = financeMember('Budi');
+
+    memberLogin($a);
+    $this->postJson('/api/v1/play/join', ['code' => $code])->assertOk();
+    $this->postJson('/api/v1/play/guest', ['code' => $code, 'seat' => 1, 'name' => 'Tamu'])->assertOk();
+    foreach (range(1, 3) as $i) {
+        $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'seri'])->assertOk();
+    }
+    $pos = $this->getJson("/api/v1/play/table/{$code}")->assertOk()->json('data.game.position');
+    expect($pos['wind_name'])->toBe('Timur')->and($pos['in_babak'])->toBe(4)->and($pos['per'])->toBe(4)->and($pos['dealer'])->toBe(3);
+
+    $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'seri'])->assertOk();
+    $pos = $this->getJson("/api/v1/play/table/{$code}")->assertOk()->json('data.game.position');
+    expect($pos['wind_name'])->toBe('Selatan')->and($pos['in_babak'])->toBe(1)->and($pos['dealer'])->toBe(0);
+    $gameId = (int) DB::table('games')->where('table_id', $tableId)->where('status', 'main')->value('id');
+
+    // Ani keluar, Budi duduk di kursinya dan meneruskan game yang sama.
+    $this->postJson('/api/v1/play/leave')->assertOk();
+    memberLogin($b);
+    $this->postJson('/api/v1/play/join', ['code' => $code])->assertOk()->assertJsonPath('data.seat', 0);
+    $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'seri'])->assertOk();
+    expect(DB::table('hands')->where('game_id', $gameId)->count())->toBe(5)
+        ->and(DB::table('games')->where('id', $gameId)->value('status'))->toBe('main');
+});

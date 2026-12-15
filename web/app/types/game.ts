@@ -25,6 +25,10 @@ export interface HandRow {
   occurred_at: string
   lines: HandLine[]
   tiles: string[] | null
+  winner: number | null
+  from: number | null
+  dealer: number | null
+  round_wind: number | null
   title: string
   by: string
   mine: boolean
