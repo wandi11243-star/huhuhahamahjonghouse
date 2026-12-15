@@ -144,9 +144,9 @@ final class Scoring
      */
     public const RULESETS = [
         'orama108' => ['minFaan' => 5, 'maxFaan' => 0, 'hands' => 4, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5,
-            'combos' => 'orama', 'pay' => 'orama', 'mult' => self::PAY_DEFAULTS['orama'], 'dealerStays' => 'never', 'values' => [], 'off' => []],
+            'combos' => 'orama', 'pay' => 'orama', 'mult' => self::PAY_DEFAULTS['orama'], 'dealerStays' => 'win', 'values' => [], 'off' => []],
         'orama108_pemula' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 4, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5,
-            'combos' => 'orama', 'pay' => 'orama', 'mult' => self::PAY_DEFAULTS['orama'], 'dealerStays' => 'never', 'values' => [], 'off' => []],
+            'combos' => 'orama', 'pay' => 'orama', 'mult' => self::PAY_DEFAULTS['orama'], 'dealerStays' => 'win', 'values' => [], 'off' => []],
         'hk18' => ['minFaan' => 3, 'maxFaan' => 13, 'hands' => 4, 'kong' => null, 'penalty' => 0,
             'combos' => 'hk', 'pay' => 'hk', 'mult' => self::PAY_DEFAULTS['hk'], 'dealerStays' => 'never', 'values' => [], 'off' => []],
         'chicken' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 8, 'kong' => null, 'penalty' => 0,

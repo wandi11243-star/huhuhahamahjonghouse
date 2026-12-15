@@ -6,6 +6,7 @@ namespace App\Modules\Venue\Services;
 
 use App\Support\BusinessDay;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Once;
 
 /**
  * Pengaturan venue (tabel settings). Nilai tersimpan sebagai teks; kunci numerik dikembalikan sebagai angka.
@@ -40,6 +41,7 @@ class SettingsService
         'pos_tabs' => 'meja,pesanan,member',
         'features_off' => 'pesanan,menu,tetangga,cek',
         'rules_off' => '',
+        'rule_dealer' => '',
     ];
 
     /** Menu yang boleh ditaruh di tab bawah kasir (tampilan HP dan tablet). */
@@ -62,7 +64,7 @@ class SettingsService
     /** Kunci yang bernilai teks dan boleh diubah pemilik. */
     public const TEXT = [
         'venue_name', 'venue_tagline', 'venue_address', 'venue_logo', 'venue_whatsapp', 'receipt_footer',
-        'prize_1', 'prize_2', 'prize_3', 'qris_image', 'game_ruleset', 'pos_tabs', 'features_off', 'rules_off',
+        'prize_1', 'prize_2', 'prize_3', 'qris_image', 'game_ruleset', 'pos_tabs', 'features_off', 'rules_off', 'rule_dealer',
     ];
 
     /** @var array<string, int|float|string>|null */
@@ -109,10 +111,29 @@ class SettingsService
         return ! in_array($key, $this->rulesOff(), true);
     }
 
+    /**
+     * Pilihan dealer yang diubah pemilik untuk aturan bawaan, misalnya "orama108:win,hk18:never".
+     *
+     * @return array<string, string>
+     */
+    public function ruleDealer(): array
+    {
+        $out = [];
+        foreach (array_filter(explode(',', (string) $this->get('rule_dealer', ''))) as $pair) {
+            [$key, $mode] = array_pad(explode(':', $pair, 2), 2, '');
+            if (in_array($mode, ['never', 'win', 'win_or_draw'], true)) {
+                $out[$key] = $mode;
+            }
+        }
+
+        return $out;
+    }
+
     public function set(string $name, int|float|string $value): void
     {
         DB::table('settings')->updateOrInsert(['name' => $name], ['value' => (string) $value]);
         $this->cache = null;
+        Once::flush();
     }
 
     /**

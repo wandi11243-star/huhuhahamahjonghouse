@@ -36,6 +36,7 @@ class SettingsRequest extends FormRequest
             'pos_tabs' => ['sometimes', 'required', 'string', 'max:100', $this->posTabs(...)],
             'features_off' => ['sometimes', 'nullable', 'string', 'max:100', $this->features(...)],
             'rules_off' => ['sometimes', 'nullable', 'string', 'max:200', $this->rulesOff(...)],
+            'rule_dealer' => ['sometimes', 'nullable', 'string', 'max:300', $this->ruleDealer(...)],
         ];
     }
 
@@ -69,6 +70,23 @@ class SettingsRequest extends FormRequest
             $fail('Aturan yang dimatikan tidak dikenal.');
         } elseif (in_array($main, $off, true)) {
             $fail('Aturan utama tidak bisa dimatikan. Ganti aturan utama dulu.');
+        }
+    }
+
+    /**
+     * Pilihan dealer aturan bawaan, "kunci:pilihan" dipisah koma.
+     */
+    private function ruleDealer(string $attribute, mixed $value, Closure $fail): void
+    {
+        $keys = [];
+        foreach (array_filter(explode(',', (string) $value)) as $pair) {
+            [$key, $mode] = array_pad(explode(':', $pair, 2), 2, '');
+            if (! in_array($key, RuleBook::dealerKeys(), true) || ! in_array($mode, ['never', 'win', 'win_or_draw'], true) || in_array($key, $keys, true)) {
+                $fail('Pilihan dealer tidak dikenal.');
+
+                return;
+            }
+            $keys[] = $key;
         }
     }
 

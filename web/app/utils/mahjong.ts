@@ -221,8 +221,8 @@ const base = (key: string, name: string, x: Partial<RuleDef>): RuleDef => ({
 
 /** Semua aturan yang dikenal layar ini. Reaktif: aturan buatan masuk setelah /public/rules dimuat. */
 export const RULESETS: Record<string, RuleDef> = reactive({
-  orama108: base('orama108', 'Poin 108 PB ORAMA', { minFaan: 5, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 }),
-  orama108_pemula: base('orama108_pemula', 'Poin 108 pemula', { kong: { terbuka: 3, tertutup: 6 }, penalty: 5 }),
+  orama108: base('orama108', 'Poin 108 PB ORAMA', { minFaan: 5, kong: { terbuka: 3, tertutup: 6 }, penalty: 5, dealerStays: 'win' }),
+  orama108_pemula: base('orama108_pemula', 'Poin 108 pemula', { kong: { terbuka: 3, tertutup: 6 }, penalty: 5, dealerStays: 'win' }),
   hk18: base('hk18', 'HK New 18 ½ pedas', { minFaan: 3, maxFaan: 13, combos: 'hk', pay: 'hk' }),
   chicken: base('chicken', 'Chicken Hand', { hands: 8, combos: 'none', pay: 'chicken' }),
   manual: base('manual', 'Skor bebas', { hands: 0, combos: 'none', pay: 'manual', mult: {} }),
