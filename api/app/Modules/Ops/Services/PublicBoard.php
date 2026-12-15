@@ -65,7 +65,7 @@ class PublicBoard
     }
 
     /**
-     * Papan yang bergantian di layar TV. Aturan utama bulan ini selalu tampil, papan lain hanya bila ada isinya.
+     * Papan yang bergantian di layar TV. Aturan utama bulan ini dan peringkat hari ini selalu tampil, papan lain hanya bila ada isinya.
      *
      * @param  array<string, list<array<string, mixed>>>  $boards
      * @return list<array{key: string, label: string, title: string, unit: string, rows: list<array<string, mixed>>}>
@@ -74,17 +74,20 @@ class PublicBoard
     {
         $main = $this->standings->leaderboard('bulan', null);
         $slides = [];
+        $today = ['key' => 'hari', 'label' => 'Hari ini', 'title' => 'Peringkat hari ini', 'unit' => 'skor', 'rows' => $boards['malam']];
         foreach ($main['boards'] as $i => $b) {
             $rows = $i === 0 ? $main['rows'] : $this->standings->leaderboard('bulan', null, $b['key'])['rows'];
             $hours = $b['key'] === Standings::HOURS_BOARD;
             $slides[] = ['key' => "bulan-{$b['key']}", 'label' => 'Bulan ini', 'title' => $b['label'], 'unit' => $hours ? 'menit' : 'skor',
                 'rows' => array_map(fn (array $r): array => $hours ? $r + ['points' => $r['minutes']] : $r, array_slice($rows, 0, 10))];
         }
-        $slides[] = ['key' => 'malam', 'label' => 'Malam ini', 'title' => 'Peringkat malam ini', 'unit' => 'skor', 'rows' => $boards['malam']];
         $slides[] = ['key' => 'musim', 'label' => 'Musim ini', 'title' => 'Juara musim', 'unit' => 'skor', 'rows' => $boards['musim']];
         $slides[] = ['key' => 'hand', 'label' => 'Musim ini', 'title' => 'Hand terbesar', 'unit' => 'poin', 'rows' => $boards['best_hand']];
 
-        return array_values(array_filter($slides, fn (array $s, int $i): bool => $i === 0 || $s['rows'] !== [], ARRAY_FILTER_USE_BOTH));
+        $slides = array_values(array_filter($slides, fn (array $s, int $i): bool => $i === 0 || $s['rows'] !== [], ARRAY_FILTER_USE_BOTH));
+        array_splice($slides, 1, 0, [$today]);
+
+        return $slides;
     }
 
     /**
