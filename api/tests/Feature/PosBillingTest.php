@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Database\Seeders\BaksoMasApitSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -240,6 +241,26 @@ it('lets only the owner manage tables', function (): void {
 /**
  * Id meja ke-$n (urut tampilan). Auto-increment MySQL tidak ikut di-rollback antar tes, jadi id tidak bisa ditebak.
  */
+it('loads the Bakso Mas Apit food menu with variant prices and hides the old samples', function (): void {
+    $this->seed(BaksoMasApitSeeder::class);
+    $this->seed(BaksoMasApitSeeder::class);
+
+    $partner = (int) DB::table('partners')->where('name', 'Bakso Mas Apit')->value('id');
+    $active = DB::table('products')->where('partner_id', $partner)->where('active', true);
+    expect((clone $active)->count())->toBe(10)
+        ->and((clone $active)->where('station', 'tetangga')->count())->toBe(10)
+        ->and((bool) DB::table('products')->where('name', 'Bakso urat')->value('active'))->toBeFalse();
+
+    financeActAs(financeStaff('kasir', 'Sari'));
+    $bill = openTable(tid(1));
+    $mieAyam = (int) DB::table('products')->where('partner_id', $partner)->where('name', 'Mie ayam')->value('id');
+    $this->postJson("/api/v1/pos/bills/{$bill}/items", ['product_id' => $mieAyam, 'qty' => 1])->assertStatus(422);
+    $this->postJson("/api/v1/pos/bills/{$bill}/items", ['product_id' => $mieAyam, 'qty' => 1, 'options' => ['Pilihan' => ['Bakso komplit']]])->assertOk();
+
+    $item = DB::table('bill_items')->where('bill_id', $bill)->where('product_id', $mieAyam)->first();
+    expect((int) $item->price)->toBe(23000)->and($item->station)->toBe('tetangga')->and($item->options)->toBe('Bakso komplit');
+});
+
 function tid(int $n): int
 {
     return (int) DB::table('venue_tables')->orderBy('sort')->orderBy('id')->skip($n - 1)->value('id');
