@@ -140,8 +140,8 @@ final class Scoring
      * @var array<string, array{minFaan: int, maxFaan: int, hands: int, kong: array<string, int>|null, penalty: int}>
      */
     public const RULESETS = [
-        'orama108' => ['minFaan' => 5, 'maxFaan' => 0, 'hands' => 8, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5],
-        'orama108_pemula' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 8, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5],
+        'orama108' => ['minFaan' => 5, 'maxFaan' => 0, 'hands' => 4, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5],
+        'orama108_pemula' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 4, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5],
         'hk18' => ['minFaan' => 3, 'maxFaan' => 13, 'hands' => 4, 'kong' => null, 'penalty' => 0],
         'chicken' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 8, 'kong' => null, 'penalty' => 0],
         'manual' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 0, 'kong' => null, 'penalty' => 0],

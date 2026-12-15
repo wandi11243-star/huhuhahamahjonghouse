@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { durasi, jam, parseServerTime, rupiah } from '~/utils/format'
 import type { GameView, HandInput, HandRow, Seat, TablePage } from '~/types/game'
+import { evaluateTiles, jokerText } from '~/utils/mahjong'
 
 definePageMeta({ layout: false })
 
@@ -17,6 +18,14 @@ const open = ref<number | null>(null)
 
 const HAN = ['東', '南', '西', '北']
 const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString('id-ID')
+// Hand yang dicatat dengan ubin: tunjukkan joker menggantikan ubin apa.
+function jokerLine(h: HandRow): string {
+  if (!h.tiles?.includes('jk')) {
+    return ''
+  }
+  const r = evaluateTiles(h.tiles, { selfDrawn: h.from === null, roundWind: h.round_wind ?? 0, seatWind: h.winner !== null ? (h.winner - (h.dealer ?? 0) + 4) % 4 : 0 })
+  return r.ok ? jokerText(r.jokerAs) : ''
+}
 
 const g = computed<GameView | null>(() => data.value?.game ?? null)
 const me = computed(() => g.value?.seats.find(s => s.you)?.seat)
@@ -94,8 +103,44 @@ async function leave(): Promise<void> {
     sheet.value = null
   }
 }
-async function end(): Promise<void> {
-  if (window.confirm('Selesaikan game ini? Skor disimpan dan kursi dikosongkan.') && await act(() => post('/play/end', { code }))) {
+async function end(ask = true): Promise<void> {
+  if ((!ask || window.confirm('Selesaikan game ini? Skor disimpan dan kursi dikosongkan.')) && await act(() => post('/play/end', { code }))) {
+    sheet.value = null
+  }
+}
+
+// Hasil game: muncul tiap 8 hand (bisa lanjut atau selesai) dan saat game ditutup, juga bila ditutup dari HP lain.
+const ROUND = 8
+const summary = ref<{ seats: Seat[], hands: number, ended: boolean } | null>(null)
+const seenKey = (id: number): string => `huhu-hasil-${id}`
+const seen = (id: number): number => Number(localStorage.getItem(seenKey(id)) || 0)
+let last: { id: number, seats: Seat[], hands: number } | null = null
+watch(g, (now) => {
+  if (now && now.status === 'main') {
+    const n = winCount.value
+    last = { id: now.id, seats: now.seats, hands: n }
+    if (summary.value && !summary.value.ended) {
+      summary.value = { ...summary.value, seats: now.seats }
+    }
+    else if (!summary.value && n > 0 && n % ROUND === 0 && n > seen(now.id)) {
+      summary.value = { seats: now.seats, hands: n, ended: false }
+    }
+    return
+  }
+  if (!now && last && last.hands > 0) {
+    summary.value = { seats: last.seats, hands: last.hands, ended: true }
+  }
+  last = null
+}, { immediate: true })
+function nextRound(): void {
+  if (g.value && summary.value) {
+    localStorage.setItem(seenKey(g.value.id), String(summary.value.hands))
+  }
+  summary.value = null
+}
+const showSummary = (): void => {
+  if (g.value) {
+    summary.value = { seats: g.value.seats, hands: winCount.value, ended: false }
     sheet.value = null
   }
 }
@@ -452,6 +497,12 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
                   :tiles="h.tiles"
                   :size="26"
                 />
+                <p
+                  v-if="jokerLine(h)"
+                  class="mt-2 rounded-xl bg-gold/20 px-3 py-2 text-sm font-semibold"
+                >
+                  {{ jokerLine(h) }}
+                </p>
                 <ul class="text-sm">
                   <li
                     v-for="l in h.lines"
@@ -534,6 +585,16 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
       </div>
     </div>
 
+    <GameSummary
+      v-if="summary && !sheet"
+      :seats="summary.seats"
+      :hands="summary.hands"
+      :ended="summary.ended"
+      :can-end="canRecord"
+      @next="nextRound"
+      @end="end(false)"
+      @close="summary = null"
+    />
     <HandSheet
       v-if="sheet?.kind === 'hand' && g"
       ref="handRef"
@@ -591,10 +652,18 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
             <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-user-plus" /></span><span class="flex-1">Pindah atau tinggalkan kursi</span>
           </button>
         </li>
+        <li v-if="g && winCount > 0">
+          <button
+            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
+            @click="showSummary"
+          >
+            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-trophy" /></span><span class="flex-1">Lihat hasil sementara</span>
+          </button>
+        </li>
         <li v-if="canRecord">
           <button
             class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
-            @click="end"
+            @click="end()"
           >
             <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-flag" /></span><span class="flex-1">Selesai main</span>
           </button>

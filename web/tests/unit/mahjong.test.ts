@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { capFaan, effectivePicks, evaluateTiles, handScores, instantHand, kongScores, penaltyScores, scoreCombos } from '~/utils/mahjong'
+import { capFaan, effectivePicks, evaluateTiles, handScores, instantHand, jokerText, kongScores, penaltyScores, scoreCombos } from '~/utils/mahjong'
 import type { HandContext, Picks } from '~/utils/mahjong'
 
 // Fixture yang sama dengan Pest di api/ (fixtures/mahjong.json di akar repo).
@@ -72,5 +72,22 @@ describe('combo yang dipakai server', () => {
     expect(capFaan('hk18', 19)).toBe(13)
     expect(capFaan('hk18', 5)).toBe(5)
     expect(capFaan('orama108', 60)).toBe(60)
+  })
+})
+
+describe('joker menggantikan ubin apa', () => {
+  it('menyebut ubin yang diisi joker di deret dan pasangan', () => {
+    // 1-2-3 karakter tanpa 2 (joker), lalu pasangan 9 bulat dari satu 9 bulat + joker.
+    const r = evaluateTiles(['m1', 'jk', 'm3', 'm4', 'm5', 'm6', 'p2', 'p3', 'p4', 's7', 's7', 's7', 'p9', 'jk'])
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.jokerAs).toEqual(['m2', 'p9'])
+      expect(jokerText(r.jokerAs)).toBe('Joker jadi: 2 Karakter, 9 Bulat')
+    }
+  })
+
+  it('kosong tanpa joker, dan pasangan joker disebut apa adanya', () => {
+    expect(jokerText([])).toBe('')
+    expect(jokerText(['jk', 'jk'])).toBe('Joker jadi: pasangan joker')
   })
 })

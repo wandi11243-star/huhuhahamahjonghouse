@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { capFaan, effectivePicks, evaluateTiles, handScores, instantHand, isOrama, questionsFor, scoreCombos } from '~/utils/mahjong'
+import { capFaan, effectivePicks, evaluateTiles, handScores, instantHand, isOrama, jokerText, questionsFor, scoreCombos } from '~/utils/mahjong'
 import type { ComboScore, Picks } from '~/utils/mahjong'
 import type { GameView, HandInput } from '~/types/game'
 
@@ -271,6 +271,12 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
                 </template></span><b class="num">{{ l.points }}</b>
               </li>
             </ul>
+            <p
+              v-if="tileResult.jokerAs.length"
+              class="mt-2 rounded-xl bg-gold/20 px-3 py-2 text-sm font-semibold"
+            >
+              {{ jokerText(tileResult.jokerAs) }}
+            </p>
           </div>
           <p
             v-else
