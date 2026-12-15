@@ -100,7 +100,8 @@ function beep(): void {
   }
   catch { /* browser tanpa audio */ }
 }
-const nAlarm = computed(() => (data.value ? data.value.tables.filter(m => m.alarm).length + data.value.calls.length : 0))
+// Panggilan tamu dibunyikan bel oleh layout kasir; di sini hanya alarm jam meja.
+const nAlarm = computed(() => (data.value ? data.value.tables.filter(m => m.alarm).length : 0))
 watch(nAlarm, (n, prev) => {
   if (n > (prev ?? 0)) {
     beep()

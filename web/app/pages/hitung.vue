@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RULESETS, WIND_NAMES, capFaan, effectivePicks, evaluateTiles, handScores, jokerText, questionsFor, scoreCombos } from '~/utils/mahjong'
+import { WIND_NAMES, capFaan, effectivePicks, evaluateTiles, handScores, jokerText, questionsFor, ruleDef, scoreCombos } from '~/utils/mahjong'
 import type { Picks } from '~/utils/mahjong'
 
 /**
@@ -8,15 +8,17 @@ import type { Picks } from '~/utils/mahjong'
  */
 definePageMeta({ layout: 'player' })
 
-/** Aturan yang punya hitungan faan. Bawaan: aturan utama venue. */
-const CHOICES = ['hk18', 'orama108', 'orama108_pemula'] as const
-type Choice = typeof CHOICES[number]
+/** Aturan yang menyala dan punya hitungan kombinasi, termasuk aturan buatan pemilik. Bawaan: aturan utama venue. */
+const { rules: liveRules } = useRules()
+const CHOICES = computed(() => liveRules.value.filter(r => r.combos !== 'none').map(r => r.key))
+type Choice = string
 const route = useRoute()
-const fromQuery = CHOICES.find(c => c === route.query.r)
+const fromQuery = typeof route.query.r === 'string' && route.query.r ? route.query.r : undefined
 const key = ref<Choice>(fromQuery ?? 'orama108')
-const rule = computed(() => RULESETS[key.value]!)
-const isHk = computed(() => key.value === 'hk18')
-const unit = computed(() => (isHk.value ? 'faan' : 'poin'))
+const rule = computed(() => ruleDef(key.value))
+/** Selain daftar Poin 108, dihitung dengan memilih combo (baca ubin hanya untuk Poin 108). */
+const isHk = computed(() => rule.value.combos !== 'orama')
+const unit = computed(() => (rule.value.combos === 'hk' ? 'faan' : 'poin'))
 /** Pemain sudah memilih aturan sendiri: jawaban server yang datang belakangan tidak boleh menimpanya. */
 const picked = ref(false)
 function choose(c: Choice): void {
@@ -31,7 +33,7 @@ onMounted(async () => {
   try {
     const r = await useApi().get<{ main: string }>('/public/rules')
     if (!picked.value) {
-      key.value = CHOICES.find(c => c === r.main) ?? key.value
+      key.value = r.main || key.value
     }
   }
   catch {
@@ -46,22 +48,22 @@ const answers = ref<Record<string, boolean>>({})
 
 const ctx = computed(() => ({ selfDrawn: selfDrawn.value, seatWind: seatWind.value, roundWind: 0 }))
 const result = computed(() => (tiles.value.length
-  ? evaluateTiles(tiles.value, { ...ctx.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers })
+  ? evaluateTiles(tiles.value, { ...ctx.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers, rule: rule.value })
   : null))
 const questions = computed(() => (result.value?.ok ? questionsFor(tiles.value, ctx.value) : []))
 const answered = computed(() => questions.value.every(q => answers.value[q.key] !== undefined))
 const scores = computed(() => (result.value?.ok
-  ? handScores('orama108', { winner: 0, from: selfDrawn.value ? null : 1, faan: result.value.faan })
+  ? handScores(rule.value, { winner: 0, from: selfDrawn.value ? null : 1, faan: capFaan(rule.value, result.value.faan) })
   : null))
 
 // HK New 18: combo dipilih, kursi 0 = pemenang, 1 = pembuang, 2 dan 3 = pemain lain.
 const picks = ref<Picks>({})
 const noJokers = ref(0)
 const dealerIs = ref<'winner' | 'from' | 'other'>('other')
-const hkLines = computed(() => scoreCombos(effectivePicks('hk18', picks.value, selfDrawn.value, dealerIs.value === 'winner'), { rule: 'hk18' }))
-const hkFaan = computed(() => capFaan('hk18', hkLines.value.faan))
+const hkLines = computed(() => scoreCombos(effectivePicks(rule.value, picks.value, selfDrawn.value, dealerIs.value === 'winner'), { jokers: noJokers.value, rule: rule.value }))
+const hkFaan = computed(() => capFaan(rule.value, hkLines.value.faan))
 const hkDealer = computed(() => (dealerIs.value === 'winner' ? 0 : dealerIs.value === 'from' && !selfDrawn.value ? 1 : 2))
-const hkScores = computed(() => handScores('hk18', { winner: 0, from: selfDrawn.value ? null : 1, faan: hkFaan.value, dealer: hkDealer.value }))
+const hkScores = computed(() => handScores(rule.value, { winner: 0, from: selfDrawn.value ? null : 1, faan: hkFaan.value, dealer: hkDealer.value }))
 const hkPayers = computed(() => [1, 2, 3].map(i => ({
   i,
   label: `${i === 1 && !selfDrawn.value ? 'Pembuang' : 'Pemain lain'}${i === hkDealer.value ? ' (dealer)' : ''}`,
@@ -110,7 +112,7 @@ function reset(): void {
         :aria-pressed="key === c"
         @click="choose(c)"
       >
-        {{ RULESETS[c]!.name }}
+        {{ ruleDef(c).name }}
       </button>
     </div>
 
@@ -179,7 +181,7 @@ function reset(): void {
             v-model:picks="picks"
             v-model:jokers="noJokers"
             :self-drawn="selfDrawn"
-            rule="hk18"
+            :rule="rule"
             :is-dealer="dealerIs === 'winner'"
           />
         </div>
@@ -232,7 +234,7 @@ function reset(): void {
         role="alert"
         class="mt-2 rounded-xl bg-red-dot px-3 py-2 text-sm font-semibold text-white"
       >
-        Belum bisa menang, minimal {{ rule.minFaan }} faan.
+        Belum bisa menang, minimal {{ rule.minFaan }} {{ unit }}.
       </p>
       <ul class="mt-3 space-y-1 text-sm">
         <li

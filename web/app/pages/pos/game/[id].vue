@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { jam, tanggal } from '~/utils/format'
 import type { GameView, HandInput, HandRow, Seat } from '~/types/game'
+import { ruleDef } from '~/utils/mahjong'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
@@ -22,6 +23,7 @@ const smallRef = ref<{ fail: (e: unknown) => void } | null>(null)
 const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString('id-ID')
 const WIND = ['Timur', 'Selatan', 'Barat', 'Utara']
 const live = computed(() => g.value?.status === 'main')
+const def = computed(() => ruleDef(g.value?.rule.def ?? g.value?.ruleset))
 const noHands = computed(() => !g.value?.hands.some(h => h.status !== 'batal'))
 const counted = computed(() => g.value?.hands.filter(h => h.status !== 'batal' && ['menang', 'seri', 'manual'].includes(h.kind)).length ?? 0)
 
@@ -219,6 +221,7 @@ async function seatTo(body: Record<string, unknown>): Promise<void> {
                 Seri
               </button>
               <select
+                v-if="def.kong"
                 aria-label="Catat kong"
                 class="field !w-auto !py-2"
                 @change="pickKong"
@@ -235,6 +238,7 @@ async function seatTo(body: Record<string, unknown>): Promise<void> {
                 </option>
               </select>
               <button
+                v-if="def.penalty > 0"
                 type="button"
                 class="btn btn-soft"
                 @click="sheet = { kind: 'penalty' }"

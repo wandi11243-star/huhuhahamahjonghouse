@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { COMBO_INFO, HK_COMBO_INFO, RULE_INFO } from '~/utils/combo-info'
 import type { ComboInfo } from '~/utils/combo-info'
-import { HK_HALF_SPICY, evaluateTiles, isOrama } from '~/utils/mahjong'
+import { HK_HALF_SPICY, PAY_DEFAULTS, combosFor, evaluateTiles, ruleDef } from '~/utils/mahjong'
 import type { HandContext } from '~/utils/mahjong'
 
 /** Panduan aturan main. Dipakai halaman pemain (/aturan) dan halaman kasir (/pos/aturan). `pos`: tanpa tombol Kembali dan latar sendiri. */
@@ -64,8 +64,19 @@ onMounted(async () => {
 })
 
 /** Aturan yang dimatikan pemilik tidak ditampilkan, kecuali yang sedang dibuka lewat tautan. */
-const shown = computed(() => RULE_INFO.filter(r => !off.value.includes(r.key) || r.key === key.value))
-const rule = computed(() => RULE_INFO.find(r => r.key === key.value) ?? RULE_INFO[0]!)
+const { all } = useRules()
+/** Aturan bawaan dengan keterangan lengkap, ditambah aturan buatan pemilik (ringkasannya disusun server). */
+const list = computed(() => [...RULE_INFO, ...all.value.filter(r => r.custom).map(r => ({ key: r.key, name: r.name, short: r.short ?? '', summary: r.summary ?? '' }))])
+const shown = computed(() => list.value.filter(r => !off.value.includes(r.key) || r.key === key.value))
+const rule = computed(() => list.value.find(r => r.key === key.value) ?? RULE_INFO[0]!)
+/** Aturan lengkap: daftar kombinasi, cara bayar, dan nilai ubahan pemilik. */
+const def = computed(() => ruleDef(key.value || main.value))
+const mult = computed(() => ({ ...PAY_DEFAULTS[def.value.pay], ...def.value.mult }))
+const catalog = computed(() => combosFor(def.value))
+/** Kombinasi satu kelompok dengan nilai aturan ini; yang dimatikan pemilik tidak ditampilkan. */
+const combosIn = (info: ComboInfo[], g: string): ComboInfo[] => info
+  .filter(c => c.group === g && catalog.value[c.id])
+  .map(c => ({ ...c, v: catalog.value[c.id]!.v, vj: catalog.value[c.id]!.vj ?? c.vj }))
 const groups = [...new Set(COMBO_INFO.map(c => c.group))]
 const hkGroups = [...new Set(HK_COMBO_INFO.map(c => c.group))]
 const hkName = (id: number): string => HK_COMBO_INFO.find(c => c.id === id)?.name ?? String(id)
@@ -75,7 +86,7 @@ const sample = (c: ComboInfo) => {
   if (flat.length < 14) {
     return null
   }
-  const r = evaluateTiles(flat, { seatWind: 1, roundWind: 0, ...(CTX[c.id] ?? {}) })
+  const r = evaluateTiles(flat, { seatWind: 1, roundWind: 0, rule: def.value, ...(CTX[c.id] ?? {}) })
   return r.ok ? r : null
 }
 const print = (): void => window.print()
@@ -149,8 +160,43 @@ const back = (): void => {
           </button>
         </div>
 
-        <template v-if="isOrama(key)">
-          <section class="mt-8 grid gap-4 md:grid-cols-2">
+        <section
+          v-if="def.custom"
+          class="mt-8 max-w-3xl rounded-3xl bg-white p-5"
+        >
+          <h2 class="text-2xl font-extrabold">
+            Angka aturan ini
+          </h2>
+          <ul class="mt-2 list-disc space-y-2 pl-5 text-sm">
+            <li v-if="def.pay === 'orama'">
+              Menang sendiri: pemenang {{ mult.self }}× poin. Makan buangan: pemenang {{ mult.win }}×, pembuang 0, dua pemain lain {{ mult.other }}×.
+            </li>
+            <li v-else-if="def.pay === 'hk'">
+              Poin setengah pedas (tabel HK). Tarik sendiri: tiap pemain lain bayar 1×. Makan buangan: pembuang {{ mult.from }}×, dua lainnya 1×. Dealer bayar dan terima {{ mult.dealer }}×.
+            </li>
+            <li v-else>
+              Poin tetap. Menang sendiri: +{{ mult.self }} dari tiap pemain lain. Makan buangan: pembuang -{{ mult.from }}, dua pemain lain -{{ mult.other }}.
+            </li>
+            <li v-if="def.combos !== 'none'">
+              {{ def.minFaan > 0 ? `Minimal ${def.minFaan} ${def.unit ?? 'poin'} untuk menang.` : 'Boleh menang dengan poin berapa pun.' }}{{ def.maxFaan > 0 ? ` Paling banyak ${def.maxFaan} dihitung.` : '' }}
+            </li>
+            <li v-if="def.kong">
+              Kong terbuka +{{ def.kong.terbuka }} dan kong tertutup +{{ def.kong.tertutup }} langsung ke pemiliknya.
+            </li>
+            <li v-if="def.penalty > 0">
+              Penalti: setiap pemain lain +{{ def.penalty }}, pelanggar 0.
+            </li>
+            <li>
+              Satu putaran angin {{ def.hands }} {{ def.dealerStays === 'never' ? 'hand. Dealer selalu pindah ke kanan.' : `giliran dealer. Dealer tetap bila ${def.dealerStays === 'win' ? 'dealer menang' : 'dealer menang atau seri'}.` }}
+            </li>
+          </ul>
+        </section>
+
+        <template v-if="def.combos === 'orama'">
+          <section
+            v-if="!def.custom"
+            class="mt-8 grid gap-4 md:grid-cols-2"
+          >
             <div class="rounded-3xl bg-felt p-5 text-tile">
               <h2 class="text-2xl font-extrabold">
                 Konversi poin ke skor
@@ -199,7 +245,7 @@ const back = (): void => {
             </div>
           </section>
           <section
-            v-for="g in groups"
+            v-for="g in groups.filter(x => combosIn(COMBO_INFO, x).length)"
             :key="g"
             class="mt-8"
           >
@@ -208,7 +254,7 @@ const back = (): void => {
             </h2>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <article
-                v-for="c in COMBO_INFO.filter(i => i.group === g)"
+                v-for="c in combosIn(COMBO_INFO, g)"
                 :key="c.id"
                 class="break-inside-avoid rounded-3xl border-2 border-line bg-white p-4"
               >
@@ -261,8 +307,11 @@ const back = (): void => {
             </div>
           </section>
         </template>
-        <template v-else-if="key === 'hk18'">
-          <section class="mt-8 grid gap-4 md:grid-cols-2">
+        <template v-else-if="def.combos === 'hk'">
+          <section
+            v-if="!def.custom"
+            class="mt-8 grid gap-4 md:grid-cols-2"
+          >
             <div class="rounded-3xl bg-felt p-5 text-tile">
               <h2 class="text-2xl font-extrabold">
                 Faan jadi poin
@@ -315,7 +364,7 @@ const back = (): void => {
             </div>
           </section>
           <section
-            v-for="g in hkGroups"
+            v-for="g in hkGroups.filter(x => combosIn(HK_COMBO_INFO, x).length)"
             :key="g"
             class="mt-8"
           >
@@ -324,7 +373,7 @@ const back = (): void => {
             </h2>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <article
-                v-for="c in HK_COMBO_INFO.filter(i => i.group === g)"
+                v-for="c in combosIn(HK_COMBO_INFO, g)"
                 :key="c.id"
                 class="break-inside-avoid rounded-3xl border-2 border-line bg-white p-4"
               >
@@ -353,7 +402,7 @@ const back = (): void => {
           </section>
         </template>
         <section
-          v-else
+          v-else-if="!def.custom"
           class="mt-8 max-w-2xl rounded-3xl bg-white p-5"
         >
           <h2 class="text-2xl font-extrabold">

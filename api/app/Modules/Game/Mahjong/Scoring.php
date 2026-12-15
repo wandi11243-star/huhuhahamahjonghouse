@@ -135,34 +135,87 @@ final class Scoring
     public const HK_HALF_SPICY = [1, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384];
 
     /**
-     * Aturan main yang tersedia. maxFaan 0 berarti tanpa batas.
+     * Aturan main bawaan. Satu aturan = daftar kombinasi (combos) + cara bayar (pay) + angka-angka dasarnya.
+     * Aturan buatan pemilik memakai bentuk yang sama (lihat RuleBook), jadi semua hitungan di bawah menerima keduanya.
+     * maxFaan 0 berarti tanpa batas. dealerStays: never = dealer selalu pindah, win = tetap bila dealer menang,
+     * win_or_draw = tetap bila dealer menang atau seri.
      *
-     * @var array<string, array{minFaan: int, maxFaan: int, hands: int, kong: array<string, int>|null, penalty: int}>
+     * @var array<string, array{minFaan: int, maxFaan: int, hands: int, kong: array<string, int>|null, penalty: int, combos: string, pay: string, mult: array<string, int>, dealerStays: string, values: array<int, array{v: int, vj?: int}>, off: list<int>}>
      */
     public const RULESETS = [
-        'orama108' => ['minFaan' => 5, 'maxFaan' => 0, 'hands' => 4, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5],
-        'orama108_pemula' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 4, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5],
-        'hk18' => ['minFaan' => 3, 'maxFaan' => 13, 'hands' => 4, 'kong' => null, 'penalty' => 0],
-        'chicken' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 8, 'kong' => null, 'penalty' => 0],
-        'manual' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 0, 'kong' => null, 'penalty' => 0],
+        'orama108' => ['minFaan' => 5, 'maxFaan' => 0, 'hands' => 4, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5,
+            'combos' => 'orama', 'pay' => 'orama', 'mult' => self::PAY_DEFAULTS['orama'], 'dealerStays' => 'never', 'values' => [], 'off' => []],
+        'orama108_pemula' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 4, 'kong' => ['terbuka' => 3, 'tertutup' => 6], 'penalty' => 5,
+            'combos' => 'orama', 'pay' => 'orama', 'mult' => self::PAY_DEFAULTS['orama'], 'dealerStays' => 'never', 'values' => [], 'off' => []],
+        'hk18' => ['minFaan' => 3, 'maxFaan' => 13, 'hands' => 4, 'kong' => null, 'penalty' => 0,
+            'combos' => 'hk', 'pay' => 'hk', 'mult' => self::PAY_DEFAULTS['hk'], 'dealerStays' => 'never', 'values' => [], 'off' => []],
+        'chicken' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 8, 'kong' => null, 'penalty' => 0,
+            'combos' => 'none', 'pay' => 'chicken', 'mult' => self::PAY_DEFAULTS['chicken'], 'dealerStays' => 'never', 'values' => [], 'off' => []],
+        'manual' => ['minFaan' => 0, 'maxFaan' => 0, 'hands' => 0, 'kong' => null, 'penalty' => 0,
+            'combos' => 'none', 'pay' => 'manual', 'mult' => [], 'dealerStays' => 'never', 'values' => [], 'off' => []],
     ];
 
     /**
-     * Daftar combo milik satu aturan.
-     *
-     * @return array<int, array{name: string, v: int, vj?: int, per?: bool, x?: list<int>, win?: 'zimo'|'buang', seat?: 'dealer'|'other'}>
+     * Pengali bawaan tiap cara bayar.
+     * orama: pemenang tarik sendiri self× poin, makan buangan win× poin, dua pemain lain other× poin, pembuang 0.
+     * hk: tabel setengah pedas; pembuang bayar from×, dealer bayar/terima dealer×.
+     * chicken: poin tetap; tarik sendiri tiap pemain lain bayar self, makan buangan pembuang from dan lainnya other.
      */
-    public static function combosFor(string $rule): array
+    public const PAY_DEFAULTS = [
+        'orama' => ['self' => 8, 'win' => 6, 'other' => 1],
+        'hk' => ['from' => 2, 'dealer' => 2],
+        'chicken' => ['self' => 6, 'from' => 6, 'other' => 4],
+    ];
+
+    /**
+     * Aturan lengkap dari kunci bawaan, atau aturan yang sudah lengkap (dari RuleBook) dipakai apa adanya.
+     *
+     * @param  string|array<string, mixed>  $rule
+     * @return array<string, mixed>
+     */
+    public static function def(string|array $rule): array
     {
-        return $rule === 'hk18' ? self::HK_COMBOS : self::COMBOS;
+        if (is_array($rule)) {
+            return $rule;
+        }
+        $key = isset(self::RULESETS[$rule]) ? $rule : 'orama108';
+
+        return ['key' => $key] + self::RULESETS[$key];
     }
 
     /**
-     * Poin 108, versi lanjutan (minimal 5 poin) atau pemula (tanpa minimum). Bedanya hanya batas minimum.
+     * Daftar combo milik satu aturan, sudah memakai nilai ubahan dan tanpa combo yang dimatikan.
+     *
+     * @param  string|array<string, mixed>  $rule
+     * @return array<int, array{name: string, v: int, vj?: int, per?: bool, x?: list<int>, win?: 'zimo'|'buang', seat?: 'dealer'|'other'}>
      */
-    public static function isOrama(string $rule): bool
+    public static function combosFor(string|array $rule): array
     {
-        return $rule === 'orama108' || $rule === 'orama108_pemula';
+        $d = self::def($rule);
+        $catalog = $d['combos'] === 'hk' ? self::HK_COMBOS : self::COMBOS;
+        foreach ((array) ($d['values'] ?? []) as $id => $val) {
+            if (isset($catalog[(int) $id])) {
+                $catalog[(int) $id]['v'] = (int) ($val['v'] ?? $catalog[(int) $id]['v']);
+                if (isset($catalog[(int) $id]['vj']) && isset($val['vj'])) {
+                    $catalog[(int) $id]['vj'] = (int) $val['vj'];
+                }
+            }
+        }
+        foreach ((array) ($d['off'] ?? []) as $id) {
+            unset($catalog[(int) $id]);
+        }
+
+        return $catalog;
+    }
+
+    /**
+     * Aturan berdaftar kombinasi Poin 108 (bisa dicatat dengan ketuk ubin, ada kong dan penalti bawaan).
+     *
+     * @param  string|array<string, mixed>  $rule
+     */
+    public static function isOrama(string|array $rule): bool
+    {
+        return self::def($rule)['combos'] === 'orama';
     }
 
     /**
@@ -189,57 +242,65 @@ final class Scoring
     }
 
     /**
-     * Faan yang dipakai untuk skor: dipotong di batas aturan bila ada.
+     * Faan yang dipakai untuk skor: dipotong di batas aturan bila ada. Cara bayar HK selalu berhenti di 13 (ujung tabel).
+     *
+     * @param  string|array<string, mixed>  $rule
      */
-    public static function capFaan(string $rule, int $faan): int
+    public static function capFaan(string|array $rule, int $faan): int
     {
-        $max = self::RULESETS[$rule]['maxFaan'] ?? 0;
+        $d = self::def($rule);
+        $max = (int) ($d['maxFaan'] ?? 0);
+        if ($d['pay'] === 'hk') {
+            $max = $max > 0 ? min($max, count(self::HK_HALF_SPICY) - 1) : count(self::HK_HALF_SPICY) - 1;
+        }
 
         return $max > 0 ? min($faan, $max) : $faan;
     }
 
     /**
      * Perpindahan skor satu hand menang. Hasil: 4 angka, satu per kursi.
-     * $dealer hanya dipakai aturan yang melipatgandakan dealer (HK New 18).
+     * $dealer hanya dipakai cara bayar yang melipatgandakan dealer (HK).
      *
+     * @param  string|array<string, mixed>  $rule
      * @return list<int>
      */
-    public static function handScores(string $rule, int $winner, ?int $from, int $faan, int $players = 4, ?int $dealer = null): array
+    public static function handScores(string|array $rule, int $winner, ?int $from, int $faan, int $players = 4, ?int $dealer = null): array
     {
         $out = [0, 0, 0, 0];
-        $key = isset(self::RULESETS[$rule]) ? $rule : 'orama108';
+        $d = self::def($rule);
+        $m = (array) ($d['mult'] ?? []) + (self::PAY_DEFAULTS[$d['pay']] ?? []);
 
-        if ($key === 'hk18') {
-            $base = self::HK_HALF_SPICY[max(0, self::capFaan($key, $faan))];
+        if ($d['pay'] === 'hk') {
+            $base = self::HK_HALF_SPICY[max(0, self::capFaan($d, $faan))];
             for ($i = 0; $i < $players && $i < 4; $i++) {
                 if ($i === $winner) {
                     continue;
                 }
-                $times = ($from !== null && $i === $from ? 2 : 1) * ($i === $dealer || $winner === $dealer ? 2 : 1);
+                $times = ($from !== null && $i === $from ? (int) $m['from'] : 1) * ($i === $dealer || $winner === $dealer ? (int) $m['dealer'] : 1);
                 $out[$i] = -$base * $times;
                 $out[$winner] += $base * $times;
             }
-        } elseif (self::isOrama($key)) {
+        } elseif ($d['pay'] === 'orama') {
             if ($from === null) {
-                $out[$winner] = 8 * $faan;
+                $out[$winner] = (int) $m['self'] * $faan;
             } else {
-                $out[$winner] = 6 * $faan;
+                $out[$winner] = (int) $m['win'] * $faan;
                 for ($i = 0; $i < 4; $i++) {
                     if ($i !== $winner && $i !== $from && $i < $players) {
-                        $out[$i] = $faan;
+                        $out[$i] = (int) $m['other'] * $faan;
                     }
                 }
             }
-        } elseif ($key === 'chicken') {
+        } elseif ($d['pay'] === 'chicken') {
             $others = array_values(array_filter([0, 1, 2, 3], fn (int $i): bool => $i !== $winner && $i < $players));
             if ($from === null) {
                 foreach ($others as $i) {
-                    $out[$i] = -6;
+                    $out[$i] = -(int) $m['self'];
                 }
-                $out[$winner] = 6 * count($others);
+                $out[$winner] = (int) $m['self'] * count($others);
             } else {
                 foreach ($others as $i) {
-                    $out[$i] = $i === $from ? -6 : -4;
+                    $out[$i] = $i === $from ? -(int) $m['from'] : -(int) $m['other'];
                 }
                 $out[$winner] = -array_sum(array_map(fn (int $i): int => $out[$i], $others));
             }
@@ -249,26 +310,28 @@ final class Scoring
     }
 
     /**
+     * @param  string|array<string, mixed>  $rule
      * @return list<int>
      */
-    public static function kongScores(string $rule, int $seat, string $kind): array
+    public static function kongScores(string|array $rule, int $seat, string $kind): array
     {
         $out = [0, 0, 0, 0];
-        $kong = self::RULESETS[$rule]['kong'] ?? null;
+        $kong = self::def($rule)['kong'] ?? null;
         if ($kong !== null) {
-            $out[$seat] = $kong[$kind] ?? 0;
+            $out[$seat] = (int) ($kong[$kind] ?? 0);
         }
 
         return $out;
     }
 
     /**
+     * @param  string|array<string, mixed>  $rule
      * @return list<int>
      */
-    public static function penaltyScores(string $rule, int $seat, int $players = 4): array
+    public static function penaltyScores(string|array $rule, int $seat, int $players = 4): array
     {
         $out = [0, 0, 0, 0];
-        $penalty = self::RULESETS[$rule]['penalty'] ?? 0;
+        $penalty = (int) (self::def($rule)['penalty'] ?? 0);
         if ($penalty > 0) {
             for ($i = 0; $i < $players; $i++) {
                 if ($i !== $seat) {
@@ -285,9 +348,10 @@ final class Scoring
      * Combo milik aturan lain diabaikan. Faan yang dikembalikan adalah jumlah mentah (batas dipasang lewat capFaan).
      *
      * @param  array<int, int>  $picks
+     * @param  string|array<string, mixed>  $rule
      * @return array{lines: list<array{id: int, name: string, n: int, points: int}>, faan: int, dropped: list<int>}
      */
-    public static function scoreCombos(array $picks, int $jokers = 0, string $rule = 'orama108'): array
+    public static function scoreCombos(array $picks, int $jokers = 0, string|array $rule = 'orama108'): array
     {
         $catalog = self::combosFor($rule);
         $ids = [];
@@ -335,10 +399,11 @@ final class Scoring
     /**
      * Tangan instan tanpa susunan: '4joker' atau '8bunga'.
      *
+     * @param  string|array<string, mixed>  $rule
      * @return array{lines: list<array{id: int, name: string, n: int, points: int}>, faan: int, dropped: list<int>}
      */
-    public static function instantHand(string $kind): array
+    public static function instantHand(string $kind, string|array $rule = 'orama108'): array
     {
-        return self::scoreCombos($kind === '4joker' ? [29 => 1] : [34 => 1]);
+        return self::scoreCombos($kind === '4joker' ? [29 => 1] : [34 => 1], 0, $rule);
     }
 }

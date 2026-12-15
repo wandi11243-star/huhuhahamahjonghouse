@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { GameView, HandInput } from '~/types/game'
+import { ruleDef } from '~/utils/mahjong'
 
 // Sheet kecil: kong, penalti, skor manual, kursi tamu, dan setelan dealer.
 const props = defineProps<{ kind: 'kong' | 'penalty' | 'manual' | 'guest' | 'setup', game: GameView | null, seat?: number, rules?: { key: string, name: string, short: string }[] }>()
@@ -14,6 +15,8 @@ const dealer = ref(props.game?.first_dealer ?? 0)
 const rule = ref(props.game?.ruleset ?? 'orama108')
 const sum = computed(() => manual.value.reduce((a, x) => a + (Number(x) || 0), 0))
 const seatName = computed(() => props.game?.seats.find(s => s.seat === props.seat)?.name)
+/** Nilai kong dan penalti ikut aturan game (aturan buatan bisa mengubahnya). */
+const def = computed(() => ruleDef(props.game?.rule.def ?? props.game?.ruleset))
 const NOTES = ['Salah hu', 'Salah chi, pong, atau kong', 'Membuka dinding', 'Pelanggaran sedang']
 
 function fail(e: unknown): void {
@@ -42,13 +45,13 @@ defineExpose({ fail })
         class="flex items-center justify-between rounded-2xl border-2 border-pos p-4 text-left"
         @click="kong('terbuka')"
       >
-        <span><b>Kong terbuka</b><span class="block text-sm text-ink/70">Dari buangan, atau pong jadi kong</span></span><b class="num text-xl">+3</b>
+        <span><b>Kong terbuka</b><span class="block text-sm text-ink/70">Dari buangan, atau pong jadi kong</span></span><b class="num text-xl">+{{ def.kong?.terbuka ?? 0 }}</b>
       </button>
       <button
         class="flex items-center justify-between rounded-2xl border-2 border-pos p-4 text-left"
         @click="kong('tertutup')"
       >
-        <span><b>Kong tertutup</b><span class="block text-sm text-ink/70">Empat ubin dari tangan sendiri</span></span><b class="num text-xl">+6</b>
+        <span><b>Kong tertutup</b><span class="block text-sm text-ink/70">Empat ubin dari tangan sendiri</span></span><b class="num text-xl">+{{ def.kong?.tertutup ?? 0 }}</b>
       </button>
     </div>
   </AppSheet>
@@ -56,7 +59,7 @@ defineExpose({ fail })
   <AppSheet
     v-else-if="kind === 'penalty' && game"
     title="Catat penalti"
-    sub="Pelanggar 0, setiap pemain lain +5. Pelanggar tidak boleh menang di hand ini."
+    :sub="`Pelanggar 0, setiap pemain lain +${def.penalty}. Pelanggar tidak boleh menang di hand ini.`"
     @close="emit('close')"
   >
     <p

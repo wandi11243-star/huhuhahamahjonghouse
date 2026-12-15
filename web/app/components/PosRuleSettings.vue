@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { RULE_INFO } from '~/utils/combo-info'
-
 /** Pemilik memilih aturan main yang boleh dipakai di meja dan acara. Aturan utama selalu menyala. */
 const props = defineProps<{ value: string | undefined, main: string | undefined }>()
 const emit = defineEmits<{ saved: [] }>()
 const { post } = useApi()
+const { all, reload } = useRules()
 const off = ref<string[]>([])
 const saving = ref(false)
 const err = ref('')
@@ -26,6 +25,7 @@ async function toggle(key: string): Promise<void> {
     await post('/pos/settings', { rules_off: next.filter(k => !isMain(k)).join(',') })
     off.value = next
     ok.value = 'Tersimpan.'
+    await reload()
     emit('saved')
   }
   catch (e) {
@@ -53,7 +53,7 @@ async function toggle(key: string): Promise<void> {
     </p>
     <ul>
       <li
-        v-for="r in RULE_INFO"
+        v-for="r in all"
         :key="r.key"
         class="flex items-center justify-between gap-4 border-t border-pos py-3 first:border-0"
       >

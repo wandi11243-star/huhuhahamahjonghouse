@@ -45,6 +45,8 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
         Route::post('checks/pattern', [GameController::class, 'decidePattern']);
         Route::post('checks/exclusion/remove', [GameController::class, 'removeExclusion']);
         Route::post('seasons/{season}/award', [GameController::class, 'award']);
+        Route::post('rules', [GameController::class, 'saveRule']);
+        Route::post('rules/{rule}/archive', [GameController::class, 'archiveRule'])->whereNumber('rule');
     });
 });
 

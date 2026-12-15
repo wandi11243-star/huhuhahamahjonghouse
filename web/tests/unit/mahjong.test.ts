@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { capFaan, effectivePicks, evaluateTiles, handScores, instantHand, jokerText, kongScores, penaltyScores, scoreCombos } from '~/utils/mahjong'
-import type { HandContext, Picks } from '~/utils/mahjong'
+import { capFaan, combosFor, effectivePicks, evaluateTiles, handScores, instantHand, jokerText, kongScores, penaltyScores, ruleDef, scoreCombos } from '~/utils/mahjong'
+import type { HandContext, Picks, RuleDef } from '~/utils/mahjong'
 
 // Fixture yang sama dengan Pest di api/ (fixtures/mahjong.json di akar repo).
 const fixture = JSON.parse(readFileSync(resolve(process.cwd(), '../fixtures/mahjong.json'), 'utf8'))
@@ -89,5 +89,38 @@ describe('joker menggantikan ubin apa', () => {
   it('kosong tanpa joker, dan pasangan joker disebut apa adanya', () => {
     expect(jokerText([])).toBe('')
     expect(jokerText(['jk', 'jk'])).toBe('Joker jadi: pasangan joker')
+  })
+})
+
+describe('aturan buatan pemilik', () => {
+  const house: RuleDef = {
+    ...ruleDef('orama108'), key: 'c1', name: 'Rumah', minFaan: 3, kong: { terbuka: 4, tertutup: 8 }, penalty: 3,
+    mult: { self: 10, win: 5, other: 2 }, values: { 20: { v: 5 }, 7: { v: 30, vj: 12 } }, off: [24], custom: true,
+  }
+
+  it('memakai nilai combo ubahan dan membuang combo yang dimatikan', () => {
+    const c = combosFor(house)
+    expect(c[20]!.v).toBe(5)
+    expect(c[7]).toMatchObject({ v: 30, vj: 12 })
+    expect(c[24]).toBeUndefined()
+    expect(scoreCombos({ 1: 1, 3: 1, 20: 1, 24: 1 }, { rule: house }).faan).toBe(10)
+  })
+
+  it('membayar dengan pengali, kong, dan penalti aturan itu', () => {
+    expect(handScores(house, { winner: 0, from: 1, faan: 10 })).toEqual([50, 0, 20, 20])
+    expect(handScores(house, { winner: 2, from: null, faan: 3 })).toEqual([0, 0, 30, 0])
+    expect(kongScores(house, 1, 'tertutup')).toEqual([0, 8, 0, 0])
+    expect(penaltyScores(house, 3)).toEqual([3, 3, 3, 0])
+  })
+
+  it('menggabungkan daftar Poin 108 dengan tabel HK dan berhenti di 13', () => {
+    const mix: RuleDef = { ...house, pay: 'hk', mult: { from: 3, dealer: 1 }, maxFaan: 0 }
+    expect(capFaan(mix, 20)).toBe(13)
+    expect(handScores(mix, { winner: 0, from: 1, faan: 20, dealer: 2 })).toEqual([384 * 5, -384 * 3, -384, -384])
+  })
+
+  it('membaca ubin dengan nilai aturan itu', () => {
+    const r = evaluateTiles(['dr', 'dr', 'dr', 'm2', 'm3', 'm4', 'p5', 'p6', 'p7', 's3', 's4', 's5', 's9', 's9'], { rule: house })
+    expect(r.ok && r.lines.find(l => l.id === 20)?.points).toBe(5)
   })
 })

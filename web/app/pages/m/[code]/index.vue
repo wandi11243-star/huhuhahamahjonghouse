@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { durasi, jam, parseServerTime, rupiah } from '~/utils/format'
 import type { GameView, HandInput, HandRow, Seat, TablePage } from '~/types/game'
-import { evaluateTiles, jokerText } from '~/utils/mahjong'
+import { evaluateTiles, jokerText, ruleDef } from '~/utils/mahjong'
 
 definePageMeta({ layout: false })
 
@@ -23,11 +23,13 @@ function jokerLine(h: HandRow): string {
   if (!h.tiles?.includes('jk')) {
     return ''
   }
-  const r = evaluateTiles(h.tiles, { selfDrawn: h.from === null, roundWind: h.round_wind ?? 0, seatWind: h.winner !== null ? (h.winner - (h.dealer ?? 0) + 4) % 4 : 0 })
+  const r = evaluateTiles(h.tiles, { rule: def.value, selfDrawn: h.from === null, roundWind: h.round_wind ?? 0, seatWind: h.winner !== null ? (h.winner - (h.dealer ?? 0) + 4) % 4 : 0 })
   return r.ok ? jokerText(r.jokerAs) : ''
 }
 
 const g = computed<GameView | null>(() => data.value?.game ?? null)
+/** Aturan lengkap game ini (termasuk buatan pemilik): kong dan penalti hanya bila aturannya memakai. */
+const def = computed(() => ruleDef(g.value?.rule.def ?? g.value?.ruleset))
 const me = computed(() => g.value?.seats.find(s => s.you)?.seat)
 const seated = computed(() => me.value !== undefined)
 const live = computed(() => g.value?.hands.filter(h => h.status !== 'batal') ?? [])
@@ -290,7 +292,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
                     Putaran {{ g.position.wind_name }}
                   </p>
                   <p
-                    v-if="g.rule.faan || g.rule.key === 'chicken'"
+                    v-if="g.position.per > 0"
                     class="num text-xs text-tile/75"
                   >
                     Hand {{ g.position.in_babak }}/{{ g.position.per }}
@@ -407,7 +409,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
         </nav>
 
         <section
-          v-if="canRecord && g && isOrama(g.rule.key)"
+          v-if="canRecord && g && def.kong"
           class="mt-5"
         >
           <div class="flex items-baseline justify-between">
@@ -628,7 +630,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
             <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-book-open" /></span><span class="flex-1">Aturan main</span>
           </NuxtLink>
         </li>
-        <li v-if="canRecord && g && isOrama(g.rule.key)">
+        <li v-if="canRecord && g && def.penalty > 0">
           <button
             class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
             @click="sheet = { kind: 'penalty' }"

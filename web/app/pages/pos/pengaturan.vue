@@ -91,7 +91,8 @@ watch(tab, () => {
   err.value = ''
 })
 const HOURS = Array.from({ length: 13 }, (_, h) => [h, `Jam ${String(h).padStart(2, '0')}.00`] as const)
-const RULES = Object.entries(RULESETS).map(([k, r]) => [k, r.name] as const)
+const { all: allRules, reload: reloadRules } = useRules()
+const RULES = computed(() => allRules.value.map(r => [r.key, r.name] as const))
 
 const { data: board } = usePoll<{ tables: { id: number, name: string, code: string }[] }>(() => (tab.value === 'qr' ? '/pos/tables' : ''), 0)
 const { data: admin, reload: reloadAdmin } = usePoll<{ tables: VenueTable[], types: TableType[] }>(() => (tab.value === 'meja' ? '/pos/tables/admin' : ''), 0)
@@ -426,13 +427,14 @@ async function downloadAll(): Promise<void> {
             ['beginner_max', 'Masih disebut pemula sampai', { unit: 'game' }],
           ]"
           note="Skor hanya untuk peringkat. Tidak ada hubungannya dengan uang, deposit, atau poin belanja."
-          @saved="reloadSettings"
+          @saved="reloadSettings(); reloadRules()"
         />
         <PosRuleSettings
           :value="s.rules_off"
           :main="s.game_ruleset"
           @saved="reloadSettings"
         />
+        <PosCustomRules @saved="reloadSettings" />
         <KitPanel
           title="Hadiah juara musim"
           icon="i-lucide-trophy"

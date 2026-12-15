@@ -1,6 +1,8 @@
 // Mesin hitung skor mahjong Huhu Haha untuk pratinjau di HP/POS. Sumber kebenaran tetap server (PHP);
 // kedua implementasi harus lolos fixtures/mahjong.json yang sama. Skor hanya untuk peringkat, bukan uang.
 
+import { reactive } from 'vue'
+
 export const SUITS = ['m', 'p', 's'] as const
 export const WINDS = ['we', 'ws', 'ww', 'wn'] as const
 export const DRAGONS = ['dr', 'dg', 'dw'] as const
@@ -178,90 +180,160 @@ export const HK_SELF_DRAW = 153
 /** Poin setengah pedas per faan (indeks = faan, 0 sampai 13). */
 export const HK_HALF_SPICY = [1, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384]
 
-/** Daftar combo milik satu aturan. */
-export const combosFor = (rule: string): Record<number, Combo> => (rule === 'hk18' ? HK_COMBO : COMBO)
-
 // ---------- aturan main ----------
-/** maxFaan 0 berarti tanpa batas. */
-interface Ruleset { name: string, minFaan: number, maxFaan: number, hands: number, kong: Record<string, number> | null, penalty: number }
-export const RULESETS: Record<string, Ruleset> = {
-  orama108: { name: 'Poin 108 PB ORAMA', minFaan: 5, maxFaan: 0, hands: 4, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 },
-  orama108_pemula: { name: 'Poin 108 pemula', minFaan: 0, maxFaan: 0, hands: 4, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 },
-  hk18: { name: 'HK New 18 ½ pedas', minFaan: 3, maxFaan: 13, hands: 4, kong: null, penalty: 0 },
-  chicken: { name: 'Chicken Hand', minFaan: 0, maxFaan: 0, hands: 8, kong: null, penalty: 0 },
-  manual: { name: 'Skor bebas', minFaan: 0, maxFaan: 0, hands: 0, kong: null, penalty: 0 },
+/**
+ * Satu aturan = daftar kombinasi (combos) + cara bayar (pay) + angka dasar. Aturan buatan pemilik (kunci "c{id}")
+ * datang dari /public/rules dan didaftarkan lewat registerRules. Sama dengan Scoring::RULESETS dan RuleBook di api/.
+ * maxFaan 0 berarti tanpa batas. dealerStays: never = dealer selalu pindah, win = tetap bila dealer menang,
+ * win_or_draw = tetap bila dealer menang atau seri.
+ */
+export interface RuleDef {
+  key: string
+  name: string
+  short?: string
+  summary?: string
+  minFaan: number
+  maxFaan: number
+  hands: number
+  kong: Record<string, number> | null
+  penalty: number
+  combos: 'orama' | 'hk' | 'none'
+  pay: 'orama' | 'hk' | 'chicken' | 'manual'
+  mult: Record<string, number>
+  dealerStays: 'never' | 'win' | 'win_or_draw'
+  values: Record<number, { v: number, vj?: number }>
+  off: number[]
+  custom?: boolean
+  unit?: string
 }
 
-/** Poin 108, versi lanjutan (minimal 5 poin) atau pemula (tanpa minimum). Bedanya hanya batas minimum. */
-export const isOrama = (rule?: string): boolean => rule === 'orama108' || rule === 'orama108_pemula'
+/** Pengali bawaan tiap cara bayar (lihat Scoring::PAY_DEFAULTS). */
+export const PAY_DEFAULTS: Record<string, Record<string, number>> = {
+  orama: { self: 8, win: 6, other: 1 },
+  hk: { from: 2, dealer: 2 },
+  chicken: { self: 6, from: 6, other: 4 },
+}
 
-/** Faan yang dipakai untuk skor: dipotong di batas aturan bila ada. */
-export function capFaan(rule: string, faan: number): number {
-  const max = RULESETS[rule]?.maxFaan ?? 0
+const base = (key: string, name: string, x: Partial<RuleDef>): RuleDef => ({
+  key, name, minFaan: 0, maxFaan: 0, hands: 4, kong: null, penalty: 0, combos: 'orama', pay: 'orama',
+  mult: PAY_DEFAULTS[x.pay ?? 'orama'] ?? {}, dealerStays: 'never', values: {}, off: [], ...x,
+})
+
+/** Semua aturan yang dikenal layar ini. Reaktif: aturan buatan masuk setelah /public/rules dimuat. */
+export const RULESETS: Record<string, RuleDef> = reactive({
+  orama108: base('orama108', 'Poin 108 PB ORAMA', { minFaan: 5, kong: { terbuka: 3, tertutup: 6 }, penalty: 5 }),
+  orama108_pemula: base('orama108_pemula', 'Poin 108 pemula', { kong: { terbuka: 3, tertutup: 6 }, penalty: 5 }),
+  hk18: base('hk18', 'HK New 18 ½ pedas', { minFaan: 3, maxFaan: 13, combos: 'hk', pay: 'hk' }),
+  chicken: base('chicken', 'Chicken Hand', { hands: 8, combos: 'none', pay: 'chicken' }),
+  manual: base('manual', 'Skor bebas', { hands: 0, combos: 'none', pay: 'manual', mult: {} }),
+})
+
+/** Daftarkan aturan dari server (bawaan ikut diperbarui, buatan pemilik ditambahkan). */
+export function registerRules(defs: RuleDef[]): void {
+  for (const d of defs) {
+    RULESETS[d.key] = d
+  }
+}
+
+/** Aturan lengkap dari kunci, atau aturan lengkap apa adanya. Kunci tak dikenal jatuh ke Poin 108. */
+export function ruleDef(rule: string | RuleDef | undefined): RuleDef {
+  if (rule && typeof rule === 'object') {
+    return rule
+  }
+  return RULESETS[rule ?? ''] ?? RULESETS.orama108!
+}
+
+/** Daftar combo milik satu aturan, dengan nilai ubahan pemilik dan tanpa combo yang dimatikan. */
+export function combosFor(rule: string | RuleDef): Record<number, Combo> {
+  const d = ruleDef(rule)
+  const off = new Set(d.off ?? [])
+  const out: Record<number, Combo> = {}
+  for (const [id, c] of Object.entries(d.combos === 'hk' ? HK_COMBO : COMBO)) {
+    if (off.has(Number(id))) {
+      continue
+    }
+    const val = d.values?.[Number(id)]
+    out[Number(id)] = val ? { ...c, v: val.v, ...(c.vj !== undefined && val.vj !== undefined ? { vj: val.vj } : {}) } : c
+  }
+  return out
+}
+
+/** Aturan berdaftar kombinasi Poin 108: bisa dicatat dengan ketuk ubin. */
+export const isOrama = (rule?: string | RuleDef): boolean => ruleDef(rule).combos === 'orama'
+
+/** Faan yang dipakai untuk skor: dipotong di batas aturan bila ada. Cara bayar HK selalu berhenti di 13. */
+export function capFaan(rule: string | RuleDef, faan: number): number {
+  const d = ruleDef(rule)
+  let max = d.maxFaan ?? 0
+  if (d.pay === 'hk') {
+    const top = HK_HALF_SPICY.length - 1
+    max = max > 0 ? Math.min(max, top) : top
+  }
   return max > 0 ? Math.min(faan, max) : faan
 }
 
 export interface HandMove { winner: number, from?: number | null, faan: number, players?: number, dealer?: number | null }
 
-/** Perpindahan skor satu hand menang: 4 angka, satu per kursi. dealer hanya dipakai HK New 18. */
-export function handScores(rule: string, { winner, from, faan, players = 4, dealer = null }: HandMove): number[] {
+/** Perpindahan skor satu hand menang: 4 angka, satu per kursi. dealer hanya dipakai cara bayar HK. */
+export function handScores(rule: string | RuleDef, { winner, from, faan, players = 4, dealer = null }: HandMove): number[] {
   const out = [0, 0, 0, 0]
-  const key = rule in RULESETS ? rule : 'orama108'
+  const d = ruleDef(rule)
+  const m = { ...PAY_DEFAULTS[d.pay], ...d.mult }
   const selfDrawn = from === null || from === undefined
-  if (key === 'hk18') {
-    const base = HK_HALF_SPICY[Math.max(0, capFaan(key, faan))] ?? 0
+  if (d.pay === 'hk') {
+    const unit = HK_HALF_SPICY[Math.max(0, capFaan(d, faan))] ?? 0
     for (let i = 0; i < players && i < 4; i++) {
       if (i === winner) {
         continue
       }
-      const times = (!selfDrawn && i === from ? 2 : 1) * (i === dealer || winner === dealer ? 2 : 1)
-      out[i] = -base * times
-      out[winner] = (out[winner] ?? 0) + base * times
+      const times = (!selfDrawn && i === from ? m.from! : 1) * (i === dealer || winner === dealer ? m.dealer! : 1)
+      out[i] = -unit * times
+      out[winner] = (out[winner] ?? 0) + unit * times
     }
   }
-  else if (isOrama(key)) {
+  else if (d.pay === 'orama') {
     if (selfDrawn) {
-      out[winner] = 8 * faan
+      out[winner] = m.self! * faan
     }
     else {
-      out[winner] = 6 * faan
+      out[winner] = m.win! * faan
       for (let i = 0; i < 4; i++) {
         if (i !== winner && i !== from && i < players) {
-          out[i] = faan
+          out[i] = m.other! * faan
         }
       }
     }
   }
-  else if (key === 'chicken') {
+  else if (d.pay === 'chicken') {
     const others = [0, 1, 2, 3].filter(i => i !== winner && i < players)
     if (selfDrawn) {
       for (const i of others) {
-        out[i] = -6
+        out[i] = -m.self!
       }
-      out[winner] = 6 * others.length
+      out[winner] = m.self! * others.length
     }
     else {
       for (const i of others) {
-        out[i] = i === from ? -6 : -4
+        out[i] = i === from ? -m.from! : -m.other!
       }
       out[winner] = -others.reduce((a, i) => a + (out[i] ?? 0), 0)
     }
   }
-  return out
+  return out.map(n => n + 0)
 }
 
-export function kongScores(rule: string, seat: number, kind: string): number[] {
+export function kongScores(rule: string | RuleDef, seat: number, kind: string): number[] {
   const out = [0, 0, 0, 0]
-  const kong = RULESETS[rule]?.kong
+  const kong = ruleDef(rule).kong
   if (kong) {
     out[seat] = kong[kind] ?? 0
   }
   return out
 }
 
-export function penaltyScores(rule: string, seat: number, players = 4): number[] {
+export function penaltyScores(rule: string | RuleDef, seat: number, players = 4): number[] {
   const out = [0, 0, 0, 0]
-  const penalty = RULESETS[rule]?.penalty ?? 0
+  const penalty = ruleDef(rule).penalty ?? 0
   if (penalty > 0) {
     for (let i = 0; i < players; i++) {
       if (i !== seat) {
@@ -278,7 +350,7 @@ export interface ScoreLine { id: number, name: string, n: number, points: number
 export interface ComboScore { lines: ScoreLine[], faan: number, dropped: number[] }
 
 /** Combo milik aturan lain diabaikan. faan = jumlah mentah; batas dipasang lewat capFaan. */
-export function scoreCombos(picks: Picks, { jokers = 0, rule = 'orama108' }: { jokers?: number, rule?: string } = {}): ComboScore {
+export function scoreCombos(picks: Picks, { jokers = 0, rule = 'orama108' }: { jokers?: number, rule?: string | RuleDef } = {}): ComboScore {
   const catalog = combosFor(rule)
   const ids = Object.keys(picks).map(Number).filter(id => (picks[id] ?? 0) > 0 && catalog[id])
   const blocked = new Set(ids.flatMap(id => catalog[id]?.x ?? []))
@@ -329,7 +401,7 @@ export function comboAllowed(c: Combo, selfDrawn: boolean, isDealer: boolean): b
 }
 
 /** Combo pilihan yang dipakai server: yang tidak sah dibuang, tarik sendiri ditambahkan saat zimo. */
-export function effectivePicks(rule: string, picks: Picks, selfDrawn: boolean, isDealer: boolean): Picks {
+export function effectivePicks(rule: string | RuleDef, picks: Picks, selfDrawn: boolean, isDealer: boolean): Picks {
   const catalog = combosFor(rule)
   const out: Picks = {}
   for (const [k, v] of Object.entries(picks)) {
@@ -338,7 +410,7 @@ export function effectivePicks(rule: string, picks: Picks, selfDrawn: boolean, i
       out[Number(k)] = Math.min(8, v)
     }
   }
-  if (rule === 'hk18') {
+  if (ruleDef(rule).combos === 'hk') {
     if (selfDrawn) {
       out[HK_SELF_DRAW] = 1
     }
@@ -357,6 +429,8 @@ export interface HandContext {
   seatWind?: number
   roundWind?: number
   noFlowers?: boolean
+  /** Aturan yang nilai combonya dipakai (bawaan Poin 108). */
+  rule?: string | RuleDef
 }
 export type HandResult
   = | { ok: false, reason: string, need?: number }
@@ -406,7 +480,7 @@ export function evaluateTiles(tiles: string[], ctx: HandContext = {}): HandResul
     if (ctx.noFlowers && !flowers.length && !body.some(isHonor)) {
       all[35] = 1
     }
-    candidates.push({ ...scoreCombos(all, { jokers }), picks: all, form, jokerAs })
+    candidates.push({ ...scoreCombos(all, { jokers, rule: ctx.rule }), picks: all, form, jokerAs })
   }
 
   const splits = decompose(counts, jokers, quads)
@@ -768,8 +842,8 @@ function structurePicks(d: Split, real: string[], counts: number[], jokers: numb
 }
 
 /** Tangan instan tanpa susunan: '4joker' atau '8bunga'. */
-export function instantHand(kind: string): ComboScore {
-  return scoreCombos(kind === '4joker' ? { 29: 1 } : { 34: 1 })
+export function instantHand(kind: string, rule: string | RuleDef = 'orama108'): ComboScore {
+  return scoreCombos(kind === '4joker' ? { 29: 1 } : { 34: 1 }, { rule })
 }
 
 // ---------- wajah ubin untuk tampilan ----------

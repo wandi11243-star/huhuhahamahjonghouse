@@ -47,7 +47,7 @@ class HandComputer
             throw DomainFail::conflict("Aturan {$rule['name']} tidak memberi poin kong.");
         }
 
-        return ['kind' => 'kong', 'winner' => $seat, 'faan' => 0, 'scores' => Scoring::kongScores($rule['key'], $seat, $type), 'detail' => ['kong' => $type]];
+        return ['kind' => 'kong', 'winner' => $seat, 'faan' => 0, 'scores' => Scoring::kongScores($rule, $seat, $type), 'detail' => ['kong' => $type]];
     }
 
     /**
@@ -63,7 +63,7 @@ class HandComputer
         }
         $note = mb_substr((string) (($input['note'] ?? '') !== '' ? $input['note'] : 'Salah Hu'), 0, 60);
 
-        return ['kind' => 'penalti', 'winner' => $seat, 'faan' => 0, 'scores' => Scoring::penaltyScores($rule['key'], $seat), 'detail' => ['note' => $note]];
+        return ['kind' => 'penalti', 'winner' => $seat, 'faan' => 0, 'scores' => Scoring::penaltyScores($rule, $seat), 'detail' => ['note' => $note]];
     }
 
     /**
@@ -106,7 +106,7 @@ class HandComputer
         }
         if (! $rule['faan']) {
             return ['kind' => 'menang', 'winner' => $winner, 'from' => $from, 'faan' => 0,
-                'scores' => Scoring::handScores($rule['key'], $winner, $from, 0), 'detail' => ['lines' => []]];
+                'scores' => Scoring::handScores($rule, $winner, $from, 0), 'detail' => ['lines' => []]];
         }
 
         $src = (array) ($input['input'] ?? []);
@@ -115,41 +115,41 @@ class HandComputer
         $tiles = null;
         $picks = null;
 
-        if ($rule['key'] === 'hk18' && $mode !== 'combos') {
-            throw new DomainFail('Aturan HK New 18 dicatat dengan memilih combo.', 422, 'validasi');
+        if ($rule['combos'] !== 'orama' && $mode !== 'combos') {
+            throw new DomainFail("Aturan {$rule['name']} dicatat dengan memilih kombinasi.", 422, 'validasi');
         }
 
         if ($mode === 'instant') {
             if ($from !== null) {
                 throw new DomainFail('Menang instan hanya di giliran sendiri.', 422, 'validasi');
             }
-            $result = Scoring::instantHand(($src['instant'] ?? '') === '8bunga' ? '8bunga' : '4joker');
+            $result = Scoring::instantHand(($src['instant'] ?? '') === '8bunga' ? '8bunga' : '4joker', $rule);
         } elseif ($mode === 'tiles') {
             $tiles = array_map('strval', array_slice(array_values((array) ($src['tiles'] ?? [])), 0, 26));
             $result = HandEvaluator::evaluate($tiles, [
                 'selfDrawn' => $selfDrawn, 'seatWind' => ($winner - $pos['dealer'] + 4) % 4, 'roundWind' => $pos['round_wind'],
-                'concealed' => (bool) ($src['concealed'] ?? false), 'noFlowers' => (bool) ($src['noFlowers'] ?? false),
+                'concealed' => (bool) ($src['concealed'] ?? false), 'noFlowers' => (bool) ($src['noFlowers'] ?? false), 'rule' => $rule,
             ]);
             if (! $result['ok']) {
                 throw new DomainFail($result['reason'], 422, 'validasi');
             }
         } else {
-            $picks = $this->picks($rule['key'], (array) ($src['picks'] ?? []), $selfDrawn, $winner === $pos['dealer']);
-            $result = Scoring::scoreCombos($picks, max(0, (int) ($src['jokers'] ?? 0)), $rule['key']);
+            $picks = $this->picks($rule, (array) ($src['picks'] ?? []), $selfDrawn, $winner === $pos['dealer']);
+            $result = Scoring::scoreCombos($picks, max(0, (int) ($src['jokers'] ?? 0)), $rule);
         }
 
-        $unit = $rule['key'] === 'hk18' ? 'faan' : 'poin';
+        $unit = $rule['unit'];
         if ($result['faan'] < 1) {
             throw new DomainFail('Pilih kombinasinya dulu.', 422, 'validasi');
         }
         if ($result['faan'] < $rule['minFaan']) {
             throw new DomainFail("Baru {$result['faan']} {$unit}. Minimal {$rule['minFaan']} {$unit} untuk menang. Kalau ini salah hu, catat sebagai penalti.", 422, 'validasi');
         }
-        $faan = Scoring::capFaan($rule['key'], $result['faan']);
+        $faan = Scoring::capFaan($rule, $result['faan']);
 
         return [
             'kind' => 'menang', 'winner' => $winner, 'from' => $from, 'faan' => $faan,
-            'scores' => Scoring::handScores($rule['key'], $winner, $from, $faan, 4, $pos['dealer']),
+            'scores' => Scoring::handScores($rule, $winner, $from, $faan, 4, $pos['dealer']),
             'detail' => ['lines' => $result['lines'], 'tiles' => $tiles, 'picks' => $picks, 'mode' => $mode, 'concealed' => (bool) ($src['concealed'] ?? false)],
         ];
     }
@@ -157,10 +157,11 @@ class HandComputer
     /**
      * Combo pilihan yang sah untuk aturan ini dan cara menangnya. Tarik sendiri ditambahkan otomatis saat zimo.
      *
+     * @param  array<string, mixed>  $rule
      * @param  array<array-key, mixed>  $raw
      * @return array<int, int>
      */
-    private function picks(string $rule, array $raw, bool $selfDrawn, bool $isDealer): array
+    private function picks(array $rule, array $raw, bool $selfDrawn, bool $isDealer): array
     {
         $catalog = Scoring::combosFor($rule);
         $picks = [];
@@ -178,7 +179,7 @@ class HandComputer
             $picks[(int) $k] = min(8, (int) $v);
         }
 
-        if ($rule === 'hk18') {
+        if ($rule['combos'] === 'hk') {
             if ($selfDrawn) {
                 $picks[Scoring::HK_SELF_DRAW] = 1;
             }
