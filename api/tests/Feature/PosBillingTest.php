@@ -261,6 +261,19 @@ it('loads the Bakso Mas Apit food menu with variant prices and hides the old sam
     expect((int) $item->price)->toBe(23000)->and($item->station)->toBe('tetangga')->and($item->options)->toBe('Bakso komplit');
 });
 
+it('loads the Bakso Mas Apit menu once through the migration without overwriting owner edits', function (): void {
+    $migration = require database_path('migrations/2026_12_15_000010_load_bakso_mas_apit_menu.php');
+    financeStaff('owner', 'Bos');
+
+    $migration->up();
+    $partner = (int) DB::table('partners')->where('name', 'Bakso Mas Apit')->value('id');
+    expect(DB::table('products')->where('partner_id', $partner)->where('active', true)->count())->toBe(10);
+
+    DB::table('products')->where('partner_id', $partner)->where('name', 'Miso')->update(['price' => 15000]);
+    $migration->up();
+    expect((int) DB::table('products')->where('partner_id', $partner)->where('name', 'Miso')->value('price'))->toBe(15000);
+});
+
 function tid(int $n): int
 {
     return (int) DB::table('venue_tables')->orderBy('sort')->orderBy('id')->skip($n - 1)->value('id');
