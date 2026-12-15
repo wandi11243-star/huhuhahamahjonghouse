@@ -1,4 +1,5 @@
 import { ApiError, toApiError, API_FALLBACK_MESSAGE } from '~/utils/api-error'
+import { justOpened, track } from '~/utils/busy'
 
 interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -18,8 +19,14 @@ function xsrfToken(): string {
  * amplop {data, meta} dibongkar, error dilempar sebagai ApiError.
  */
 export function useApi() {
-  async function call<T = unknown>(path: string, opts: Options = {}): Promise<T> {
+  /** Simpan, hapus, dan sejenisnya ikut dihitung supaya layar "Memproses…" muncul bila lama. */
+  function call<T = unknown>(path: string, opts: Options = {}): Promise<T> {
     const method = opts.method ?? (opts.body ? 'POST' : 'GET')
+    if (method !== 'GET') return track('writes', send<T>(path, method, opts))
+    return justOpened() ? track('reads', send<T>(path, method, opts)) : send<T>(path, method, opts)
+  }
+
+  async function send<T>(path: string, method: NonNullable<Options['method']>, opts: Options): Promise<T> {
     if (method !== 'GET' && !csrfReady) {
       await fetch('/sanctum/csrf-cookie', { credentials: 'same-origin' })
       csrfReady = true

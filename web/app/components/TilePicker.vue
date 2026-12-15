@@ -37,7 +37,7 @@ function remove(i: number): void {
       </p>
       <button
         v-if="tiles.length"
-        class="text-sm underline"
+        class="btn btn-xs btn-line"
         @click="tiles = []"
       >
         Kosongkan

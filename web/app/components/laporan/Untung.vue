@@ -23,13 +23,11 @@ function plCsv(): void {
 
 <template>
   <KitErr :msg="error?.message" />
-  <p
+  <KitSkel
     v-if="!pl && !error"
-    role="status"
-    class="text-ink/70"
-  >
-    Memuat laporan…
-  </p>
+    kind="page"
+    label="Memuat laporan"
+  />
   <div
     v-if="pl"
     class="space-y-4"

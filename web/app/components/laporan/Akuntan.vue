@@ -92,7 +92,11 @@ async function saveAccount(): Promise<void> {
           class="field !w-auto !py-1.5"
         >
       </div>
-      <template v-if="bs">
+      <KitSkel
+        v-if="!bs"
+        :count="6"
+      />
+      <template v-else>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <KitPanel
             title="Aset"
@@ -274,7 +278,11 @@ async function saveAccount(): Promise<void> {
           </option>
         </select>
       </template>
-      <template v-if="ledger">
+      <KitSkel
+        v-if="!ledger"
+        :count="6"
+      />
+      <template v-else>
         <KitRow
           :k="`Saldo awal ${ledger.from}`"
           :v="rupiah(ledger.opening)"
@@ -365,7 +373,7 @@ async function saveAccount(): Promise<void> {
             > (sistem)</span></span>
             <span class="flex gap-3"><span class="num">{{ rupiah(a.balance ?? 0) }}</span><button
               type="button"
-              class="underline"
+              class="btn btn-xs btn-line"
               @click="edit = { ...a }"
             >Ubah</button></span>
           </div>

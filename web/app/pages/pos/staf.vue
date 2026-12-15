@@ -18,6 +18,7 @@ const msg = ref('')
 
 const list = ref<StaffRow[]>([])
 const shifts = ref<ShiftRow[] | null>(null)
+const loaded = ref(false)
 const edit = ref<Edit | null>(null)
 
 async function act(fn: () => Promise<unknown>, ok = ''): Promise<boolean> {
@@ -39,6 +40,7 @@ async function load(): Promise<void> {
     list.value = await get<StaffRow[]>('/pos/staff')
     shifts.value = await get<ShiftRow[]>('/pos/shifts')
   })
+  loaded.value = true
 }
 onMounted(load)
 
@@ -80,7 +82,14 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
       :msg="msg"
       ok
     />
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+    <KitSkel
+      v-if="!loaded"
+      kind="page"
+    />
+    <div
+      v-else
+      class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start"
+    >
       <KitPanel title="Akun staf">
         <template #right>
           <button
@@ -115,7 +124,7 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
               <span class="block text-xs text-ink/60">{{ ROLE_LABEL[s.role] }}{{ s.username ? `, ${s.username}` : '' }}{{ s.phone ? `, ${s.phone}` : '' }}</span></span>
             <button
               type="button"
-              class="text-sm underline"
+              class="btn btn-xs btn-line"
               @click="openEdit(s)"
             >
               Ubah

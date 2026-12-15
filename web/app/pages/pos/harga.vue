@@ -587,4 +587,8 @@ function toggle<T>(list: T[], x: T): T[] {
       </KitPanel>
     </div>
   </div>
+  <KitSkel
+    v-else
+    kind="page"
+  />
 </template>

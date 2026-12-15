@@ -102,7 +102,14 @@ async function register(): Promise<void> {
         </button>
       </div>
     </div>
-    <div class="bg-white rounded-2xl overflow-x-auto">
+    <KitSkel
+      v-if="!loaded"
+      :count="8"
+    />
+    <div
+      v-else
+      class="bg-white rounded-2xl overflow-x-auto"
+    >
       <table class="w-full text-sm">
         <thead>
           <tr class="text-left text-ink/60">

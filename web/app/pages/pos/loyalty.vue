@@ -109,7 +109,7 @@ const digits = (v: string) => v.replace(/\D/g, '')
                 <span><b>{{ r.name }}</b><span class="block text-xs">{{ r.points }} poin, nilai {{ rupiah(valueOf(r)) }}, kembali ke tamu {{ back(r) }}% dari belanja</span></span>
               </span>
               <button
-                class="underline"
+                class="btn btn-xs btn-line"
                 @click="edit = { ...r, product_id: r.product_id || '', value: r.value || '' }"
               >
                 Ubah

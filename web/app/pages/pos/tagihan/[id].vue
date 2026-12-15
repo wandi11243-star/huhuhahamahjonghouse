@@ -501,7 +501,7 @@ const print = (): void => {
       <button
         v-if="money && bill.status === 'paid'"
         type="button"
-        class="mt-6 text-sm underline print:hidden"
+        class="btn btn-sm btn-danger mt-6 print:hidden"
         @click="voidPaid"
       >
         Batalkan tagihan lunas ini
@@ -708,7 +708,7 @@ const print = (): void => {
               /> {{ left < 0 ? `Lewat ${durasi(-left)}` : `Sisa ${durasi(left)}` }}</span>
               <button
                 type="button"
-                class="underline"
+                class="btn btn-xs btn-line"
                 @click="modal = 'extend'"
               >
                 Tambah waktu
@@ -965,7 +965,7 @@ const print = (): void => {
             <button
               v-if="money"
               type="button"
-              class="w-full text-sm underline"
+              class="btn btn-sm btn-danger w-full"
               @click="modal = 'void'"
             >
               Batalkan tagihan
@@ -1427,4 +1427,8 @@ const print = (): void => {
       @cancel="supPrompt.cancel"
     />
   </section>
+  <KitSkel
+    v-else
+    kind="page"
+  />
 </template>

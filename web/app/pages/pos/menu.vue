@@ -33,6 +33,7 @@ const products = ref<Product[]>([])
 const categories = ref<Category[]>([])
 const partners = ref<{ id: number, name: string }[]>([])
 const buys = ref<Purchase[]>([])
+const loaded = ref(false)
 const tab = ref<'kita' | 'tetangga' | 'belanja'>('kita')
 const err = ref('')
 const busy = ref(false)
@@ -52,6 +53,10 @@ async function load(): Promise<void> {
   categories.value = m.categories
   partners.value = p.partners
   buys.value = b
+  if (!loaded.value && !m.products.some(x => !x.partner_id) && m.products.length) {
+    tab.value = 'tetangga'
+  }
+  loaded.value = true
 }
 onMounted(load)
 
@@ -149,8 +154,12 @@ function addGroup(): void {
       :items="([['kita', 'Minuman kita'], ['tetangga', 'Makanan tetangga'], ['belanja', 'Riwayat belanja']] as const)"
     />
 
+    <KitSkel
+      v-if="!loaded"
+      :count="6"
+    />
     <div
-      v-if="tab === 'kita'"
+      v-if="loaded && tab === 'kita'"
       class="bg-white rounded-2xl overflow-x-auto"
     >
       <table class="w-full text-sm">
@@ -215,7 +224,7 @@ function addGroup(): void {
             </td>
             <td class="p-3 text-right whitespace-nowrap">
               <button
-                class="mr-3"
+                class="mr-1.5 align-middle"
                 @click="soldOut(p)"
               >
                 <KitPill
@@ -226,23 +235,23 @@ function addGroup(): void {
                 </KitPill>
                 <span
                   v-else
-                  class="underline"
+                  class="btn btn-xs btn-line"
                 >Tandai habis</span>
               </button>
               <button
-                class="underline mr-3"
+                class="btn btn-xs btn-line mr-1.5"
                 @click="openBuy(p.id)"
               >
                 Belanja
               </button>
               <button
-                class="underline mr-3"
+                class="btn btn-xs btn-line mr-1.5"
                 @click="openAdj(p)"
               >
                 Koreksi
               </button>
               <button
-                class="underline"
+                class="btn btn-xs btn-line"
                 @click="openEdit(p)"
               >
                 Ubah
@@ -254,7 +263,7 @@ function addGroup(): void {
     </div>
 
     <div
-      v-if="tab === 'tetangga'"
+      v-if="loaded && tab === 'tetangga'"
       class="bg-white rounded-2xl overflow-x-auto"
     >
       <table class="w-full text-sm">
@@ -294,7 +303,7 @@ function addGroup(): void {
             </td>
             <td class="p-3 text-right whitespace-nowrap">
               <button
-                class="mr-3"
+                class="mr-1.5 align-middle"
                 @click="soldOut(p)"
               >
                 <KitPill
@@ -305,11 +314,11 @@ function addGroup(): void {
                 </KitPill>
                 <span
                   v-else
-                  class="underline"
+                  class="btn btn-xs btn-line"
                 >Tandai habis</span>
               </button>
               <button
-                class="underline"
+                class="btn btn-xs btn-line"
                 @click="openEdit(p)"
               >
                 Ubah
@@ -324,7 +333,7 @@ function addGroup(): void {
     </div>
 
     <KitPanel
-      v-if="tab === 'belanja'"
+      v-if="loaded && tab === 'belanja'"
       title="50 belanja terakhir"
     >
       <ul class="text-sm">
@@ -641,7 +650,7 @@ function addGroup(): void {
             </div>
             <button
               type="button"
-              class="text-xs underline pl-3"
+              class="btn btn-xs btn-line ml-3"
               @click="g.choices.push({ name: '' })"
             >
               Tambah pilihan

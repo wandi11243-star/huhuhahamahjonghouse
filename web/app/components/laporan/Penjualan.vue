@@ -122,13 +122,11 @@ async function refreshReport(): Promise<void> {
     >
       {{ reportError.message }}
     </p>
-    <p
+    <KitSkel
       v-else-if="!r"
-      role="status"
-      class="mb-4 text-ink/60"
-    >
-      Memuat laporan…
-    </p>
+      kind="page"
+      label="Memuat laporan"
+    />
     <template v-if="r">
       <div class="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
         <KitSpot

@@ -26,7 +26,7 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
     </UButton>
     <button
       v-if="canGuest"
-      class="text-sm underline"
+      class="btn btn-sm btn-ghost"
       @click="$emit('guest', s.seat)"
     >
       Isi tamu

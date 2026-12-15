@@ -23,7 +23,7 @@ const { data, error } = usePoll<Card>(`/public/player/${encodeURIComponent(Strin
     </div>
     <NuxtLink
       to="/ranking"
-      class="mt-6 block text-center text-sm underline"
+      class="btn btn-ghost mt-6 w-full"
     >
       Lihat ranking
     </NuxtLink>

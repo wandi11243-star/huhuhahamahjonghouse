@@ -466,7 +466,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
               </div>
               <button
                 v-if="canCancel(h)"
-                class="mt-2 text-sm text-tile/85 underline"
+                class="btn btn-sm btn-ghost mt-3"
                 @click="cancelHand(h)"
               >
                 Batalkan hand ini

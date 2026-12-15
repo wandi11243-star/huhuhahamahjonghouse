@@ -109,6 +109,15 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
   .btn-gold { background: var(--color-gold); color: var(--color-ink); box-shadow: 0 3px 0 var(--color-gold-deep); }
   .tile-flat { background: var(--color-tile); border-radius: 14px; box-shadow: 0 3px 0 var(--color-line); }
   .btn-red { background: #4a1e19; color: #fff; box-shadow: 0 3px 0 #2a1512; }
+  /* Tombol kecil untuk aksi di baris tabel dan daftar (pengganti teks bergaris bawah). */
+  .btn-sm { padding: 6px 12px; min-height: 36px; font-size: 0.875rem; border-radius: 10px; gap: 6px; }
+  .btn-xs { padding: 4px 10px; min-height: 30px; font-size: 0.8125rem; border-radius: 8px; gap: 4px; }
+  .btn-line { background: #fff; color: var(--color-ink); box-shadow: inset 0 0 0 1.5px var(--color-line), 0 2px 0 var(--color-line); }
+  .btn-line:hover:not(:disabled) { background: #fdf6ec; }
+  .btn-danger { background: #fff; color: #b42318; box-shadow: inset 0 0 0 1.5px #f1c3be, 0 2px 0 #f1c3be; }
+  .btn-danger:hover:not(:disabled) { background: #fff4f2; }
+  .btn-ghost { background: rgb(255 255 255 / 0.12); color: inherit; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.3); }
+  .btn-ghost:hover:not(:disabled) { background: rgb(255 255 255 / 0.2); }
   .tile-press { transition: transform 0.08s, box-shadow 0.08s; }
   .tile-press:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 var(--color-cinnabar), 0 4px 8px rgb(0 0 0 / .25); }
   select.field {

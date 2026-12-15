@@ -23,13 +23,11 @@ const closing = computed(() => (cf.value?.opening ?? 0) + flow.value.in - flow.v
 
 <template>
   <KitErr :msg="error?.message" />
-  <p
+  <KitSkel
     v-if="!cf && !error"
-    role="status"
-    class="text-ink/70"
-  >
-    Memuat laporan…
-  </p>
+    kind="page"
+    label="Memuat laporan"
+  />
   <div
     v-if="cf"
     class="space-y-4"
