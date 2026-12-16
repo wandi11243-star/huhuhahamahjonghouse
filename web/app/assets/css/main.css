@@ -107,6 +107,12 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
   .btn-main:active:not(:disabled) { box-shadow: 0 1px 0 var(--color-cinnabar-deep); }
   .btn-soft { background: #f3e6d3; color: var(--color-ink); }
   .btn-gold { background: var(--color-gold); color: var(--color-ink); box-shadow: 0 3px 0 var(--color-gold-deep); }
+  /* Kotak isi di halaman pemain: hijau tua dengan garis merah di kiri, seperti aksen merah di kasir. */
+  .panel {
+    border-radius: 1rem;
+    background: var(--color-felt-deep);
+    box-shadow: inset 4px 0 0 var(--color-cinnabar), 0 6px 14px rgb(0 0 0 / .18);
+  }
   .tile-flat { background: var(--color-tile); border-radius: 14px; box-shadow: 0 3px 0 var(--color-line); }
   .btn-red { background: #4a1e19; color: #fff; box-shadow: 0 3px 0 #2a1512; }
   /* Tombol kecil untuk aksi di baris tabel dan daftar (pengganti teks bergaris bawah). */

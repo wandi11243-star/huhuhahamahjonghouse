@@ -8,7 +8,7 @@ const LINKS = [
 </script>
 
 <template>
-  <ul class="divide-y divide-tile/15 rounded-2xl bg-felt-deep">
+  <ul class="divide-y divide-tile/15 panel">
     <li
       v-for="l in LINKS"
       :key="l.to"

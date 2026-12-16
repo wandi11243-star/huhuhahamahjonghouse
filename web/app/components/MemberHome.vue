@@ -52,7 +52,7 @@ async function logout(): Promise<void> {
       />
       <div
         v-if="picking"
-        class="mt-4 rounded-2xl bg-felt-deep p-3"
+        class="mt-4 panel p-3"
       >
         <p class="mb-3 text-sm font-semibold">
           Pilih ubin kamu
