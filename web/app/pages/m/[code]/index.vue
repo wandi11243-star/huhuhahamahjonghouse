@@ -147,20 +147,27 @@ const showSummary = (): void => {
   }
 }
 const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id && Date.now() - parseServerTime(h.occurred_at) < 10 * 60000
+const { logo } = useVenue()
 </script>
 
 <template>
   <div class="min-h-screen bg-festive text-tile">
     <div class="mx-auto max-w-5xl px-4 pb-40 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
       <div v-if="data">
-        <header class="flex items-center justify-between gap-3">
-          <div>
-            <h1 class="font-display text-xl font-extrabold leading-none">
-              Huhu Haha
-            </h1><p class="text-xs text-tile/70">
-              {{ data.venue }}
-            </p>
-          </div>
+        <header class="-mx-4 -mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b-4 border-cinnabar bg-felt-deep/95 px-4 py-2 lg:mx-0 lg:mt-0 lg:rounded-2xl">
+          <NuxtLink
+            to="/"
+            class="flex min-w-0 items-center gap-2"
+          >
+            <img
+              :src="logo"
+              :alt="data.venue"
+              class="h-11 w-auto shrink-0"
+            >
+            <span class="hidden font-display text-sm font-extrabold leading-tight min-[420px]:block">{{ data.venue }}</span>
+          </NuxtLink>
+          <span class="flex-1" />
+          <ZoomButtons />
           <NuxtLink
             v-if="data.me"
             to="/"
@@ -208,7 +215,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
 
         <div
           v-if="!data.running && (!g || data.self_start?.allowed)"
-          class="mt-4 rounded-2xl bg-felt-deep p-4"
+          class="mt-4 panel p-4"
         >
           <p class="font-semibold">
             Meja ini belum dibuka.
@@ -340,7 +347,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
 
         <div
           v-if="!g && data.running"
-          class="mt-4 rounded-2xl bg-felt-deep p-4"
+          class="mt-4 panel p-4"
         >
           <p class="font-semibold">
             Meja sudah dibuka. Belum ada yang duduk.
@@ -372,7 +379,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
           <NuxtLink
             v-if="!data.orders_held"
             :to="`/m/${code}/pesan`"
-            class="flex flex-col items-center gap-1 rounded-2xl bg-felt-deep py-3 text-xs font-semibold"
+            class="flex flex-col items-center gap-1 panel py-3 text-xs font-semibold"
           >
             <UIcon
               name="i-lucide-utensils-crossed"
@@ -381,7 +388,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
           </NuxtLink>
           <NuxtLink
             :to="`/m/${code}/pesan?tab=tagihan`"
-            class="flex flex-col items-center gap-1 rounded-2xl bg-felt-deep py-3 text-xs font-semibold"
+            class="flex flex-col items-center gap-1 panel py-3 text-xs font-semibold"
           >
             <UIcon
               name="i-lucide-receipt-text"
@@ -389,7 +396,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
             /> Tagihan
           </NuxtLink>
           <button
-            class="flex flex-col items-center gap-1 rounded-2xl bg-felt-deep py-3 text-xs font-semibold"
+            class="flex flex-col items-center gap-1 panel py-3 text-xs font-semibold"
             @click="callStaff"
           >
             <UIcon
@@ -398,7 +405,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
             /> {{ staffCalled ? 'Dipanggil' : 'Panggil staf' }}
           </button>
           <button
-            class="flex flex-col items-center gap-1 rounded-2xl bg-felt-deep py-3 text-xs font-semibold"
+            class="flex flex-col items-center gap-1 panel py-3 text-xs font-semibold"
             @click="sheet = { kind: 'more' }"
           >
             <UIcon
@@ -447,7 +454,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
             <li
               v-for="h in g.hands.slice(0, 30)"
               :key="h.id"
-              class="rounded-2xl bg-felt-deep p-3"
+              class="panel p-3"
             >
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
@@ -530,7 +537,7 @@ const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id
 
         <section
           v-if="g && g.seats.some(s => s.guest)"
-          class="mt-6 rounded-2xl bg-felt-deep p-4"
+          class="mt-6 panel p-4"
         >
           <h3 class="flex items-center gap-2 font-bold">
             <UIcon name="i-lucide-user-plus" /> Ajak teman jadi member

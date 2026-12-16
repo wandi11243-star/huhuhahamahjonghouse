@@ -103,7 +103,7 @@ async function redeem(r: Reward): Promise<void> {
     </section>
 
     <div class="mt-7 grid grid-cols-2 gap-2">
-      <div class="col-span-2 rounded-2xl bg-felt-deep p-3">
+      <div class="col-span-2 panel p-3">
         <p class="text-xs text-tile/80">
           Saldo deposit
         </p>
@@ -111,7 +111,7 @@ async function redeem(r: Reward): Promise<void> {
           {{ rupiah(w.balance) }}
         </p>
       </div>
-      <div class="rounded-2xl bg-felt-deep p-3">
+      <div class="panel p-3">
         <p class="text-xs text-tile/80">
           Jam main
         </p>
@@ -119,7 +119,7 @@ async function redeem(r: Reward): Promise<void> {
           {{ durasi(w.hours) }}
         </p>
       </div>
-      <div class="rounded-2xl bg-felt-deep p-3">
+      <div class="panel p-3">
         <p class="text-xs text-tile/80">
           Poin
         </p>
@@ -158,7 +158,7 @@ async function redeem(r: Reward): Promise<void> {
       </ul>
     </section>
 
-    <section class="mt-4 rounded-2xl bg-felt-deep p-4">
+    <section class="mt-4 panel p-4">
       <p class="text-sm">
         Belanja terakhir <b class="num">{{ rupiah(w.tier.spend) }}</b>
       </p>
@@ -253,7 +253,7 @@ async function redeem(r: Reward): Promise<void> {
         <li
           v-for="p in w.packs"
           :key="p.id"
-          class="rounded-2xl bg-felt-deep p-3"
+          class="panel p-3"
         >
           <b class="block">{{ p.name }}</b><span class="num text-lg font-extrabold">{{ rupiah(p.price) }}</span><span
             v-if="p.bonus_points > 0"
