@@ -40,6 +40,30 @@ it('lets only the owner manage staff and keeps names unique and the owner active
     $this->postJson('/api/v1/staff/login', ['username' => 'rani', 'password' => 'rahasia-rani'])->assertStatus(401);
 });
 
+it('allows several owners, but an owner cannot demote or switch off their own account', function (): void {
+    $owner = financeStaff('owner', 'Bu Owner');
+    financeActAs($owner);
+    $this->postJson('/api/v1/pos/staff', ['name' => 'Pak Dua', 'username' => 'pakdua', 'password' => 'rahasia-dua', 'role' => 'owner'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/staff', ['name' => 'Pak Dua', 'username' => 'pakdua', 'password' => 'rahasia-dua', 'role' => 'owner', 'pin' => '246810'])->assertOk();
+    $dua = DB::table('staff')->where('username', 'pakdua')->first();
+    expect($dua->role)->toBe('owner')->and((bool) $dua->supervisor)->toBeTrue();
+
+    $this->postJson('/api/v1/pos/staff', ['id' => $owner->id, 'role' => 'kasir'])->assertStatus(409);
+    $this->postJson('/api/v1/pos/staff', ['name' => 'Sinta', 'username' => 'sinta', 'password' => 'rahasia-sinta', 'role' => 'kasir'])->assertOk();
+    $sinta = (int) DB::table('staff')->where('username', 'sinta')->value('id');
+    $this->postJson('/api/v1/pos/staff', ['id' => $sinta, 'role' => 'owner'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/staff', ['id' => $sinta, 'role' => 'owner', 'pin' => '135790'])->assertOk();
+    expect(DB::table('staff')->where('id', $sinta)->value('role'))->toBe('owner');
+
+    $this->postJson('/api/v1/staff/logout');
+    $this->postJson('/api/v1/staff/login', ['username' => 'pakdua', 'password' => 'rahasia-dua'])->assertOk();
+    $this->postJson('/api/v1/pos/staff', ['id' => $sinta, 'role' => 'kasir', 'supervisor' => false])->assertOk();
+    $this->postJson('/api/v1/pos/staff', ['id' => $owner->id, 'active' => false])->assertOk();
+    expect(DB::table('staff')->where('id', $sinta)->value('role'))->toBe('kasir')
+        ->and((bool) DB::table('staff')->where('id', $owner->id)->value('active'))->toBeFalse();
+    $this->postJson('/api/v1/pos/staff', ['id' => $dua->id, 'active' => false])->assertStatus(409);
+});
+
 it('assigns and replaces nfc tags, resets a member pin which ends their session, and lets only the owner block', function (): void {
     $m = financeMember('Gita');
     memberLogin($m);
