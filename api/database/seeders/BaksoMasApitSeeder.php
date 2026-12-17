@@ -30,18 +30,19 @@ class BaksoMasApitSeeder extends Seeder
         $jumbo = ['name' => 'Mie', 'required' => 1, 'multi' => 0, 'choices' => [['name' => 'Tanpa mie'], ['name' => 'Pakai mie', 'price' => 5000]]];
         $tahu = ['name' => 'Isi', 'required' => 1, 'multi' => 0, 'choices' => [['name' => 'Original'], ['name' => 'Ayam', 'price' => 2000], ['name' => 'Bakso', 'price' => 2000]]];
 
+        // Harga naik Rp1.000 per 17 Desember 2026.
         // [nama, kategori, harga dasar, deskripsi, ikon, urutan, opsi]
         $menu = [
-            ['Bakso tok', 'Bakso', 13000, 'Kuah bakso tanpa mie.', 'bakso', 1, [$isi]],
-            ['Mie bakso', 'Bakso', 13000, 'Bakso dengan mie.', 'bakso', 2, [$isi]],
-            ['Bakso jumbo', 'Bakso', 30000, 'Satu bakso besar.', 'bakso', 3, [$jumbo]],
-            ['Mie ayam', 'Mie ayam', 15000, 'Bisa ditambah bakso.', 'bakso', 1, [$mieAyam]],
-            ['Pangsit bakso', 'Pangsit', 14000, '', 'bakso', 1, [$isi]],
-            ['Pangsit ayam', 'Pangsit', 14000, '', 'bakso', 2, []],
-            ['Tahu isi', 'Tahu isi', 3000, 'Harga per buah.', 'camilan', 1, [$tahu]],
-            ['Miso', 'Miso & soto', 13000, '', 'bakso', 1, []],
-            ['Soto', 'Miso & soto', 13000, '', 'bakso', 2, []],
-            ['Tetelan daging', 'Miso & soto', 7000, 'Tambahan tetelan.', 'bakso', 3, []],
+            ['Bakso tok', 'Bakso', 14000, 'Kuah bakso tanpa mie.', 'bakso', 1, [$isi]],
+            ['Mie bakso', 'Bakso', 14000, 'Bakso dengan mie.', 'bakso', 2, [$isi]],
+            ['Bakso jumbo', 'Bakso', 31000, 'Satu bakso besar.', 'bakso', 3, [$jumbo]],
+            ['Mie ayam', 'Mie ayam', 16000, 'Bisa ditambah bakso.', 'bakso', 1, [$mieAyam]],
+            ['Pangsit bakso', 'Pangsit', 15000, '', 'bakso', 1, [$isi]],
+            ['Pangsit ayam', 'Pangsit', 15000, '', 'bakso', 2, []],
+            ['Tahu isi', 'Tahu isi', 4000, 'Harga per buah.', 'camilan', 1, [$tahu]],
+            ['Miso', 'Miso & soto', 14000, '', 'bakso', 1, []],
+            ['Soto', 'Miso & soto', 14000, '', 'bakso', 2, []],
+            ['Tetelan daging', 'Miso & soto', 8000, 'Tambahan tetelan.', 'bakso', 3, []],
         ];
 
         DB::transaction(function () use ($menu): void {
