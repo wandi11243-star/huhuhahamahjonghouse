@@ -258,7 +258,7 @@ it('loads the Bakso Mas Apit food menu with variant prices and hides the old sam
     $this->postJson("/api/v1/pos/bills/{$bill}/items", ['product_id' => $mieAyam, 'qty' => 1, 'options' => ['Pilihan' => ['Bakso komplit']]])->assertOk();
 
     $item = DB::table('bill_items')->where('bill_id', $bill)->where('product_id', $mieAyam)->first();
-    expect((int) $item->price)->toBe(23000)->and($item->station)->toBe('tetangga')->and($item->options)->toBe('Bakso komplit');
+    expect((int) $item->price)->toBe(24000)->and($item->station)->toBe('tetangga')->and($item->options)->toBe('Bakso komplit');
 });
 
 it('loads the Bakso Mas Apit menu once through the migration without overwriting owner edits', function (): void {
@@ -272,6 +272,23 @@ it('loads the Bakso Mas Apit menu once through the migration without overwriting
     DB::table('products')->where('partner_id', $partner)->where('name', 'Miso')->update(['price' => 15000]);
     $migration->up();
     expect((int) DB::table('products')->where('partner_id', $partner)->where('name', 'Miso')->value('price'))->toBe(15000);
+});
+
+it('raises every Bakso Mas Apit base price by Rp1.000 once, inactive items too, and leaves other menus alone', function (): void {
+    $raise = require database_path('migrations/2026_12_17_000010_raise_bakso_mas_apit_prices.php');
+    financeStaff('owner', 'Bos');
+    $partner = (int) DB::table('partners')->where('name', 'Bakso Mas Apit')->value('id');
+    $tok = DB::table('products')->insertGetId(['name' => 'Bakso tok', 'category' => 'Bakso', 'price' => 13000, 'cost' => 0, 'partner_id' => $partner, 'station' => 'tetangga', 'active' => true]);
+    $urat = (int) DB::table('products')->where('partner_id', $partner)->where('name', 'Bakso urat')->value('id');
+    DB::table('products')->where('id', $urat)->update(['price' => 20000, 'active' => false]);
+    $other = (int) DB::table('products')->where('partner_id', '!=', $partner)->orWhereNull('partner_id')->value('id');
+    $otherPrice = (int) DB::table('products')->where('id', $other)->value('price');
+
+    $raise->up();
+
+    expect((int) DB::table('products')->where('id', $tok)->value('price'))->toBe(14000)
+        ->and((int) DB::table('products')->where('id', $urat)->value('price'))->toBe(21000)
+        ->and((int) DB::table('products')->where('id', $other)->value('price'))->toBe($otherPrice);
 });
 
 it('keeps only the Bakso Mas Apit menu and hides what history still needs', function (): void {
