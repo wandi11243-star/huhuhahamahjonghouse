@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
 
 /**
  * Akun staf: daftar, tambah, ubah peran, ganti password dan PIN, nonaktifkan. Mengganti password atau PIN otomatis mengeluarkan sesi lama.
+ * Pemilik boleh lebih dari satu. Akun yang sedang dipakai tidak bisa menurunkan perannya sendiri atau menonaktifkan dirinya,
+ * jadi selalu ada minimal satu pemilik aktif.
  */
 class StaffAdmin
 {
@@ -47,15 +49,18 @@ class StaffAdmin
                 $this->assertNameFree($name, (int) $cur->id);
                 $username = $x['username'] ?? $cur->username;
                 $this->assertUsernameFree($username, (int) $cur->id);
-                $isOwner = $cur->role === 'owner';
-                if (! $isOwner && ! $cur->supervisor && ($x['supervisor'] ?? false) && ($pin === null || $pin === '')) {
-                    throw new DomainFail('Supervisor perlu PIN 6 angka untuk menyetujui.', 422, 'validasi');
+                $role = $x['role'] ?? $cur->role;
+                $isOwner = $role === 'owner';
+                if ($cur->role === 'owner' && ! $isOwner && (int) $cur->id === $actingId) {
+                    throw DomainFail::conflict('Akun yang sedang dipakai tidak bisa melepas peran pemilik. Minta pemilik lain yang mengubahnya.');
                 }
-                if ($isOwner && ($x['active'] ?? true) === false) {
-                    throw DomainFail::conflict('Akun pemilik tidak bisa dinonaktifkan.');
+                $hadPin = $cur->role === 'owner' || (bool) $cur->supervisor;
+                $wantsPin = $isOwner || ($x['supervisor'] ?? false);
+                if ($wantsPin && ! $hadPin && ($pin === null || $pin === '')) {
+                    throw new DomainFail(($isOwner ? 'Pemilik' : 'Supervisor').' perlu PIN 6 angka untuk menyetujui.', 422, 'validasi');
                 }
                 DB::table('staff')->where('id', $cur->id)->update([
-                    'name' => $name, 'username' => $username, 'role' => $isOwner ? 'owner' : ($x['role'] ?? $cur->role), 'phone' => isset($x['phone']) && $x['phone'] !== '' ? Phone::normalize($x['phone']) : ($x['phone'] ?? $cur->phone),
+                    'name' => $name, 'username' => $username, 'role' => $role, 'phone' => isset($x['phone']) && $x['phone'] !== '' ? Phone::normalize($x['phone']) : ($x['phone'] ?? $cur->phone),
                     'supervisor' => $isOwner ? true : ($x['supervisor'] ?? (bool) $cur->supervisor), 'active' => ($x['active'] ?? true) !== false,
                 ]);
                 if ($pin !== null && $pin !== '') {
@@ -76,14 +81,16 @@ class StaffAdmin
                 throw new DomainFail('Isi username dan password.', 422, 'validasi');
             }
             $hasPin = $pin !== null && $pin !== '';
-            if (! $hasPin && ($x['supervisor'] ?? false)) {
-                throw new DomainFail('Supervisor perlu PIN 6 angka untuk menyetujui.', 422, 'validasi');
+            $role = in_array($x['role'] ?? '', ['owner', 'kasir', 'floor'], true) ? $x['role'] : 'kasir';
+            $isOwner = $role === 'owner';
+            if (! $hasPin && ($isOwner || ($x['supervisor'] ?? false))) {
+                throw new DomainFail(($isOwner ? 'Pemilik' : 'Supervisor').' perlu PIN 6 angka untuk menyetujui.', 422, 'validasi');
             }
             $this->assertNameFree($name, 0);
             $this->assertUsernameFree($x['username'], 0);
             DB::table('staff')->insert([
-                'name' => $name, 'username' => $x['username'], 'role' => in_array($x['role'] ?? '', ['kasir', 'floor'], true) ? $x['role'] : 'kasir',
-                'phone' => ! empty($x['phone']) ? Phone::normalize($x['phone']) : '', 'supervisor' => (bool) ($x['supervisor'] ?? false),
+                'name' => $name, 'username' => $x['username'], 'role' => $role,
+                'phone' => ! empty($x['phone']) ? Phone::normalize($x['phone']) : '', 'supervisor' => $isOwner || (bool) ($x['supervisor'] ?? false),
                 // Tanpa PIN: isi acak, jadi tidak ada PIN yang cocok.
                 'pin_hash' => $this->hasher->make($hasPin ? $pin : Str::random(40)), 'password_hash' => $this->hasher->make($password), 'created_at' => now(),
             ]);
