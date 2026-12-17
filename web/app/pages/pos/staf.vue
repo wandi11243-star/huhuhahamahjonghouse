@@ -245,15 +245,14 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
         <div
           v-else
           class="grid grid-cols-1 sm:grid-cols-3 gap-2"
-          role="radiogroup"
+          role="group"
           aria-label="Peran"
         >
           <button
             v-for="r in ROLES"
             :key="r"
             type="button"
-            role="radio"
-            :aria-checked="edit.role === r"
+            :aria-pressed="edit.role === r"
             class="rounded-xl p-3 text-left border-2"
             :class="edit.role === r ? (r === 'owner' ? 'border-cinnabar bg-cinnabar text-white' : 'border-felt bg-felt text-tile') : 'border-pos'"
             @click="edit.role = r"
