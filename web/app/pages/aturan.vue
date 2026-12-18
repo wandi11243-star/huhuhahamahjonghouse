@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// wide: halaman bacaan, memakai seluruh lebar di dalam layout pemain.
-definePageMeta({ layout: 'player', wide: true })
+/** Aturan main sekarang satu halaman dengan kalkulator (tab Aturan). Tautan dan QR lama tetap sampai ke sana. */
+definePageMeta({
+  middleware: [to => navigateTo({ path: '/hitung', query: { ...to.query, tab: 'aturan' } }, { replace: true })],
+})
 </script>
 
 <template>
-  <RuleGuide />
+  <div />
 </template>

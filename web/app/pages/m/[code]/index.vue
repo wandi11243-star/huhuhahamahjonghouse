@@ -199,7 +199,7 @@ const { logo } = useVenue()
           </div>
           <NuxtLink
             v-if="g"
-            :to="`/aturan?r=${g.ruleset}`"
+            :to="`/hitung?tab=aturan&r=${g.ruleset}`"
             class="flex items-center gap-1 rounded-full bg-felt-deep px-3 py-1.5 text-xs font-semibold"
           >
             <UIcon name="i-lucide-book-open" /> {{ g.rule.short }}
@@ -631,7 +631,7 @@ const { logo } = useVenue()
       <ul class="divide-y divide-pos">
         <li>
           <NuxtLink
-            :to="`/aturan?r=${g?.ruleset || ''}`"
+            :to="`/hitung?tab=aturan&r=${g?.ruleset || ''}`"
             class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
           >
             <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-book-open" /></span><span class="flex-1">Aturan main</span>
