@@ -41,6 +41,54 @@ const EX: Record<number, string[][]> = {
   29: [x('jk', 4)],
   30: [['f1']], 31: [['f2']], 32: [['f5', 'f6', 'f7', 'f8']], 33: [['f1', 'f2', 'f3', 'f4']], 34: [['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8']],
 }
+// Contoh tangan untuk kombinasi HK New 18. Kombinasi yang berupa kondisi menang (tarik sendiri, ganti kong, dan sejenisnya) tidak diberi contoh.
+const HK_EX: Record<number, string[][]> = {
+  101: [['m1', 'm2', 'm3'], ['m4', 'm5', 'm6'], ['p2', 'p3', 'p4'], ['s6', 's7', 's8'], ['p9', 'p9']],
+  102: [x('m2', 3), x('p5', 3), x('s7', 3), x('dr', 3), ['s3', 's3']],
+  103: [['p1', 'p2', 'p3'], ['p5', 'p6', 'p7'], x('p9', 3), x('dr', 3), ['we', 'we']],
+  104: [['s1', 's2', 's3'], ['s4', 's5', 's6'], ['s2', 's3', 's4'], x('s8', 3), ['s9', 's9']],
+  105: [['m1', 'm1'], ['m9', 'm9'], ['p1', 'p1'], ['s9', 's9'], ['we', 'we'], ['dr', 'dr'], ['dw', 'dw']],
+  106: [x('dr', 3), x('dg', 3), ['m1', 'm2', 'm3'], ['p4', 'p5', 'p6'], ['dw', 'dw']],
+  107: [x('dr', 3), x('dg', 3), x('dw', 3), ['s2', 's3', 's4'], ['p5', 'p5']],
+  108: [x('we', 3), x('ws', 3), x('ww', 3), ['m4', 'm5', 'm6'], ['wn', 'wn']],
+  109: [['m2', 'm2'], ['m5', 'm5'], ['p3', 'p3'], ['p8', 'p8'], ['s4', 's4'], ['s6', 's6'], ['dg', 'dg']],
+  110: [['s2', 's3', 's4'], x('s6', 3), x('s8', 3), x('dg', 3), ['s2', 's2']],
+  111: [x('dg', 3), x('s1', 3), x('s5', 3), x('s9', 3), ['s7', 's7']],
+  112: [x('dr', 3), x('m2', 3), x('m6', 3), x('m8', 3), ['m4', 'm4']],
+  113: [x('dw', 3), x('p1', 3), x('p4', 3), x('p7', 3), ['p9', 'p9']],
+  114: [x('we', 3), x('ws', 3), x('dr', 3), x('dg', 3), ['wn', 'wn']],
+  115: [x('m1', 3), x('m9', 3), x('p1', 3), x('s9', 3), ['p9', 'p9']],
+  116: [['m1', 'm1', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm9', 'm9'], ['m5']],
+  117: [x('we', 3), x('ws', 3), x('ww', 3), x('wn', 3), ['p2', 'p2']],
+  118: [x('m3', 4), x('p6', 4), x('s8', 4), x('dr', 4), ['we', 'we']],
+  119: [['m1', 'm9', 'p1', 'p9', 's1', 's9'], ['we', 'ws', 'ww', 'wn'], ['dr', 'dg', 'dw'], ['dr']],
+  120: [['m2', 'm3', 'm4'], ['m5', 'm6', 'm7'], ['p3', 'p4', 'p5'], x('s6', 3), ['s8', 's8']],
+  121: [['m1', 'm2', 'm3'], ['m7', 'm8', 'm9'], ['s2', 's3', 's4'], x('s6', 3), ['m5', 'm5']],
+  122: [['m1', 'm2', 'm3'], ['p4', 'p5', 'p6'], ['s7', 's8', 's9'], x('we', 3), ['p5', 'p5']],
+  125: [['m1', 'm2', 'm3'], ['p4', 'p5', 'p6'], ['s7', 's8', 's9'], x('we', 3), ['dr', 'dr']],
+  126: [['p3', 'p4', 'p5'], ['p3', 'p4', 'p5'], ['m6', 'm7', 'm8'], x('s2', 3), ['dw', 'dw']],
+  127: [x('s5', 3), ['s5', 's6', 's7'], ['m2', 'm3', 'm4'], ['p7', 'p8', 'p9'], ['we', 'we']],
+  128: [['m1', 'm2', 'm3'], ['m7', 'm8', 'm9'], ['p4', 'p5', 'p6'], x('s5', 3), ['dg', 'dg']],
+  129: [x('p1', 3), x('p9', 3), ['m4', 'm5', 'm6'], ['s2', 's3', 's4'], ['wn', 'wn']],
+  132: [x('s4', 3), x('s5', 3), x('s6', 3), ['m1', 'm2', 'm3'], ['p8', 'p8']],
+  133: [['p1', 'p2', 'p3'], ['p4', 'p5', 'p6'], ['p7', 'p8', 'p9'], x('m5', 3), ['s2', 's2']],
+  134: [['m3', 'm4', 'm5'], ['p3', 'p4', 'p5'], ['s3', 's4', 's5'], x('dr', 3), ['we', 'we']],
+  135: [x('m7', 3), x('p7', 3), x('s7', 3), ['m2', 'm3', 'm4'], ['dw', 'dw']],
+  136: [x('m2', 3), x('m3', 3), x('m4', 3), x('m5', 3), ['s8', 's8']],
+  137: [['m2', 'm3', 'm4'], ['m2', 'm3', 'm4'], ['p6', 'p7', 'p8'], ['p6', 'p7', 'p8'], ['s5', 's5']],
+  138: [['m1', 'm2', 'm3'], ['p7', 'p8', 'p9'], x('s9', 3), x('dr', 3), ['we', 'we']],
+  139: [['m1', 'm2', 'm3'], ['p7', 'p8', 'p9'], x('s1', 3), x('m9', 3), ['p1', 'p1']],
+  141: [x('dr', 3)], 142: [x('dg', 3)], 143: [x('dw', 3)], 144: [x('ws', 3)], 145: [x('we', 3)],
+  147: [['f6']], 148: [['f2']], 149: [['f5', 'f6', 'f7', 'f8']], 150: [['f1', 'f2', 'f3', 'f4']],
+  151: [['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7']], 152: [['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8']],
+}
+const TARKAM_EX = [x('dr', 3), x('dg', 3), ['m2', 'm3', 'm4'], x('we', 3), ['dw', 'dw']]
+const HK_NOTE: Record<number, string> = {
+  144: 'Contoh untuk pemain di kursi Selatan.',
+  145: 'Contoh di putaran Timur.',
+  147: 'Contoh untuk pemain di kursi Selatan (Bunga 2).',
+  148: 'Contoh untuk pemain di kursi Selatan (Musim 2).',
+}
 const CTX: Record<number, HandContext> = {
   17: { selfDrawn: true, concealed: false }, 18: { concealed: true }, 1: { concealed: true }, 7: { concealed: true },
   14: { concealed: true }, 15: { concealed: true }, 19: { selfDrawn: true, concealed: true },
@@ -469,78 +517,120 @@ const back = (): void => {
                 >
                   Menggantikan {{ c.x.map(hkName).join(', ') }}
                 </p>
+                <div
+                  v-if="HK_EX[c.id]"
+                  class="mt-3"
+                >
+                  <TileRow
+                    :groups="HK_EX[c.id]"
+                    :size="30"
+                  />
+                  <p
+                    v-if="HK_NOTE[c.id]"
+                    class="mt-1 text-xs text-ink/60"
+                  >
+                    {{ HK_NOTE[c.id] }}
+                  </p>
+                </div>
               </article>
             </div>
           </section>
         </template>
-        <section
-          v-else-if="key === 'tarkam_letra'"
-          class="mt-8 grid gap-4 md:grid-cols-2"
-        >
-          <div class="rounded-3xl bg-felt p-5 text-tile">
-            <h2 class="text-2xl font-extrabold">
-              Siapa bayar berapa
+        <template v-else-if="key === 'tarkam_letra'">
+          <section class="mt-8 grid gap-4 md:grid-cols-2">
+            <div class="rounded-3xl bg-felt p-5 text-tile">
+              <h2 class="text-2xl font-extrabold">
+                Siapa bayar berapa
+              </h2>
+              <table class="mt-3 w-full text-sm">
+                <thead>
+                  <tr class="text-left text-tile/70">
+                    <th class="py-1">
+                      Kejadian
+                    </th><th>Pelaku</th><th>Tiap lawan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="border-t border-tile/15">
+                    <td class="py-2">
+                      Tarik sendiri
+                    </td><td class="font-bold">
+                      +3× poin
+                    </td><td>−1× poin</td>
+                  </tr>
+                  <tr class="border-t border-tile/15">
+                    <td class="py-2">
+                      Makan buangan
+                    </td><td class="font-bold">
+                      +4× poin
+                    </td><td>pembuang −2×, lainnya −1×</td>
+                  </tr>
+                  <tr class="border-t border-tile/15">
+                    <td class="py-2">
+                      Kong tertutup
+                    </td><td class="font-bold">
+                      +6
+                    </td><td>−2</td>
+                  </tr>
+                  <tr class="border-t border-tile/15">
+                    <td class="py-2">
+                      Kong terbuka
+                    </td><td class="font-bold">
+                      +3
+                    </td><td>−1</td>
+                  </tr>
+                  <tr class="border-t border-tile/15">
+                    <td class="py-2">
+                      Salah hu
+                    </td><td class="font-bold">
+                      −15
+                    </td><td>+5</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="rounded-3xl bg-white p-5">
+              <h2 class="text-2xl font-extrabold">
+                Cara main
+              </h2>
+              <ul class="mt-2 list-disc space-y-2 pl-5 text-sm">
+                <li>Tiap pemain mulai dengan saldo 200, jadi total satu meja selalu 800. Kalau totalnya beda, ada yang salah catat.</li>
+                <li>Saat ada yang menang, wasit mengetik poin tangan pemenang. Contoh 10 poin dari buangan: pemenang +40, pembuang −20, dua lainnya −10.</li>
+                <li>Satu babak 8 game. Dealer pindah ke pemain di kanannya setiap hand.</li>
+                <li>Saldo tertinggi di akhir babak menang di meja itu.</li>
+                <li>Bunga mengikuti aturan klub.</li>
+              </ul>
+            </div>
+          </section>
+          <section class="mt-8">
+            <h2 class="mb-3 text-2xl font-extrabold">
+              Contoh tangan
             </h2>
-            <table class="mt-3 w-full text-sm">
-              <thead>
-                <tr class="text-left text-tile/70">
-                  <th class="py-1">
-                    Kejadian
-                  </th><th>Pelaku</th><th>Tiap lawan</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr class="border-t border-tile/15">
-                  <td class="py-2">
-                    Tarik sendiri
-                  </td><td class="font-bold">
-                    +3× poin
-                  </td><td>−1× poin</td>
-                </tr>
-                <tr class="border-t border-tile/15">
-                  <td class="py-2">
-                    Makan buangan
-                  </td><td class="font-bold">
-                    +4× poin
-                  </td><td>pembuang −2×, lainnya −1×</td>
-                </tr>
-                <tr class="border-t border-tile/15">
-                  <td class="py-2">
-                    Kong tertutup
-                  </td><td class="font-bold">
-                    +6
-                  </td><td>−2</td>
-                </tr>
-                <tr class="border-t border-tile/15">
-                  <td class="py-2">
-                    Kong terbuka
-                  </td><td class="font-bold">
-                    +3
-                  </td><td>−1</td>
-                </tr>
-                <tr class="border-t border-tile/15">
-                  <td class="py-2">
-                    Salah hu
-                  </td><td class="font-bold">
-                    −15
-                  </td><td>+5</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="rounded-3xl bg-white p-5">
-            <h2 class="text-2xl font-extrabold">
-              Cara main
-            </h2>
-            <ul class="mt-2 list-disc space-y-2 pl-5 text-sm">
-              <li>Tiap pemain mulai dengan saldo 200, jadi total satu meja selalu 800. Kalau totalnya beda, ada yang salah catat.</li>
-              <li>Saat ada yang menang, wasit mengetik poin tangan pemenang. Contoh 10 poin dari buangan: pemenang +40, pembuang −20, dua lainnya −10.</li>
-              <li>Satu babak 8 game. Dealer pindah ke pemain di kanannya setiap hand.</li>
-              <li>Saldo tertinggi di akhir babak menang di meja itu.</li>
-              <li>Bunga mengikuti aturan klub.</li>
-            </ul>
-          </div>
-        </section>
+            <article class="max-w-xl rounded-3xl border-2 border-line bg-white p-4">
+              <div class="flex items-start justify-between gap-3">
+                <h3 class="text-lg font-extrabold leading-tight">
+                  Tiga Naga kecil
+                </h3>
+                <span class="shrink-0 rounded-full bg-ink px-2.5 py-0.5 text-sm font-bold text-tile">15 poin</span>
+              </div>
+              <p class="mt-2 text-sm">
+                Pong dua naga dan sepasang naga ketiga, ditambah dua set lain.
+              </p>
+              <div class="mt-3">
+                <TileRow
+                  :groups="TARKAM_EX"
+                  :size="30"
+                />
+              </div>
+              <p class="mt-3 rounded-xl bg-pos px-3 py-2 text-sm">
+                <b>Makan buangan:</b> pemenang +60, pembuang −30, dua lainnya −15. <b>Tarik sendiri:</b> pemenang +45, tiap lawan −15.
+              </p>
+            </article>
+            <p class="mt-2 text-sm text-ink/60">
+              Nilai tangan lain mengikuti kesepakatan wasit di meja.
+            </p>
+          </section>
+        </template>
         <section
           v-else-if="!def.custom"
           class="mt-8 max-w-2xl rounded-3xl bg-white p-5"

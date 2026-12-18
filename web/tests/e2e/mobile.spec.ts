@@ -153,6 +153,11 @@ test('tamu di HP: beranda, tab bawah, dan hitung poin', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Panduan Tarkam Letra' })).toBeVisible()
   await noSideScroll(page)
   await shot(page, 'hp-hitung-aturan')
+  await expect(page.getByText('Tiga Naga kecil')).toBeVisible()
+  await page.getByRole('button', { name: 'HK New 18 ½ pedas' }).click()
+  await expect(page.getByRole('heading', { name: 'Panduan HK New 18 ½ pedas' })).toBeVisible()
+  await noSideScroll(page)
+  await shot(page, 'hp-hitung-aturan-hk')
 
   await bottom(page).getByRole('link', { name: 'Ranking' }).click()
   await page.getByRole('button', { name: 'Jam bermain' }).click()
