@@ -81,7 +81,10 @@ class GameState
             : [];
 
         $pos = $this->position($game, $hands);
-        $totals = [0, 0, 0, 0];
+        $rule = RuleBook::get((string) $game->ruleset);
+        // Aturan bersaldo (Tarkam): total = saldo awal + perpindahan skor.
+        $start = (int) ($rule['start'] ?? 0);
+        $totals = [$start, $start, $start, $start];
         foreach ($hands as $h) {
             if ($h->status !== 'batal') {
                 foreach ((array) json_decode((string) $h->scores, true) as $i => $v) {
@@ -89,7 +92,6 @@ class GameState
                 }
             }
         }
-        $rule = RuleBook::get((string) $game->ruleset);
         $bySeat = [];
         foreach ($seats as $s) {
             $bySeat[$s->seat] = $s;

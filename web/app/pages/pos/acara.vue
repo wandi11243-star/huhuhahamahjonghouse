@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { parseServerTime } from '~/utils/format'
-import { RULESETS } from '~/utils/mahjong'
+import { RETIRED_RULES, RULESETS } from '~/utils/mahjong'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
@@ -50,7 +50,7 @@ const edit = ref<Form | null>(null)
 const pick = ref(false)
 
 /** Aturan yang dinyalakan pemilik, dan aturan utama sebagai pilihan awal. */
-const ruleOn = ref<string[]>(Object.keys(RULESETS))
+const ruleOn = ref<string[]>(Object.keys(RULESETS).filter(k => !RETIRED_RULES.includes(k)))
 const mainRule = ref('orama108')
 const ruleChoices = computed(() => Object.entries(RULESETS).filter(([k]) => ruleOn.value.includes(k) || k === edit.value?.ruleset))
 onMounted(async () => {

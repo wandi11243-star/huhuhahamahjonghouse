@@ -27,7 +27,7 @@ it('lets only the owner build a rule from the templates, and scores games with i
 
     financeActAs(financeStaff('owner', 'Bu Owner'));
     $this->postJson('/api/v1/pos/rules', houseRule(['pay' => 'orama', 'combos' => 'none']))->assertStatus(422);
-    $this->postJson('/api/v1/pos/rules', houseRule(['name' => 'Chicken Hand']))->assertStatus(422);
+    $this->postJson('/api/v1/pos/rules', houseRule(['name' => 'HK New 18 full pedas']))->assertStatus(422);
     $key = $this->postJson('/api/v1/pos/rules', houseRule())->assertOk()->json('data.key');
 
     $rule = collect($this->getJson('/api/v1/public/rules')->assertOk()->json('data.rules'))->firstWhere('key', $key);

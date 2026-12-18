@@ -61,6 +61,8 @@ class CustomRuleService
             'kong' => $kongOpen > 0 || $kongClosed > 0 ? ['terbuka' => $kongOpen, 'tertutup' => $kongClosed] : null,
             'penalty' => (int) $x['penalty'], 'dealerStays' => (string) $x['dealer_stays'],
             'values' => $values, 'off' => $off,
+            'table' => $pay === 'hk' ? (string) ($x['table'] ?? 'half') : 'half',
+            'start' => $pay === 'saldo' ? (int) ($x['start'] ?? 0) : 0,
         ];
         if ($def['maxFaan'] > 0 && $def['maxFaan'] < $def['minFaan']) {
             throw new DomainFail('Batas maksimal harus lebih besar dari minimal.', 422, 'validasi');

@@ -87,7 +87,7 @@ it('lets only the recorder cancel the last hand and staff fix or void any hand',
     $a = financeMember('Dina');
     $this->postJson("/api/v1/pos/games/{$gameId}/seat", ['seat' => 0, 'member_id' => $a->id])->assertOk();
     $this->postJson("/api/v1/pos/games/{$gameId}/seat", ['seat' => 1, 'guest_name' => 'Tamu'])->assertOk();
-    $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['first_dealer' => 1, 'ruleset' => 'chicken'])->assertOk();
+    $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['first_dealer' => 1, 'ruleset' => chickenRule()])->assertOk();
 
     $this->postJson("/api/v1/pos/games/{$gameId}/hand", ['kind' => 'menang', 'winner' => 0, 'from' => 1])->assertOk();
     $h1 = (int) DB::table('hands')->where('game_id', $gameId)->value('id');
@@ -224,7 +224,7 @@ function seatFor(int $gameId, int $seat, int $memberId, string $joined, ?string 
 
 it('keeps a separate ranking for each ruleset that was played', function (): void {
     $this->travelTo('2026-03-18 12:00:00');
-    foreach (['orama108' => ['Fani', 48], 'chicken' => ['Gilang', 14]] as $ruleset => [$nickname, $points]) {
+    foreach (['orama108' => ['Fani', 48], 'hk18' => ['Gilang', 14]] as $ruleset => [$nickname, $points]) {
         $m = financeMember($nickname);
         $game = DB::table('games')->insertGetId(['ruleset' => $ruleset, 'status' => 'selesai', 'started_at' => '2026-03-10 10:00:00', 'ended_at' => '2026-03-10 12:00:00']);
         $hand = DB::table('hands')->insertGetId(['game_id' => $game, 'number' => 1, 'kind' => 'menang', 'winner' => 0, 'faan' => 6, 'scores' => '[0,0,0,0]', 'status' => 'final', 'occurred_at' => '2026-03-10 11:00:00']);
@@ -232,11 +232,11 @@ it('keeps a separate ranking for each ruleset that was played', function (): voi
     }
 
     $main = $this->getJson('/api/v1/public/leaderboard?period=bulan')->assertOk()->json('data');
-    $chicken = $this->getJson('/api/v1/public/leaderboard?period=bulan&board=chicken')->assertOk()->json('data');
+    $chicken = $this->getJson('/api/v1/public/leaderboard?period=bulan&board=hk18')->assertOk()->json('data');
 
     expect(array_column($main['rows'], 'nickname'))->toBe(['Fani'])
         ->and($main['board'])->toBe('orama108')
-        ->and(array_column($main['boards'], 'key'))->toBe(['orama108', 'chicken', 'jam'])
+        ->and(array_column($main['boards'], 'key'))->toBe(['orama108', 'hk18', 'jam'])
         ->and(array_column($chicken['rows'], 'nickname'))->toBe(['Gilang']);
 });
 
@@ -366,29 +366,31 @@ it('closes a forgotten game at the time its timer stopped when the next group st
 
 it('lets the owner switch rulesets off, but never the main one', function (): void {
     financeActAs(financeStaff('kasir', 'Sari'));
-    $this->postJson('/api/v1/pos/settings', ['rules_off' => 'chicken'])->assertForbidden();
+    $this->postJson('/api/v1/pos/settings', ['rules_off' => 'tarkam_letra'])->assertForbidden();
 
     financeActAs(financeStaff('owner', 'Bu Owner'));
     $this->postJson('/api/v1/pos/settings', ['rules_off' => 'orama108'])->assertStatus(422);
-    $this->postJson('/api/v1/pos/settings', ['rules_off' => 'chicken,hack'])->assertStatus(422);
-    $this->postJson('/api/v1/pos/settings', ['rules_off' => 'chicken,hk18'])->assertOk()->assertJsonPath('data.rules_off', 'chicken,hk18');
+    $this->postJson('/api/v1/pos/settings', ['rules_off' => 'tarkam_letra,hack'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/settings', ['rules_off' => 'chicken'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/settings', ['rules_off' => 'tarkam_letra,hk18'])->assertOk()->assertJsonPath('data.rules_off', 'tarkam_letra,hk18');
 
     $rules = $this->getJson('/api/v1/public/rules')->assertOk();
-    expect(array_column($rules->json('data.rules'), 'key'))->not->toContain('chicken')->not->toContain('hk18')->toContain('orama108')
-        ->and($rules->json('data.off'))->toBe(['chicken', 'hk18']);
+    expect(array_column($rules->json('data.rules'), 'key'))->not->toContain('tarkam_letra')->not->toContain('hk18')->toContain('orama108')
+        ->and($rules->json('data.off'))->toBe(['tarkam_letra', 'hk18']);
 
     [$tableId, $code] = gameTable();
     $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
     $gameId = $this->postJson("/api/v1/pos/tables/{$tableId}/game")->assertOk()->json('data.id');
+    $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['ruleset' => 'tarkam_letra'])->assertStatus(422);
     $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['ruleset' => 'chicken'])->assertStatus(422);
-    $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['ruleset' => 'orama108_pemula'])->assertOk();
+    $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['ruleset' => 'hk18_full'])->assertOk();
     expect(array_column($this->getJson("/api/v1/play/table/{$code}")->assertOk()->json('data.rules'), 'key'))->not->toContain('hk18');
 
     $form = ['name' => 'Turnamen', 'date' => '2027-01-10', 'time' => '19:00', 'ruleset' => 'hk18'];
     $this->postJson('/api/v1/pos/events', $form)->assertStatus(422);
 
     // Aturan utama diganti ke yang tadinya mati: otomatis menyala lagi.
-    $this->postJson('/api/v1/pos/settings', ['game_ruleset' => 'chicken'])->assertOk();
+    $this->postJson('/api/v1/pos/settings', ['game_ruleset' => 'tarkam_letra'])->assertOk();
     expect($this->getJson('/api/v1/public/rules')->json('data.off'))->toBe(['hk18']);
 });
 

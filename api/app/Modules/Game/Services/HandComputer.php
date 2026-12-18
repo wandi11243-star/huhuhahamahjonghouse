@@ -115,11 +115,16 @@ class HandComputer
         $tiles = null;
         $picks = null;
 
-        if ($rule['combos'] !== 'orama' && $mode !== 'combos') {
+        if ($rule['combos'] === 'entry') {
+            $points = (int) ($src['points'] ?? 0);
+            if ($mode !== 'points' || $points < 1) {
+                throw new DomainFail("Isi {$rule['unit']} tangan pemenang.", 422, 'validasi');
+            }
+            $result = ['lines' => [['id' => 0, 'name' => 'Poin tangan', 'n' => 1, 'points' => $points]], 'faan' => $points, 'dropped' => []];
+            $mode = 'points';
+        } elseif ($rule['combos'] !== 'orama' && $mode !== 'combos') {
             throw new DomainFail("Aturan {$rule['name']} dicatat dengan memilih kombinasi.", 422, 'validasi');
-        }
-
-        if ($mode === 'instant') {
+        } elseif ($mode === 'instant') {
             if ($from !== null) {
                 throw new DomainFail('Menang instan hanya di giliran sendiri.', 422, 'validasi');
             }

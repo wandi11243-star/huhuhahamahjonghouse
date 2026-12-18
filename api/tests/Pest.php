@@ -3,7 +3,9 @@
 use App\Auth\PinHasher;
 use App\Models\Member;
 use App\Models\Staff;
+use App\Modules\Game\Services\RuleBook;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -93,4 +95,18 @@ function memberLogin(Member $m): void
     RateLimiter::clear('login');
     test()->postJson('/api/v1/member/logout');
     test()->postJson('/api/v1/member/login', ['phone' => $m->phone, 'pin' => '123456'])->assertOk();
+}
+
+/**
+ * Aturan buatan dengan cara bayar Chicken Hand (Chicken bawaan sudah tidak bisa dipilih untuk game baru). Mengembalikan kuncinya.
+ */
+function chickenRule(): string
+{
+    $def = ['combos' => 'none', 'pay' => 'chicken', 'mult' => ['self' => 6, 'from' => 6, 'other' => 4], 'minFaan' => 0, 'maxFaan' => 0, 'hands' => 8,
+        'kong' => null, 'penalty' => 0, 'dealerStays' => 'never', 'values' => [], 'off' => []];
+
+    $id = DB::table('custom_rules')->insertGetId(['name' => 'Chicken Rumah', 'def' => json_encode($def), 'created_at' => now(), 'updated_at' => now()]);
+    RuleBook::forget();
+
+    return 'c'.$id;
 }

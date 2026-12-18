@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Venue\Services;
 
+use App\Modules\Game\Services\RuleBook;
 use App\Support\BusinessDay;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
@@ -96,6 +97,7 @@ class SettingsService
 
     /**
      * Aturan main yang dimatikan pemilik. Aturan utama tidak pernah ikut mati.
+     * Aturan bawaan yang sudah dipensiunkan tidak ikut disebut (tidak bisa dipilih lagi).
      *
      * @return list<string>
      */
@@ -103,7 +105,7 @@ class SettingsService
     {
         $main = (string) $this->get('game_ruleset', 'orama108');
 
-        return array_values(array_filter(explode(',', (string) $this->get('rules_off', '')), fn (string $k): bool => $k !== '' && $k !== $main));
+        return array_values(array_filter(explode(',', (string) $this->get('rules_off', '')), fn (string $k): bool => $k !== '' && $k !== $main && ! in_array($k, RuleBook::RETIRED, true)));
     }
 
     public function ruleOn(string $key): bool

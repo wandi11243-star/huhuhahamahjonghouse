@@ -161,7 +161,7 @@ it('does not let a player cancel a hand of a table they are not seated at', func
     $a = financeMember('Dina');
     $this->postJson("/api/v1/pos/games/{$gameId}/seat", ['seat' => 0, 'member_id' => $a->id])->assertOk();
     $this->postJson("/api/v1/pos/games/{$gameId}/seat", ['seat' => 1, 'guest_name' => 'Tamu'])->assertOk();
-    $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['first_dealer' => 0, 'ruleset' => 'chicken'])->assertOk();
+    $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['first_dealer' => 0, 'ruleset' => chickenRule()])->assertOk();
     $this->postJson("/api/v1/pos/games/{$gameId}/hand", ['kind' => 'menang', 'winner' => 0, 'from' => 1])->assertOk();
     $handId = (int) DB::table('hands')->where('game_id', $gameId)->value('id');
 

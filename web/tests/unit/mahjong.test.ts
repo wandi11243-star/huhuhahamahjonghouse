@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { capFaan, combosFor, effectivePicks, evaluateTiles, handScores, instantHand, jokerText, kongScores, penaltyScores, ruleDef, scoreCombos } from '~/utils/mahjong'
+import { activeRules, capFaan, combosFor, effectivePicks, evaluateTiles, handScores, instantHand, jokerText, kongScores, penaltyScores, ruleDef, scoreCombos } from '~/utils/mahjong'
 import type { HandContext, Picks, RuleDef } from '~/utils/mahjong'
 
 // Fixture yang sama dengan Pest di api/ (fixtures/mahjong.json di akar repo).
@@ -122,5 +122,28 @@ describe('aturan buatan pemilik', () => {
   it('membaca ubin dengan nilai aturan itu', () => {
     const r = evaluateTiles(['dr', 'dr', 'dr', 'm2', 'm3', 'm4', 'p5', 'p6', 'p7', 's3', 's4', 's5', 's9', 's9'], { rule: house })
     expect(r.ok && r.lines.find(l => l.id === 20)?.points).toBe(5)
+  })
+})
+
+describe('HK New tables and Tarkam Letra balance', () => {
+  it('pays HK by the biasa, half spicy and full spicy tables, the same as Scoring::handScores', () => {
+    // Kursi 0 makan buangan kursi 1 (bayar 2×); kursi 2 dealer (bayar 2×); kursi 3 bayar 1×.
+    const pay = (key: string, faan: number) => handScores(key, { winner: 0, from: 1, faan: capFaan(key, faan), dealer: 2 })
+    expect(pay('hk18_biasa', 5)).toEqual([25, -10, -10, -5])
+    expect(pay('hk18', 5)).toEqual([120, -48, -48, -24])
+    expect(pay('hk18_full', 5)).toEqual([160, -64, -64, -32])
+    expect(pay('hk18_full', 20)).toEqual([8192 * 5, -8192 * 2, -8192 * 2, -8192])
+  })
+
+  it('makes the loser pay in Tarkam Letra, kong and penalty included, so the table total stays the same', () => {
+    expect(handScores('tarkam_letra', { winner: 0, from: 1, faan: 10 })).toEqual([40, -20, -10, -10])
+    expect(handScores('tarkam_letra', { winner: 2, from: null, faan: 5 })).toEqual([-5, -5, 15, -5])
+    expect(kongScores('tarkam_letra', 3, 'tertutup')).toEqual([-2, -2, -2, 6])
+    expect(penaltyScores('tarkam_letra', 1)).toEqual([5, -15, 5, 5])
+    expect(kongScores('orama108', 3, 'tertutup')).toEqual([0, 0, 0, 6])
+  })
+
+  it('no longer offers the retired rules', () => {
+    expect(activeRules().map(r => r.key)).toEqual(['orama108', 'hk18', 'hk18_biasa', 'hk18_full', 'tarkam_letra'])
   })
 })
