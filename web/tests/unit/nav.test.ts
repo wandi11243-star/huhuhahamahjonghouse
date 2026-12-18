@@ -101,7 +101,7 @@ describe('fitur yang ditahan', () => {
 
 describe('menu pemain', () => {
   it('memberi member meja dan kartunya, tamu halaman umum saja', () => {
-    expect(playerTabs(false).map(i => i.to)).toEqual(['/', '/ranking', '/scan', '/hitung', '/aturan'])
+    expect(playerTabs(false).map(i => i.to)).toEqual(['/', '/ranking', '/scan', '/hitung', '/acara'])
     expect(playerTabs(true).map(i => i.to)).toEqual(['/', '/ranking', '/scan', '/hitung', '/kartu'])
   })
 

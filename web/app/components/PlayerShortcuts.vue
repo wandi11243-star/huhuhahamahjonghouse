@@ -2,8 +2,7 @@
 /** Pintasan ke halaman yang tidak punya tab sendiri di HP. */
 const LINKS = [
   { to: '/acara', title: 'Acara dan turnamen', text: 'Jadwal main bareng di venue', icon: 'i-lucide-calendar-days' },
-  { to: '/aturan', title: 'Aturan main dan skor', text: 'Baru belajar? Mulai dari sini', icon: 'i-lucide-book-open' },
-  { to: '/hitung', title: 'Kalkulator faan', text: 'Pilih ubin atau combo, lihat poinnya', icon: 'i-lucide-calculator' },
+  { to: '/hitung', title: 'Kalkulator dan aturan main', text: 'Hitung poin, baca aturan dan contoh ubinnya', icon: 'i-lucide-calculator' },
 ]
 </script>
 

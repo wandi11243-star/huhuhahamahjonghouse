@@ -19,6 +19,15 @@ const key = ref<Choice>(fromQuery && ruleDef(fromQuery).combos !== 'none' ? from
 const rule = computed(() => ruleDef(key.value))
 /** Tab halaman: kalkulator atau panduan aturan yang sedang dipilih. */
 const tab = ref<'calc' | 'rules'>(route.query.tab === 'aturan' ? 'rules' : 'calc')
+// Tautan ke tab Aturan saat halaman ini sudah terbuka (misalnya dari menu) tetap memindah tab.
+watch(() => route.query.tab, (t) => {
+  tab.value = t === 'aturan' ? 'rules' : 'calc'
+})
+watch(tab, (t) => {
+  if ((route.query.tab === 'aturan') !== (t === 'rules')) {
+    void navigateTo({ query: { ...route.query, tab: t === 'rules' ? 'aturan' : undefined } }, { replace: true })
+  }
+})
 /** HK: pilih combo. Orama: baca ubin. Entry (Tarkam): poin tangan diisi langsung. */
 const isHk = computed(() => rule.value.combos === 'hk')
 const isEntry = computed(() => rule.value.combos === 'entry')

@@ -10,6 +10,9 @@ import type { HandContext, RuleDef } from '~/utils/mahjong'
  */
 const props = defineProps<{ pos?: boolean, embed?: boolean, ruleKey?: string }>()
 const flat = computed(() => props.pos || props.embed)
+/** Di dalam kalkulator kolomnya sempit: kartu tidak dibagi sebanyak di halaman penuh. */
+const cols2 = computed(() => (props.embed ? '' : 'md:grid-cols-2'))
+const cols3 = computed(() => (props.embed ? '' : 'lg:grid-cols-3'))
 
 const x = (t: string, n: number): string[] => Array.from({ length: n }, () => t)
 // Contoh tangan per kombinasi. Dihitung oleh mesin yang sama dengan meja, jadi totalnya pasti sesuai.
@@ -315,7 +318,8 @@ const back = (): void => {
         <template v-if="def.combos === 'orama'">
           <section
             v-if="!def.custom"
-            class="mt-8 grid gap-4 md:grid-cols-2"
+            class="mt-8 grid gap-4"
+            :class="cols2"
           >
             <div class="rounded-3xl bg-felt p-5 text-tile">
               <h2 class="text-2xl font-extrabold">
@@ -372,7 +376,10 @@ const back = (): void => {
             <h2 class="mb-3 text-2xl font-extrabold">
               {{ g }}
             </h2>
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              class="grid gap-4 sm:grid-cols-2"
+              :class="cols3"
+            >
               <article
                 v-for="c in combosIn(COMBO_INFO, g)"
                 :key="c.id"
@@ -430,7 +437,8 @@ const back = (): void => {
         <template v-else-if="def.combos === 'hk'">
           <section
             v-if="!def.custom"
-            class="mt-8 grid gap-4 md:grid-cols-2"
+            class="mt-8 grid gap-4"
+            :class="cols2"
           >
             <div class="rounded-3xl bg-felt p-5 text-tile">
               <h2 class="text-2xl font-extrabold">
@@ -491,7 +499,10 @@ const back = (): void => {
             <h2 class="mb-3 text-2xl font-extrabold">
               {{ g }}
             </h2>
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              class="grid gap-4 sm:grid-cols-2"
+              :class="cols3"
+            >
               <article
                 v-for="c in combosIn(HK_COMBO_INFO, g)"
                 :key="c.id"
@@ -537,7 +548,10 @@ const back = (): void => {
           </section>
         </template>
         <template v-else-if="key === 'tarkam_letra'">
-          <section class="mt-8 grid gap-4 md:grid-cols-2">
+          <section
+            class="mt-8 grid gap-4"
+            :class="cols2"
+          >
             <div class="rounded-3xl bg-felt p-5 text-tile">
               <h2 class="text-2xl font-extrabold">
                 Siapa bayar berapa

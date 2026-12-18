@@ -103,7 +103,7 @@ test('tamu di HP: beranda, tab bawah, dan hitung poin', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Main malam ini?' })).toBeVisible()
   await expect(page.getByText(/dari \d+ meja kosong/)).toBeVisible()
-  await expect(bottom(page).getByRole('link')).toHaveText(['Beranda', 'Ranking', 'Scan meja', 'Kalkulator', 'Aturan'])
+  await expect(bottom(page).getByRole('link')).toHaveText(['Beranda', 'Ranking', 'Scan meja', 'Kalkulator', 'Acara'])
   const account = page.getByRole('navigation', { name: 'Akun' })
   await expect(account.getByRole('link')).toHaveText([/Masuk/, /Daftar/])
   await account.getByRole('link', { name: 'Daftar' }).click()
@@ -116,8 +116,11 @@ test('tamu di HP: beranda, tab bawah, dan hitung poin', async ({ page }) => {
   await expect(page.getByText(/dari \d+ meja kosong/)).toBeVisible()
   await shot(page, 'hp-beranda-tamu')
 
-  await bottom(page).getByRole('link', { name: 'Aturan' }).click()
-  await page.getByRole('link', { name: 'Kalkulator faan' }).first().click()
+  // Pintasan aturan di beranda membuka kalkulator; /aturan lama dialihkan ke tab Aturan.
+  await page.goto('/aturan')
+  await expect(page).toHaveURL(/\/hitung\?tab=aturan/)
+  await expect(page.getByRole('heading', { name: 'Aturan main' })).toBeVisible()
+  await page.getByRole('button', { name: 'Kalkulator', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Kalkulator faan' })).toBeVisible()
   await expect(page.getByText('Pilih 14 ubin di atas')).toBeVisible()
   for (const [tile, n] of [['1', 3], ['2', 3], ['3', 3], ['4', 3], ['5', 2]] as const) {
