@@ -2,10 +2,14 @@
 import { COMBO_INFO, HK_COMBO_INFO, RULE_INFO } from '~/utils/combo-info'
 import type { ComboInfo } from '~/utils/combo-info'
 import { HK_TABLE_NAMES, PAY_DEFAULTS, combosFor, evaluateTiles, hkTable, ruleDef } from '~/utils/mahjong'
-import type { HandContext } from '~/utils/mahjong'
+import type { HandContext, RuleDef } from '~/utils/mahjong'
 
-/** Panduan aturan main. Dipakai halaman pemain (/aturan) dan halaman kasir (/pos/aturan). `pos`: tanpa tombol Kembali dan latar sendiri. */
-const props = defineProps<{ pos?: boolean }>()
+/**
+ * Panduan aturan main. Dipakai halaman pemain (/aturan), halaman kasir (/pos/aturan), dan tab Aturan di kalkulator.
+ * `pos`: tanpa tombol Kembali dan latar sendiri. `embed`: di dalam halaman lain, aturan dipilih induknya lewat `ruleKey`.
+ */
+const props = defineProps<{ pos?: boolean, embed?: boolean, ruleKey?: string }>()
+const flat = computed(() => props.pos || props.embed)
 
 const x = (t: string, n: number): string[] => Array.from({ length: n }, () => t)
 // Contoh tangan per kombinasi. Dihitung oleh mesin yang sama dengan meja, jadi totalnya pasti sesuai.
@@ -47,7 +51,12 @@ const { get } = useApi()
 const main = ref('orama108')
 const off = ref<string[]>([])
 const venue = ref('Huhu Haha')
-const key = ref(typeof route.query.r === 'string' ? route.query.r : '')
+const key = ref(props.ruleKey || (typeof route.query.r === 'string' ? route.query.r : ''))
+watch(() => props.ruleKey, (v) => {
+  if (v) {
+    key.value = v
+  }
+})
 onMounted(async () => {
   try {
     const r = await get<{ main: string, venue: string, off?: string[] }>('/public/rules')
@@ -78,6 +87,27 @@ const tableName = computed(() => HK_TABLE_NAMES[def.value.table ?? 'half'])
 const five = computed(() => table.value[5] ?? 0)
 const saldo = computed(() => def.value.pay === 'saldo')
 const catalog = computed(() => combosFor(def.value))
+/** Ringkasan singkat aturan, sama untuk semua jenis. */
+const HOW: Record<RuleDef['combos'], string> = { orama: 'Baca ubin di tangan', hk: 'Pilih kombinasi (faan)', entry: 'Wasit mengisi poin', none: 'Poin tetap' }
+const DEALER: Record<RuleDef['dealerStays'], string> = { never: 'Selalu pindah ke kanan', win: 'Tetap bila dealer menang', win_or_draw: 'Tetap bila dealer menang atau seri' }
+const facts = computed(() => {
+  const d = def.value
+  const u = d.combos === 'hk' ? 'faan' : 'poin'
+  const out: [string, string][] = [['Cara hitung', HOW[d.combos]]]
+  if (d.combos === 'orama' || d.combos === 'hk') {
+    out.push(['Minimal menang', d.minFaan > 0 ? `${d.minFaan} ${u}` : 'Tanpa minimal'])
+    out.push(['Batas', d.combos === 'hk' ? `${table.value.length - 1} faan` : d.maxFaan > 0 ? `${d.maxFaan} ${u}` : 'Tanpa batas'])
+  }
+  if ((d.start ?? 0) > 0) {
+    out.push(['Saldo awal', `${d.start} tiap pemain`])
+  }
+  if (d.kong) {
+    out.push(['Kong', `buka ${d.kong.terbuka}, tutup ${d.kong.tertutup}${saldo.value ? ' per lawan' : ''}`])
+  }
+  out.push(['Satu putaran angin', `${d.hands} giliran dealer`])
+  out.push(['Dealer', DEALER[d.dealerStays]])
+  return out
+})
 /** Kombinasi satu kelompok dengan nilai aturan ini; yang dimatikan pemilik tidak ditampilkan. */
 const combosIn = (info: ComboInfo[], g: string): ComboInfo[] => info
   .filter(c => c.group === g && catalog.value[c.id])
@@ -108,10 +138,13 @@ const back = (): void => {
 <template>
   <div
     class="text-ink print:bg-white"
-    :class="props.pos ? '' : 'min-h-screen bg-pos'"
+    :class="flat ? '' : 'min-h-screen bg-pos'"
   >
-    <div :class="props.pos ? '' : 'mx-auto max-w-6xl px-4 py-5'">
-      <div class="flex items-center justify-between gap-3 print:hidden">
+    <div :class="flat ? '' : 'mx-auto max-w-6xl px-4 py-5'">
+      <div
+        v-if="!props.embed"
+        class="flex items-center justify-between gap-3 print:hidden"
+      >
         <UButton
           v-if="!props.pos"
           color="neutral"
@@ -123,7 +156,7 @@ const back = (): void => {
         </UButton>
         <span class="flex-1" />
         <UButton
-          v-if="def.combos === 'orama' || def.combos === 'hk'"
+          v-if="def.combos !== 'none'"
           :to="`/hitung?r=${key}`"
           icon="i-lucide-calculator"
         >
@@ -140,21 +173,40 @@ const back = (): void => {
       </div>
       <div>
         <p
+          v-if="!props.embed"
           class="text-sm font-semibold text-felt"
           :class="props.pos ? 'mt-4' : 'mt-6'"
         >
           {{ venue }}
         </p>
-        <h1
+        <component
+          :is="props.embed ? 'h2' : 'h1'"
           class="mt-1 font-extrabold leading-none"
-          :class="props.pos ? 'text-3xl md:text-4xl' : 'text-5xl'"
+          :class="props.embed ? 'text-2xl' : props.pos ? 'text-3xl md:text-4xl' : 'text-5xl'"
         >
           Panduan {{ rule.name }}
-        </h1>
+        </component>
         <p class="mt-3 max-w-2xl">
           {{ rule.summary }}
         </p>
-        <div class="mt-4 flex flex-wrap gap-2 print:hidden">
+        <dl class="mt-4 grid max-w-2xl gap-2 sm:grid-cols-2">
+          <div
+            v-for="[label, value] in facts"
+            :key="label"
+            class="rounded-2xl bg-white px-4 py-2"
+          >
+            <dt class="text-xs text-ink/60">
+              {{ label }}
+            </dt>
+            <dd class="font-bold">
+              {{ value }}
+            </dd>
+          </div>
+        </dl>
+        <div
+          v-if="!props.embed"
+          class="mt-4 flex flex-wrap gap-2 print:hidden"
+        >
           <button
             v-for="r in shown"
             :key="r.key"

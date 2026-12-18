@@ -144,6 +144,16 @@ test('tamu di HP: beranda, tab bawah, dan hitung poin', async ({ page }) => {
   await noSideScroll(page)
   await shot(page, 'hp-hitung-hk')
 
+  // Tarkam Letra: poin tangan diketik, 10 poin dari buangan.
+  await page.getByRole('button', { name: 'Tarkam Letra' }).click()
+  await page.getByRole('button', { name: 'Makan buangan' }).click()
+  await page.getByLabel('Poin tangan pemenang').fill('10')
+  await expect(page.locator('dl dd').first()).toContainText('40')
+  await page.getByRole('button', { name: 'Aturan', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Panduan Tarkam Letra' })).toBeVisible()
+  await noSideScroll(page)
+  await shot(page, 'hp-hitung-aturan')
+
   await bottom(page).getByRole('link', { name: 'Ranking' }).click()
   await page.getByRole('button', { name: 'Jam bermain' }).click()
   await expect(page.getByText('Lama duduk di meja')).toBeVisible()
