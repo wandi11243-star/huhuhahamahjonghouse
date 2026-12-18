@@ -19,9 +19,17 @@ final class RuleBook
     public const WIND_NAMES = ['Timur', 'Selatan', 'Barat', 'Utara'];
 
     /** Nama template untuk layar pengaturan dan ringkasan aturan buatan. */
-    public const COMBO_NAMES = ['orama' => 'Poin 108', 'hk' => 'HK New 18', 'none' => 'Tanpa kombinasi'];
+    public const COMBO_NAMES = ['orama' => 'Poin 108', 'hk' => 'HK New 18', 'entry' => 'Isi poin langsung', 'none' => 'Tanpa kombinasi'];
 
-    public const PAY_NAMES = ['orama' => 'Poin 108', 'hk' => 'HK New 18 (setengah pedas)', 'chicken' => 'Chicken Hand (poin tetap)'];
+    public const PAY_NAMES = ['orama' => 'Poin 108', 'hk' => 'HK New 18', 'saldo' => 'Saldo (yang kalah bayar)', 'chicken' => 'Chicken Hand (poin tetap)'];
+
+    public const TABLE_NAMES = ['half' => '½ pedas', 'full' => 'full pedas', 'plain' => 'biasa'];
+
+    /**
+     * Aturan bawaan yang sudah tidak bisa dipilih untuk game baru (permintaan pemilik, Desember 2026).
+     * Tetap bisa dibaca supaya game lama tetap tampil dengan skor yang benar.
+     */
+    public const RETIRED = ['orama108_pemula', 'chicken', 'manual'];
 
     /**
      * @var array<string, array{name: string, short: string, summary: string}>
@@ -36,8 +44,20 @@ final class RuleBook
             'summary' => 'Sama dengan Poin 108 PB ORAMA, tetapi boleh menang dengan poin berapa pun. Untuk pemain baru. Menang sendiri: pemenang 8× poin. Makan buangan: pemenang 6×, pembuang 0, dua pemain lain 1×. Skor hanya bertambah.',
         ],
         'hk18' => [
-            'name' => 'HK New 18 ½ pedas', 'short' => 'HK New 18 · min 3 faan',
+            'name' => 'HK New 18 ½ pedas', 'short' => 'HK New 18 · ½ pedas · min 3 faan',
             'summary' => 'Minimal 3 faan, maksimal 13. Poin setengah pedas: 3 faan = 8, 5 faan = 24, 13 faan = 384. Tarik sendiri: tiap pemain lain bayar 1×. Makan buangan: pembuang 2×, dua lainnya 1×. Dealer (Timur) selalu bayar dan terima 2×.',
+        ],
+        'hk18_biasa' => [
+            'name' => 'HK New 18 biasa', 'short' => 'HK New 18 · biasa · min 3 faan',
+            'summary' => 'Kombinasi sama dengan HK New 18. Minimal 3 faan, maksimal 13. Poin biasa: 1 faan = 1 poin, jadi 3 faan = 3, 13 faan = 13. Tarik sendiri: tiap pemain lain bayar 1×. Makan buangan: pembuang 2×, dua lainnya 1×. Dealer (Timur) selalu bayar dan terima 2×.',
+        ],
+        'hk18_full' => [
+            'name' => 'HK New 18 full pedas', 'short' => 'HK New 18 · full pedas · min 3 faan',
+            'summary' => 'Kombinasi sama dengan HK New 18. Minimal 3 faan, maksimal 13. Poin full pedas, selalu dua kali lipat: 3 faan = 8, 5 faan = 32, 8 faan = 256, 13 faan = 8192. Tarik sendiri: tiap pemain lain bayar 1×. Makan buangan: pembuang 2×, dua lainnya 1×. Dealer (Timur) selalu bayar dan terima 2×.',
+        ],
+        'tarkam_letra' => [
+            'name' => 'Tarkam Letra', 'short' => 'Tarkam Letra · saldo 200',
+            'summary' => 'Sistem saldo: tiap pemain mulai dengan 200 poin dan total meja selalu 800. Wasit mengisi poin tangan pemenang. Tarik sendiri: tiap pemain lain bayar 1× poin. Makan buangan: pembuang bayar 2×, dua lainnya 1×. Kong tertutup: tiap lawan bayar 2. Kong terbuka: tiap lawan bayar 1. Salah hu: pelaku -15, tiap lawan +5.',
         ],
         'chicken' => [
             'name' => 'Chicken Hand', 'short' => 'Chicken · poin tetap',
@@ -52,7 +72,7 @@ final class RuleBook
     public static function exists(string $key): bool
     {
         if (isset(self::INFO[$key])) {
-            return true;
+            return ! in_array($key, self::RETIRED, true);
         }
         $row = self::customs()[$key] ?? null;
 
@@ -71,7 +91,7 @@ final class RuleBook
             return self::customs()[$key];
         }
         $key = isset(self::INFO[$key]) ? $key : 'orama108';
-        $def = Scoring::def($key);
+        $def = Scoring::def($key) + ['table' => 'half', 'start' => 0];
         if ($def['hands'] > 0) {
             $def['dealerStays'] = self::dealerOverrides()[$key] ?? $def['dealerStays'];
         }
@@ -86,7 +106,7 @@ final class RuleBook
      */
     public static function all(): array
     {
-        $out = array_map(self::get(...), array_keys(self::INFO));
+        $out = array_map(self::get(...), array_values(array_diff(array_keys(self::INFO), self::RETIRED)));
         foreach (self::customs() as $r) {
             if (! $r['archived']) {
                 $out[] = $r;
@@ -118,7 +138,7 @@ final class RuleBook
      */
     public static function dealerKeys(): array
     {
-        return array_values(array_filter(array_keys(self::INFO), fn (string $k): bool => Scoring::def($k)['hands'] > 0));
+        return array_values(array_filter(array_keys(self::INFO), fn (string $k): bool => ! in_array($k, self::RETIRED, true) && Scoring::def($k)['hands'] > 0));
     }
 
     /**
@@ -143,8 +163,8 @@ final class RuleBook
             foreach (DB::table('custom_rules')->orderBy('id')->get() as $row) {
                 /** @var array<string, mixed> $d */
                 $d = (array) json_decode((string) $row->def, true);
-                $pay = in_array($d['pay'] ?? '', ['orama', 'hk', 'chicken'], true) ? (string) $d['pay'] : 'orama';
-                $combos = in_array($d['combos'] ?? '', ['orama', 'hk', 'none'], true) ? (string) $d['combos'] : 'orama';
+                $pay = isset(Scoring::PAY_DEFAULTS[$d['pay'] ?? '']) ? (string) $d['pay'] : 'orama';
+                $combos = isset(self::COMBO_NAMES[$d['combos'] ?? '']) ? (string) $d['combos'] : 'orama';
                 $key = 'c'.$row->id;
                 $rule = [
                     'key' => $key, 'name' => (string) $row->name, 'short' => '', 'summary' => '',
@@ -154,6 +174,7 @@ final class RuleBook
                     'mult' => array_map('intval', (array) ($d['mult'] ?? [])) + Scoring::PAY_DEFAULTS[$pay],
                     'dealerStays' => in_array($d['dealerStays'] ?? '', ['never', 'win', 'win_or_draw'], true) ? (string) $d['dealerStays'] : 'never',
                     'values' => (array) ($d['values'] ?? []), 'off' => array_values(array_map('intval', (array) ($d['off'] ?? []))),
+                    'table' => isset(Scoring::HK_TABLES[$d['table'] ?? '']) ? (string) $d['table'] : 'half', 'start' => max(0, (int) ($d['start'] ?? 0)),
                     'custom' => true, 'archived' => (bool) $row->archived,
                 ];
                 $out[$key] = self::finish($rule);
@@ -199,16 +220,27 @@ final class RuleBook
             ? 'Kombinasi '.self::COMBO_NAMES[$r['combos']].($r['minFaan'] > 0 ? ", minimal {$r['minFaan']} {$u} untuk menang" : ', boleh menang dengan poin berapa pun')
                 .($r['maxFaan'] > 0 ? ", paling banyak {$r['maxFaan']} {$u} dihitung" : '').'.'
             : 'Menang dengan bentuk apa saja, kombinasi tidak dihitung.';
+        if ($r['combos'] === 'entry') {
+            $parts[0] = "Wasit mengisi {$u} tangan pemenang".($r['minFaan'] > 0 ? ", minimal {$r['minFaan']} {$u} untuk menang" : '')
+                .($r['maxFaan'] > 0 ? ", paling banyak {$r['maxFaan']} {$u} dihitung" : '').'.';
+        }
         $parts[] = match ($r['pay']) {
-            'hk' => "Bayar cara HK setengah pedas: tarik sendiri tiap pemain lain bayar 1×, makan buangan pembuang {$m['from']}×, dealer bayar dan terima {$m['dealer']}×.",
+            'hk' => 'Bayar cara HK, tabel '.self::TABLE_NAMES[$r['table']].": tarik sendiri tiap pemain lain bayar 1×, makan buangan pembuang {$m['from']}×, dealer bayar dan terima {$m['dealer']}×.",
+            'saldo' => "Yang kalah bayar: tarik sendiri tiap pemain lain bayar {$m['self']}× poin; makan buangan pembuang {$m['from']}×, dua pemain lain {$m['other']}×.",
             'chicken' => "Poin tetap: menang sendiri +{$m['self']} dari tiap pemain lain; makan buangan pembuang -{$m['from']}, dua pemain lain -{$m['other']}.",
             default => "Menang sendiri: pemenang {$m['self']}× poin. Makan buangan: pemenang {$m['win']}×, pembuang 0, dua pemain lain {$m['other']}×.",
         };
+        $saldo = $r['pay'] === 'saldo';
+        if ($r['start'] > 0) {
+            $parts[] = "Tiap pemain mulai dengan saldo {$r['start']}.";
+        }
         if ($r['kong'] !== null) {
-            $parts[] = "Kong terbuka +{$r['kong']['terbuka']}, kong tertutup +{$r['kong']['tertutup']}.";
+            $parts[] = $saldo
+                ? "Kong terbuka: tiap lawan bayar {$r['kong']['terbuka']}. Kong tertutup: tiap lawan bayar {$r['kong']['tertutup']}."
+                : "Kong terbuka +{$r['kong']['terbuka']}, kong tertutup +{$r['kong']['tertutup']}.";
         }
         if ($r['penalty'] > 0) {
-            $parts[] = "Penalti: setiap pemain lain +{$r['penalty']}.";
+            $parts[] = $saldo ? 'Penalti: pelaku -'.($r['penalty'] * 3).", tiap pemain lain +{$r['penalty']}." : "Penalti: setiap pemain lain +{$r['penalty']}.";
         }
         $parts[] = self::dealerText($r);
 

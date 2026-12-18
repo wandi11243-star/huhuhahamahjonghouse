@@ -10,11 +10,12 @@ definePageMeta({ layout: 'player' })
 
 /** Aturan yang menyala dan punya hitungan kombinasi, termasuk aturan buatan pemilik. Bawaan: aturan utama venue. */
 const { rules: liveRules } = useRules()
-const CHOICES = computed(() => liveRules.value.filter(r => r.combos !== 'none').map(r => r.key))
+const CHOICES = computed(() => liveRules.value.filter(r => r.combos === 'orama' || r.combos === 'hk').map(r => r.key))
 type Choice = string
 const route = useRoute()
 const fromQuery = typeof route.query.r === 'string' && route.query.r ? route.query.r : undefined
-const key = ref<Choice>(fromQuery ?? 'orama108')
+/** Aturan tanpa daftar kombinasi (Tarkam, poin tetap) tidak punya kalkulator: jatuh ke Poin 108. */
+const key = ref<Choice>(fromQuery && ['orama', 'hk'].includes(ruleDef(fromQuery).combos) ? fromQuery : 'orama108')
 const rule = computed(() => ruleDef(key.value))
 /** Selain daftar Poin 108, dihitung dengan memilih combo (baca ubin hanya untuk Poin 108). */
 const isHk = computed(() => rule.value.combos !== 'orama')

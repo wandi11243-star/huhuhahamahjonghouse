@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { COMBO_INFO, HK_COMBO_INFO, RULE_INFO } from '~/utils/combo-info'
 import type { ComboInfo } from '~/utils/combo-info'
-import { HK_HALF_SPICY, PAY_DEFAULTS, combosFor, evaluateTiles, ruleDef } from '~/utils/mahjong'
+import { HK_TABLE_NAMES, PAY_DEFAULTS, combosFor, evaluateTiles, hkTable, ruleDef } from '~/utils/mahjong'
 import type { HandContext } from '~/utils/mahjong'
 
 /** Panduan aturan main. Dipakai halaman pemain (/aturan) dan halaman kasir (/pos/aturan). `pos`: tanpa tombol Kembali dan latar sendiri. */
@@ -72,6 +72,11 @@ const rule = computed(() => list.value.find(r => r.key === key.value) ?? RULE_IN
 /** Aturan lengkap: daftar kombinasi, cara bayar, dan nilai ubahan pemilik. */
 const def = computed(() => ruleDef(key.value || main.value))
 const mult = computed(() => ({ ...PAY_DEFAULTS[def.value.pay], ...def.value.mult }))
+/** Tabel poin HK aturan ini, dan contoh 5 faan dari buangan (dealer tidak ikut). */
+const table = computed(() => hkTable(def.value))
+const tableName = computed(() => HK_TABLE_NAMES[def.value.table ?? 'half'])
+const five = computed(() => table.value[5] ?? 0)
+const saldo = computed(() => def.value.pay === 'saldo')
 const catalog = computed(() => combosFor(def.value))
 /** Kombinasi satu kelompok dengan nilai aturan ini; yang dimatikan pemilik tidak ditampilkan. */
 const combosIn = (info: ComboInfo[], g: string): ComboInfo[] => info
@@ -118,6 +123,7 @@ const back = (): void => {
         </UButton>
         <span class="flex-1" />
         <UButton
+          v-if="def.combos === 'orama' || def.combos === 'hk'"
           :to="`/hitung?r=${key}`"
           icon="i-lucide-calculator"
         >
@@ -172,19 +178,33 @@ const back = (): void => {
               Menang sendiri: pemenang {{ mult.self }}× poin. Makan buangan: pemenang {{ mult.win }}×, pembuang 0, dua pemain lain {{ mult.other }}×.
             </li>
             <li v-else-if="def.pay === 'hk'">
-              Poin setengah pedas (tabel HK). Tarik sendiri: tiap pemain lain bayar 1×. Makan buangan: pembuang {{ mult.from }}×, dua lainnya 1×. Dealer bayar dan terima {{ mult.dealer }}×.
+              Poin HK tabel {{ tableName }}: 3 faan = {{ table[3] }}, 5 faan = {{ table[5] }}, 8 faan = {{ table[8] }}. Tarik sendiri: tiap pemain lain bayar 1×. Makan buangan: pembuang {{ mult.from }}×, dua lainnya 1×. Dealer bayar dan terima {{ mult.dealer }}×.
+            </li>
+            <li v-else-if="saldo">
+              Yang kalah bayar. Tarik sendiri: tiap pemain lain bayar {{ mult.self }}× poin. Makan buangan: pembuang {{ mult.from }}×, dua lainnya {{ mult.other }}×.
             </li>
             <li v-else>
               Poin tetap. Menang sendiri: +{{ mult.self }} dari tiap pemain lain. Makan buangan: pembuang -{{ mult.from }}, dua pemain lain -{{ mult.other }}.
+            </li>
+            <li v-if="def.combos === 'entry'">
+              Wasit mengisi poin tangan pemenang.
+            </li>
+            <li v-if="(def.start ?? 0) > 0">
+              Tiap pemain mulai dengan saldo {{ def.start }}.
             </li>
             <li v-if="def.combos !== 'none'">
               {{ def.minFaan > 0 ? `Minimal ${def.minFaan} ${def.unit ?? 'poin'} untuk menang.` : 'Boleh menang dengan poin berapa pun.' }}{{ def.maxFaan > 0 ? ` Paling banyak ${def.maxFaan} dihitung.` : '' }}
             </li>
             <li v-if="def.kong">
-              Kong terbuka +{{ def.kong.terbuka }} dan kong tertutup +{{ def.kong.tertutup }} langsung ke pemiliknya.
+              <template v-if="saldo">
+                Kong terbuka: tiap lawan bayar {{ def.kong.terbuka }}. Kong tertutup: tiap lawan bayar {{ def.kong.tertutup }}.
+              </template>
+              <template v-else>
+                Kong terbuka +{{ def.kong.terbuka }} dan kong tertutup +{{ def.kong.tertutup }} langsung ke pemiliknya.
+              </template>
             </li>
             <li v-if="def.penalty > 0">
-              Penalti: setiap pemain lain +{{ def.penalty }}, pelanggar 0.
+              {{ saldo ? `Penalti: pelaku -${def.penalty * 3}, setiap pemain lain +${def.penalty}.` : `Penalti: setiap pemain lain +${def.penalty}, pelanggar 0.` }}
             </li>
             <li>
               Satu putaran angin {{ def.hands }} {{ def.dealerStays === 'never' ? 'hand. Dealer selalu pindah ke kanan.' : `giliran dealer. Dealer tetap bila ${def.dealerStays === 'win' ? 'dealer menang' : 'dealer menang atau seri'}.` }}
@@ -314,7 +334,7 @@ const back = (): void => {
           >
             <div class="rounded-3xl bg-felt p-5 text-tile">
               <h2 class="text-2xl font-extrabold">
-                Faan jadi poin
+                Faan jadi poin ({{ tableName }})
               </h2>
               <table class="mt-3 w-full text-sm">
                 <thead>
@@ -336,11 +356,11 @@ const back = (): void => {
                     <td class="num py-1.5">
                       {{ i - 1 }}
                     </td><td class="num font-bold">
-                      {{ HK_HALF_SPICY[i - 1] }}
+                      {{ table[i - 1] }}
                     </td><td class="num pl-4">
                       {{ i + 6 }}
                     </td><td class="num font-bold">
-                      {{ HK_HALF_SPICY[i + 6] }}
+                      {{ table[i + 6] }}
                     </td>
                   </tr>
                 </tbody>
@@ -357,7 +377,7 @@ const back = (): void => {
                 <li>Tarik sendiri 自摸: tiap pemain lain bayar 1× poin.</li>
                 <li>Makan buangan: yang membuang bayar 2×, dua pemain lain 1×.</li>
                 <li>Dealer (Timur) selalu bayar dan terima 2×. Dealer yang membuang bayar 4×.</li>
-                <li>Contoh 5 faan (24 poin) dari buangan, dealer tidak ikut: pemenang +96, pembuang −48, dua lainnya −24.</li>
+                <li>Contoh 5 faan ({{ five }} poin) dari buangan, dealer tidak ikut: pemenang +{{ five * 4 }}, pembuang −{{ five * 2 }}, dua lainnya −{{ five }}.</li>
                 <li>Satu putaran angin 4 hand. Dealer pindah ke pemain di kanannya setiap hand.</li>
                 <li>Bunga dan Musim tidak masuk set. Nilainya ada di kelompok Bunga.</li>
               </ul>
@@ -401,6 +421,74 @@ const back = (): void => {
             </div>
           </section>
         </template>
+        <section
+          v-else-if="key === 'tarkam_letra'"
+          class="mt-8 grid gap-4 md:grid-cols-2"
+        >
+          <div class="rounded-3xl bg-felt p-5 text-tile">
+            <h2 class="text-2xl font-extrabold">
+              Siapa bayar berapa
+            </h2>
+            <table class="mt-3 w-full text-sm">
+              <thead>
+                <tr class="text-left text-tile/70">
+                  <th class="py-1">
+                    Kejadian
+                  </th><th>Pelaku</th><th>Tiap lawan</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-t border-tile/15">
+                  <td class="py-2">
+                    Tarik sendiri
+                  </td><td class="font-bold">
+                    +3× poin
+                  </td><td>−1× poin</td>
+                </tr>
+                <tr class="border-t border-tile/15">
+                  <td class="py-2">
+                    Makan buangan
+                  </td><td class="font-bold">
+                    +4× poin
+                  </td><td>pembuang −2×, lainnya −1×</td>
+                </tr>
+                <tr class="border-t border-tile/15">
+                  <td class="py-2">
+                    Kong tertutup
+                  </td><td class="font-bold">
+                    +6
+                  </td><td>−2</td>
+                </tr>
+                <tr class="border-t border-tile/15">
+                  <td class="py-2">
+                    Kong terbuka
+                  </td><td class="font-bold">
+                    +3
+                  </td><td>−1</td>
+                </tr>
+                <tr class="border-t border-tile/15">
+                  <td class="py-2">
+                    Salah hu
+                  </td><td class="font-bold">
+                    −15
+                  </td><td>+5</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rounded-3xl bg-white p-5">
+            <h2 class="text-2xl font-extrabold">
+              Cara main
+            </h2>
+            <ul class="mt-2 list-disc space-y-2 pl-5 text-sm">
+              <li>Tiap pemain mulai dengan saldo 200, jadi total satu meja selalu 800. Kalau totalnya beda, ada yang salah catat.</li>
+              <li>Saat ada yang menang, wasit mengetik poin tangan pemenang. Contoh 10 poin dari buangan: pemenang +40, pembuang −20, dua lainnya −10.</li>
+              <li>Satu babak 8 game. Dealer pindah ke pemain di kanannya setiap hand.</li>
+              <li>Saldo tertinggi di akhir babak menang di meja itu.</li>
+              <li>Bunga mengikuti aturan klub.</li>
+            </ul>
+          </div>
+        </section>
         <section
           v-else-if="!def.custom"
           class="mt-8 max-w-2xl rounded-3xl bg-white p-5"

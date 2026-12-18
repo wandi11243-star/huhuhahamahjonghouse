@@ -24,8 +24,10 @@ class CustomRuleRequest extends FormRequest
         return [
             'id' => ['nullable', 'integer'],
             'name' => ['required', 'string', 'min:3', 'max:40'],
-            'combos' => ['required', 'in:orama,hk,none'],
-            'pay' => ['required', 'in:orama,hk,chicken'],
+            'combos' => ['required', 'in:orama,hk,entry,none'],
+            'pay' => ['required', 'in:orama,hk,saldo,chicken'],
+            'table' => ['nullable', 'in:half,full,plain'],
+            'start' => ['nullable', 'integer', 'between:0,100000'],
             'mult' => ['nullable', 'array'],
             'mult.self' => ['nullable', 'integer', 'between:0,50'],
             'mult.win' => ['nullable', 'integer', 'between:0,50'],

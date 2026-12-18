@@ -19,6 +19,9 @@ const from = ref<number | null>(null)
 const def = computed(() => ruleDef(props.game.rule.def ?? props.game.ruleset))
 /** Selain daftar kombinasi Poin 108, dicatat dengan memilih combo (mesin baca ubin hanya untuk Poin 108). */
 const isHk = computed(() => def.value.combos !== 'orama')
+/** Poin tangan diketik langsung oleh wasit (Tarkam Letra dan aturan sejenis). */
+const isEntry = computed(() => def.value.combos === 'entry')
+const points = ref<number | null>(null)
 const unit = computed(() => (def.value.combos === 'hk' ? 'faan' : 'poin'))
 const mult = computed(() => ({ ...PAY_DEFAULTS[def.value.pay], ...def.value.mult }))
 const dealer = computed(() => props.game.position.dealer)
@@ -45,6 +48,10 @@ const result = computed<ComboScore | null>(() => {
   if (!rule.value.faan) {
     return { faan: 0, lines: [], dropped: [] }
   }
+  if (isEntry.value) {
+    const p = Math.round(Number(points.value) || 0)
+    return p > 0 ? { faan: p, lines: [{ id: 0, name: 'Poin tangan', n: 1, points: p }], dropped: [] } : null
+  }
   if (instant.value) {
     return instantHand(instant.value, def.value)
   }
@@ -61,11 +68,13 @@ const input = computed<HandInput>(() => ({
   kind: 'menang',
   winner: winner.value,
   from: selfDrawn.value ? null : from.value,
-  input: instant.value
-    ? { mode: 'instant', instant: instant.value }
-    : mode.value === 'tiles'
-      ? { mode: 'tiles', tiles: tiles.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers }
-      : { mode: 'combos', picks: picks.value, jokers: jokers.value },
+  input: isEntry.value
+    ? { mode: 'points', points: Math.round(Number(points.value) || 0) }
+    : instant.value
+      ? { mode: 'instant', instant: instant.value }
+      : mode.value === 'tiles'
+        ? { mode: 'tiles', tiles: tiles.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers }
+        : { mode: 'combos', picks: picks.value, jokers: jokers.value },
 }))
 
 const askable = computed(() => mode.value === 'tiles' && !instant.value && questions.value.length > 0)
@@ -79,7 +88,7 @@ const canNext = computed(() => {
   if (!rule.value.faan) {
     return true
   }
-  const handOk = !!result.value && result.value.faan > 0 && (mode.value !== 'tiles' || !!instant.value || !!tileResult.value?.ok)
+  const handOk = !!result.value && result.value.faan > 0 && (isEntry.value || mode.value !== 'tiles' || !!instant.value || !!tileResult.value?.ok)
   return handOk && (!askable.value || questions.value.every(q => answers.value[q.key] !== undefined))
 })
 function pickWinner(s: number): void {
@@ -173,7 +182,39 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
       </div>
 
       <div
-        v-if="rule.faan && whoReady"
+        v-if="isEntry && whoReady"
+        class="space-y-2"
+      >
+        <label
+          for="hand-points"
+          class="block text-lg font-bold"
+        >
+          Berapa poin tangan pemenang?
+        </label>
+        <input
+          id="hand-points"
+          v-model.number="points"
+          aria-label="Poin tangan pemenang"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="10000"
+          class="field num text-2xl"
+          placeholder="Misalnya 10"
+        >
+        <p class="text-sm text-ink/70">
+          {{ selfDrawn ? `Tarik sendiri: tiap pemain lain bayar ${mult.self}× poin ini.` : `Makan buangan: pembuang bayar ${mult.from}×, dua lainnya ${mult.other}×.` }}
+        </p>
+        <p
+          v-if="tooLow"
+          class="rounded-xl bg-pos p-3 text-sm font-semibold"
+        >
+          Minimal {{ rule.min }} {{ unit }}
+        </p>
+      </div>
+
+      <div
+        v-else-if="rule.faan && whoReady"
         class="space-y-4"
       >
         <h3 class="text-lg font-bold">
@@ -372,6 +413,12 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
           class="mt-2 text-xs text-ink/60"
         >
           {{ selfDrawn ? 'Tarik sendiri: tiap pemain lain bayar 1×.' : `Makan buangan: pembuang ${mult.from}×, dua lainnya 1×.` }} Dealer selalu bayar dan terima {{ mult.dealer }}×.
+        </p>
+        <p
+          v-else-if="def.pay === 'saldo'"
+          class="mt-2 text-xs text-ink/60"
+        >
+          {{ selfDrawn ? `Tarik sendiri: tiap pemain lain bayar ${mult.self}× poin.` : `Makan buangan: pembuang ${mult.from}×, dua lainnya ${mult.other}×.` }}
         </p>
       </div>
     </div>
