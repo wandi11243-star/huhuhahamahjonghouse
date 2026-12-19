@@ -77,6 +77,7 @@ export function navGroups(role: StaffRole, b: Badges | null, off: string[] = [])
           pages: [
             item('/pos/game', 'Game & skor', 'i-lucide-dices', { badge: b?.hands ?? 0 }),
             item('/pos/acara', 'Acara', 'i-lucide-trophy'),
+            ...(owner ? [item('/pos/peringkat', 'Peringkat', 'i-lucide-medal')] : []),
             item('/pos/aturan', 'Aturan main', 'i-lucide-book-open'),
           ],
         }),

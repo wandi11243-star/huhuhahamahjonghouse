@@ -10,6 +10,7 @@ use App\Support\AuditLogger;
 use App\Support\BusinessDay;
 use App\Support\Season;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -52,13 +53,30 @@ class Standings
     }
 
     /**
+     * Skor yang disembunyikan pemilik tidak dihitung (lihat rank_adjustments). Reset "malam" hanya berlaku di papan malam
+     * ($night) untuk malam yang sama; reset "semua" berlaku di semua papan. Data hand tetap utuh.
+     */
+    public function visible(Builder $q, CarbonImmutable $from, CarbonImmutable $to, bool $night = false, string $hs = 'hs', string $h = 'h'): Builder
+    {
+        return $q->whereNotExists(fn (Builder $s) => $s->from('rank_adjustments as ra')->whereNull('ra.undone_at')->selectRaw('1')
+            ->where(fn (Builder $w) => $w
+                ->where(fn (Builder $r) => $r->where('ra.kind', 'reset')
+                    ->where(fn (Builder $m) => $m->whereNull('ra.member_id')->orWhereColumn('ra.member_id', "{$hs}.member_id"))
+                    ->whereColumn("{$h}.occurred_at", '<', 'ra.reset_at')
+                    ->where(fn (Builder $sc) => $sc->where('ra.scope', 'semua')
+                        ->when($night, fn (Builder $x) => $x->orWhere(fn (Builder $y) => $y->where('ra.scope', 'malam')->where('ra.reset_at', '>=', $from)->where('ra.reset_at', '<', $to)))))
+                ->orWhere(fn (Builder $r) => $r->where('ra.kind', 'hide')->whereColumn('ra.member_id', "{$hs}.member_id")->whereColumn('ra.game_id', "{$h}.game_id"))));
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
-    public function standings(CarbonImmutable $from, CarbonImmutable $to, ?string $ruleset = null, ?int $eventId = null): array
+    public function standings(CarbonImmutable $from, CarbonImmutable $to, ?string $ruleset = null, ?int $eventId = null, bool $night = false): array
     {
-        $rows = DB::table('hand_scores as hs')->join('hands as h', 'h.id', '=', 'hs.hand_id')->join('games as g', 'g.id', '=', 'h.game_id')->join('members as m', 'm.id', '=', 'hs.member_id')
+        $q = DB::table('hand_scores as hs')->join('hands as h', 'h.id', '=', 'hs.hand_id')->join('games as g', 'g.id', '=', 'h.game_id')->join('members as m', 'm.id', '=', 'hs.member_id')
             ->where('h.status', 'final')->where('g.ruleset', $ruleset ?? (string) $this->settings->get('game_ruleset', 'orama108'))
-            ->where('h.occurred_at', '>=', $from)->where('h.occurred_at', '<', $to)->where('m.blocked', false)
+            ->where('h.occurred_at', '>=', $from)->where('h.occurred_at', '<', $to)->where('m.blocked', false);
+        $rows = $this->visible($q, $from, $to, $night)
             ->whereNotIn('m.id', DB::table('rank_exclusions')->where('season', Season::key($from))->select('member_id'))
             ->when($eventId !== null, fn ($q) => $q->where('g.event_id', $eventId))
             ->groupBy('m.id', 'm.nickname', 'm.avatar')->orderByDesc('points')->orderByDesc('wins')->orderBy('games')->orderBy('m.id')
@@ -150,15 +168,15 @@ class Standings
     {
         $beginnerMax = (int) $this->settings->get('beginner_max', 30);
         $on = $this->playingMembers();
-        $of = fn (string $p): array => $this->standings(...$this->period($p)['range']);
+        $of = fn (string $p): array => $this->standings(...$this->period($p)['range'], night: $p === 'malam');
         $malam = $of('malam');
         $minggu = $of('minggu');
         $musim = $of('musim');
         [$ss, $se] = $this->period('musim')['range'];
-        $best = DB::table('hands as h')->join('hand_scores as hs', fn ($j) => $j->on('hs.hand_id', '=', 'h.id')->where('hs.won', true))
+        $best = $this->visible(DB::table('hands as h')->join('hand_scores as hs', fn ($j) => $j->on('hs.hand_id', '=', 'h.id')->where('hs.won', true))
             ->join('members as m', 'm.id', '=', 'hs.member_id')->join('games as g', 'g.id', '=', 'h.game_id')
             ->where('h.status', 'final')->where('h.kind', 'menang')->where('g.ruleset', (string) $this->settings->get('game_ruleset', 'orama108'))
-            ->where('h.occurred_at', '>=', $ss)->where('h.occurred_at', '<', $se)->where('m.blocked', false)
+            ->where('h.occurred_at', '>=', $ss)->where('h.occurred_at', '<', $se)->where('m.blocked', false), $ss, $se)
             ->orderByDesc('h.faan')->orderBy('h.occurred_at')->limit(10)
             ->get(['m.id as member_id', 'm.nickname', 'm.avatar', 'h.faan as points', 'h.occurred_at'])->map(fn (object $r): array => (array) $r)->all();
         $life = DB::table('hand_scores as hs')->join('hands as h', 'h.id', '=', 'hs.hand_id')->where('h.status', 'final')->whereIn('h.kind', ['menang', 'seri'])
@@ -183,7 +201,7 @@ class Standings
         $main = RuleBook::get((string) $this->settings->get('game_ruleset', 'orama108'))['key'];
         $board ??= $main;
         $isHours = $board === self::HOURS_BOARD;
-        $rows = $isHours ? $this->hours($from, $to) : $this->standings($from, $to, $board);
+        $rows = $isHours ? $this->hours($from, $to) : $this->standings($from, $to, $board, night: $period === 'malam');
         $on = $this->playingMembers();
         $out = ['period' => $period, 'label' => $p['label'], 'from' => $from->toDateTimeString(), 'to' => $to->toDateTimeString(),
             'board' => $board, 'boards' => $this->boardChoices($main, $from, $to),
