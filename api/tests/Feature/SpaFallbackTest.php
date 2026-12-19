@@ -76,3 +76,15 @@ it('serves the app shell without cookies so a background fetch cannot overwrite 
     }
     unlink($shell);
 });
+
+it('serves the TV board as its own old-browser page, with its inline script allowed by hash', function (): void {
+    File::delete($this->index);
+
+    $response = $this->get('/tv');
+
+    $response->assertOk()->assertHeader('Content-Type', 'text/html; charset=UTF-8')->assertSee('/public/tv', false);
+    preg_match('#<script>(.*?)</script>#s', $response->getContent(), $m);
+    expect($m[1] ?? '')->not->toContain('=>')->not->toContain('const ')->not->toContain('fetch(')
+        ->and((string) $response->headers->get('Content-Security-Policy'))->toContain("'sha256-".base64_encode(hash('sha256', $m[1], true))."'")
+        ->not->toContain('unsafe-eval');
+});
