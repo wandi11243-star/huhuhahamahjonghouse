@@ -156,6 +156,8 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
 
   await test.step('empat pemain duduk', async () => {
     await players[0]!.goto(`/m/${TABLE}`)
+    await expect(players[0]!.getByRole('link', { name: 'Lihat aturan main' })).toBeVisible()
+    await players[0]!.screenshot({ path: 'test-results/shots/meja-belum-duduk.png' })
     await players[0]!.getByRole('button', { name: 'Duduk dan mulai' }).click()
     await expect(players[0]!.getByText('Kamu').first()).toBeVisible()
     for (const p of players.slice(1)) {

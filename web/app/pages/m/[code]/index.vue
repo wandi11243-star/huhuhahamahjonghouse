@@ -389,28 +389,32 @@ const { logo } = useVenue()
           <p class="font-semibold">
             Meja sudah dibuka. Belum ada yang duduk.
           </p>
-          <NuxtLink
-            to="/hitung?tab=aturan"
-            class="mt-2 inline-flex items-center gap-1 text-sm font-semibold underline"
-          >
-            <UIcon name="i-lucide-book-open" /> Lihat aturan main dulu
-          </NuxtLink>
-          <UButton
-            v-if="data.me"
-            class="mt-3"
-            color="warning"
-            @click="sit()"
-          >
-            Duduk dan mulai
-          </UButton>
-          <UButton
-            v-else
-            :to="`/masuk?next=/m/${code}`"
-            class="mt-3"
-            color="warning"
-          >
-            Masuk untuk duduk
-          </UButton>
+          <div class="mt-3 grid gap-2 sm:grid-cols-2">
+            <NuxtLink
+              to="/hitung?tab=aturan"
+              class="btn btn-line min-h-12 text-base"
+            >
+              <UIcon
+                name="i-lucide-book-open"
+                class="size-5"
+              /> Lihat aturan main
+            </NuxtLink>
+            <button
+              v-if="data.me"
+              type="button"
+              class="btn btn-gold min-h-12 text-base"
+              @click="sit()"
+            >
+              Duduk dan mulai
+            </button>
+            <NuxtLink
+              v-else
+              :to="`/masuk?next=/m/${code}`"
+              class="btn btn-gold min-h-12 text-base"
+            >
+              Masuk untuk duduk
+            </NuxtLink>
+          </div>
         </div>
 
         <nav
