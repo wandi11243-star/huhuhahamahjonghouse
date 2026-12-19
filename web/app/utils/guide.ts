@@ -195,6 +195,18 @@ export const GUIDE: GuideTopic[] = [
     notes: ['Pemain yang hadir harus kelipatan 4.', 'Hadiah berupa uang, voucher, atau saldo ditolak sistem.'],
   },
   {
+    id: 'peringkat', group: 'Tiap hari', title: 'Kelola peringkat', icon: 'i-lucide-medal', roles: OWNER, to: '/pos/peringkat',
+    intro: 'Lihat poin tiap member, reset peringkat, dan hapus skor yang salah dari peringkat.',
+    steps: [
+      'Buka Game & acara, lalu Peringkat. Bisa juga dari tombol Kelola di kotak Peringkat malam ini di Beranda.',
+      'Pilih Malam ini, Minggu ini, Bulan ini, atau Musim untuk melihat poin yang terkumpul tiap member.',
+      'Reset malam ini: peringkat malam ini mulai dari 0 untuk semua member. Reset semua dari 0: semua peringkat mulai dari 0.',
+      'Tombol Reset di baris member hanya mereset member itu. Tombol Riwayat menampilkan game-nya, dan Hapus mengeluarkan skor satu game dari peringkat.',
+      'Semua perubahan tercatat di Riwayat perubahan. Tekan Batalkan kalau salah, skornya dihitung lagi.',
+    ],
+    notes: ['Data game dan hand tidak pernah dihapus, hanya tidak dihitung di peringkat.'],
+  },
+  {
     id: 'tutup', group: 'Tiap hari', title: 'Shift dan tutup kasir', icon: 'i-lucide-lock', roles: MONEY, to: '/pos/tutup',
     intro: 'Mencocokkan uang yang ada dengan catatan sistem.',
     steps: [

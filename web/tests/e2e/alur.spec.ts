@@ -259,6 +259,26 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await expect(players[3]!.getByText('Koh Ahong').first()).toBeVisible()
   })
 
+  await test.step('pemilik mereset peringkat lalu membatalkannya', async () => {
+    await pos.goto('/pos/peringkat')
+    await pos.getByRole('tab', { name: 'Bulan ini' }).click()
+    const board = pos.locator('section').filter({ hasText: 'member punya poin' })
+    await expect(board.getByText('Koh Ahong')).toBeVisible()
+    await pos.getByRole('button', { name: 'Reset semua dari 0' }).click()
+    await pos.getByLabel('Alasan').fill('uji e2e')
+    await pos.getByRole('button', { name: 'Reset sekarang' }).click()
+    await expect(pos.getByText('Belum ada poin di peringkat ini.')).toBeVisible()
+    await expect(pos.getByText('Reset dari 0 untuk semua member')).toBeVisible()
+    await pos.screenshot({ path: 'test-results/shots/peringkat-reset.png', fullPage: true })
+    await pos.getByRole('button', { name: 'Batalkan' }).click()
+    await expect(board.getByText('Koh Ahong')).toBeVisible()
+    await expect(pos.getByText(/Dibatalkan .* oleh/)).toBeVisible()
+    await board.getByRole('button', { name: 'Riwayat' }).first().click()
+    await expect(pos.getByRole('dialog').getByRole('button', { name: 'Hapus' }).first()).toBeVisible()
+    await pos.screenshot({ path: 'test-results/shots/peringkat-riwayat.png', fullPage: true })
+    await pos.getByRole('dialog').getByRole('button', { name: 'Tutup' }).click()
+  })
+
   await test.step('laporan dan pembukuan satu halaman, saklar pengaturan tersimpan', async () => {
     await pos.goto('/pos/pembukuan')
     await expect(pos).toHaveURL(/\/pos\/laporan\?bagian=untung/)

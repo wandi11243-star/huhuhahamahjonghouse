@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Game\Http\Controllers\EventController;
 use App\Modules\Game\Http\Controllers\GameController;
 use App\Modules\Game\Http\Controllers\PlayController;
+use App\Modules\Game\Http\Controllers\RankController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('play')->group(function (): void {
@@ -47,6 +48,11 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
         Route::post('seasons/{season}/award', [GameController::class, 'award']);
         Route::post('rules', [GameController::class, 'saveRule']);
         Route::post('rules/{rule}/archive', [GameController::class, 'archiveRule'])->whereNumber('rule');
+        Route::get('ranks', [RankController::class, 'index']);
+        Route::get('ranks/members/{member}', [RankController::class, 'member'])->whereNumber('member');
+        Route::post('ranks/reset', [RankController::class, 'reset']);
+        Route::post('ranks/hide', [RankController::class, 'hide']);
+        Route::post('ranks/changes/{change}/undo', [RankController::class, 'undo'])->whereNumber('change');
     });
 });
 

@@ -405,10 +405,17 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
             <h2 class="font-display text-lg font-extrabold">
               Peringkat malam ini
             </h2>
-            <NuxtLink
-              to="/pos/game"
-              class="btn btn-xs btn-line"
-            >Game</NuxtLink>
+            <div class="flex gap-1">
+              <NuxtLink
+                v-if="owner"
+                to="/pos/peringkat"
+                class="btn btn-xs btn-line"
+              >Kelola</NuxtLink>
+              <NuxtLink
+                to="/pos/game"
+                class="btn btn-xs btn-line"
+              >Game</NuxtLink>
+            </div>
           </div>
           <p
             v-if="data.games"
