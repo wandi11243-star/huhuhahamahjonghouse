@@ -151,10 +151,10 @@ const { logo } = useVenue()
 </script>
 
 <template>
-  <div class="min-h-screen bg-festive text-tile">
+  <div class="theme-light min-h-screen text-tile">
     <div class="mx-auto max-w-5xl px-4 pb-40 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
       <div v-if="data">
-        <header class="-mx-4 -mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b-4 border-cinnabar bg-felt-deep/95 px-4 py-2 lg:mx-0 lg:mt-0 lg:rounded-2xl">
+        <header class="theme-base text-tile -mx-4 -mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b-4 border-cinnabar bg-felt-deep/95 px-4 py-2 lg:mx-0 lg:mt-0 lg:rounded-2xl">
           <NuxtLink
             to="/"
             class="flex min-w-0 items-center gap-2"
@@ -258,6 +258,43 @@ const { logo } = useVenue()
           </p>
         </div>
 
+        <div
+          v-if="g && live.length === 0"
+          class="mt-4 panel p-4"
+        >
+          <p class="text-xs font-semibold text-tile/70">
+            Aturan main meja ini
+          </p>
+          <p class="font-display text-2xl font-extrabold leading-tight">
+            {{ g.rule.name }}
+          </p>
+          <p class="text-sm text-tile/80">
+            {{ g.rule.short }}
+          </p>
+          <div class="mt-3 grid gap-2 sm:grid-cols-2">
+            <button
+              v-if="canRecord"
+              type="button"
+              class="btn btn-gold min-h-12"
+              @click="sheet = { kind: 'setup' }"
+            >
+              <UIcon name="i-lucide-settings-2" /> Pilih aturan dan dealer
+            </button>
+            <NuxtLink
+              :to="`/hitung?tab=aturan&r=${g.ruleset}`"
+              class="btn btn-line min-h-12"
+            >
+              <UIcon name="i-lucide-book-open" /> Baca aturannya
+            </NuxtLink>
+          </div>
+          <p
+            v-if="canRecord"
+            class="mt-2 text-xs text-tile/70"
+          >
+            Aturan bisa diganti sampai hand pertama dicatat.
+          </p>
+        </div>
+
         <section
           v-if="g"
           class="mt-4"
@@ -267,7 +304,7 @@ const { logo } = useVenue()
             class="relative rounded-[28px] bg-felt p-3 shadow-[inset_0_0_0_6px_#0B5E2B,inset_0_0_40px_rgba(0,0,0,.35)]"
           >
             <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[1fr_1.1fr_1fr]">
-              <div class="sm:col-start-2 sm:row-start-1">
+              <div class="order-1 sm:order-none sm:col-start-2 sm:row-start-1">
                 <SeatCard
                   v-if="arranged.top"
                   :s="arranged.top"
@@ -277,7 +314,7 @@ const { logo } = useVenue()
                   @guest="seat => sheet = { kind: 'guest', seat }"
                 />
               </div>
-              <div class="sm:col-start-1 sm:row-start-2">
+              <div class="order-3 sm:order-none sm:col-start-1 sm:row-start-2">
                 <SeatCard
                   v-if="arranged.left"
                   :s="arranged.left"
@@ -315,7 +352,7 @@ const { logo } = useVenue()
                   </p>
                 </div>
               </div>
-              <div class="sm:col-start-3 sm:row-start-2">
+              <div class="order-2 sm:order-none sm:col-start-3 sm:row-start-2">
                 <SeatCard
                   v-if="arranged.right"
                   :s="arranged.right"
@@ -325,7 +362,7 @@ const { logo } = useVenue()
                   @guest="seat => sheet = { kind: 'guest', seat }"
                 />
               </div>
-              <div class="col-span-2 sm:col-span-1 sm:col-start-2 sm:row-start-3">
+              <div class="order-4 sm:order-none sm:col-start-2 sm:row-start-3">
                 <SeatCard
                   v-if="arranged.bottom"
                   :s="arranged.bottom"
@@ -352,22 +389,32 @@ const { logo } = useVenue()
           <p class="font-semibold">
             Meja sudah dibuka. Belum ada yang duduk.
           </p>
-          <UButton
-            v-if="data.me"
-            class="mt-3"
-            color="warning"
-            @click="sit()"
-          >
-            Duduk dan mulai
-          </UButton>
-          <UButton
-            v-else
-            :to="`/masuk?next=/m/${code}`"
-            class="mt-3"
-            color="warning"
-          >
-            Masuk untuk duduk
-          </UButton>
+          <div class="mt-3 grid gap-2 sm:grid-cols-2">
+            <NuxtLink
+              to="/hitung?tab=aturan"
+              class="btn btn-line min-h-12 text-base"
+            >
+              <UIcon
+                name="i-lucide-book-open"
+                class="size-5"
+              /> Lihat aturan main
+            </NuxtLink>
+            <button
+              v-if="data.me"
+              type="button"
+              class="btn btn-gold min-h-12 text-base"
+              @click="sit()"
+            >
+              Duduk dan mulai
+            </button>
+            <NuxtLink
+              v-else
+              :to="`/masuk?next=/m/${code}`"
+              class="btn btn-gold min-h-12 text-base"
+            >
+              Masuk untuk duduk
+            </NuxtLink>
+          </div>
         </div>
 
         <nav
@@ -559,7 +606,7 @@ const { logo } = useVenue()
 
     <div
       v-if="canRecord && g"
-      class="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-felt via-felt to-transparent pb-4 pt-6"
+      class="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#f3f8f4] via-[#f3f8f4] to-transparent pb-4 pt-6"
       style="padding-bottom: max(16px, env(safe-area-inset-bottom))"
     >
       <div class="mx-auto flex max-w-5xl gap-2 px-4 lg:pr-[364px]">
@@ -585,7 +632,7 @@ const { logo } = useVenue()
             Siapa yang menang?
           </UButton>
           <button
-            class="rounded-2xl bg-tile px-4 leading-tight text-ink"
+            class="rounded-2xl border-2 border-felt/30 bg-tile px-4 leading-tight text-ink"
             @click="draw"
           >
             <b class="block">Seri</b><span class="text-[11px]">tidak ada yang menang</span>

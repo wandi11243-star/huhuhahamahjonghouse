@@ -26,10 +26,10 @@ const isOn = (to: string): boolean => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-festive text-tile md:flex print:block print:bg-white">
+  <div class="theme-light min-h-screen text-tile md:flex print:block print:bg-white">
     <nav
       v-if="showNav"
-      class="hidden md:flex md:w-24 lg:w-60 shrink-0 flex-col gap-1 sticky top-0 h-screen overflow-y-auto bg-felt-deep border-r-4 border-cinnabar px-2 py-4 lg:px-3 print:hidden"
+      class="theme-base text-tile hidden md:flex md:w-24 lg:w-60 shrink-0 flex-col gap-1 sticky top-0 h-screen overflow-y-auto bg-felt-deep border-r-4 border-cinnabar px-2 py-4 lg:px-3 print:hidden"
       aria-label="Menu samping"
     >
       <NuxtLink
@@ -63,7 +63,7 @@ const isOn = (to: string): boolean => {
       <!-- Bar atas: logo Huhu Haha, tombol ukuran tulisan, dan tombol masuk untuk tamu. -->
       <header
         v-if="showNav"
-        class="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b-4 border-cinnabar bg-felt-deep/95 px-4 py-2 backdrop-blur md:px-6 print:hidden"
+        class="theme-base text-tile sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b-4 border-cinnabar bg-felt-deep/95 px-4 py-2 backdrop-blur md:px-6 print:hidden"
       >
         <NuxtLink
           to="/"
@@ -106,7 +106,7 @@ const isOn = (to: string): boolean => {
 
     <nav
       v-if="showNav"
-      class="fixed inset-x-0 bottom-0 z-20 bg-felt-deep border-t-4 border-cinnabar md:hidden print:hidden"
+      class="theme-base fixed inset-x-0 bottom-0 z-20 bg-felt-deep border-t-4 border-cinnabar md:hidden print:hidden"
       style="padding-bottom: env(safe-area-inset-bottom)"
       aria-label="Menu bawah"
     >
