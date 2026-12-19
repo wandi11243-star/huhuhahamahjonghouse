@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\SpaController;
+use App\Http\Controllers\TvController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,5 +15,7 @@ use Illuminate\Support\Facades\Route;
  */
 Route::withoutMiddleware('web')->group(function (): void {
     Route::get('/', SpaController::class);
+    // Papan TV berdiri sendiri (ES5), supaya jalan di browser bawaan TV yang tua.
+    Route::get('/tv', TvController::class);
     Route::get('/{path}', SpaController::class)->where('path', '^(?!api(/|$)|sanctum(/|$)|docs/api|up$).*$');
 });
