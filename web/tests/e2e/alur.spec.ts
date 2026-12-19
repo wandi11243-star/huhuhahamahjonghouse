@@ -257,6 +257,12 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await tv.screenshot({ path: 'test-results/shots/tv-pendek.png' })
     await players[3]!.goto('/ranking')
     await expect(players[3]!.getByText('Koh Ahong').first()).toBeVisible()
+    await players[3]!.goto('/')
+    await players[3]!.waitForLoadState('networkidle')
+    await players[3]!.screenshot({ path: 'test-results/shots/member-beranda.png', fullPage: true })
+    await players[3]!.goto('/kartu')
+    await players[3]!.waitForLoadState('networkidle')
+    await players[3]!.screenshot({ path: 'test-results/shots/member-kartu.png', fullPage: true })
   })
 
   await test.step('pemilik mereset peringkat lalu membatalkannya', async () => {
