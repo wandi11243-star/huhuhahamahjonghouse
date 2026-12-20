@@ -17,5 +17,6 @@ Route::withoutMiddleware('web')->group(function (): void {
     Route::get('/', SpaController::class);
     // Papan TV berdiri sendiri (ES5), supaya jalan di browser bawaan TV yang tua.
     Route::get('/tv', TvController::class);
+    Route::get('/tv.js', [TvController::class, 'script']);
     Route::get('/{path}', SpaController::class)->where('path', '^(?!api(/|$)|sanctum(/|$)|docs/api|up$).*$');
 });
