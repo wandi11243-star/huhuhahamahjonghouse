@@ -8,21 +8,20 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\File;
 
 /**
- * Papan TV tanpa Nuxt (resources/views/tv.blade.php). Browser bawaan TV yang tua tidak bisa menjalankan aplikasi Nuxt,
- * jadi halaman ini hanya memakai ES5 dan CSS lama. Skrip dan gaya inline diizinkan lewat hash SHA-256.
+ * Papan TV tanpa Nuxt (resources/views/tv.blade.php + resources/js/tv.js). Browser bawaan TV yang tua tidak bisa menjalankan
+ * aplikasi Nuxt, jadi halaman ini hanya memakai ES5 dan CSS lama. Skripnya file terpisah (bukan inline dengan hash),
+ * karena browser TV lama hanya mengenal CSP versi 1: hash diabaikan dan skrip inline ikut diblokir.
  */
 class TvController extends Controller
 {
     public function __invoke(): Response
     {
-        $html = view('tv', ['fonts' => $this->fonts()])->render();
-
-        return response($html, 200, [
+        return response(view('tv', ['fonts' => $this->fonts()])->render(), 200, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Cache-Control' => 'no-cache',
             'Content-Security-Policy' => implode('; ', [
                 "default-src 'self'",
-                'script-src '.$this->hash('script', $html),
+                "script-src 'self'",
                 "style-src 'self' 'unsafe-inline'",
                 "img-src 'self' data: blob:",
                 "connect-src 'self'",
@@ -31,6 +30,14 @@ class TvController extends Controller
                 "form-action 'none'",
                 "frame-ancestors 'none'",
             ]),
+        ]);
+    }
+
+    public function script(): Response
+    {
+        return response(File::get(resource_path('js/tv.js')), 200, [
+            'Content-Type' => 'application/javascript; charset=UTF-8',
+            'Cache-Control' => 'no-cache',
         ]);
     }
 
@@ -49,17 +56,5 @@ class TvController extends Controller
             ->filter(fn (string $rule): bool => (bool) preg_match('#font-family:"(Baloo 2|Plus Jakarta Sans)"#', $rule))
             ->map(fn (string $rule): string => str_replace('url(./fonts/', 'url(/_nuxt/fonts/', $rule))
             ->implode("\n");
-    }
-
-    private function hash(string $tag, string $html): string
-    {
-        $hashes = ["'self'"];
-        if (preg_match_all("#<{$tag}>(.*?)</{$tag}>#s", $html, $m) > 0) {
-            foreach ($m[1] as $body) {
-                $hashes[] = "'sha256-".base64_encode(hash('sha256', $body, true))."'";
-            }
-        }
-
-        return implode(' ', $hashes);
     }
 }
