@@ -13,4 +13,11 @@ return [
     */
     'spa_shell' => env('SPA_SHELL_PATH'),
 
+    /*
+    | Alamat kasir terpisah, misalnya https://admin.huhuhahamahjonghouse.com. Bila diisi, halaman /pos dan API staf
+    | hanya dibuka di alamat ini, dan domain utama menjawab 404. Kosong = kasir tetap di /pos domain utama.
+    | Isi hanya setelah subdomain dan SSL-nya aktif, supaya staf tidak terkunci.
+    */
+    'admin_url' => env('ADMIN_URL'),
+
 ];

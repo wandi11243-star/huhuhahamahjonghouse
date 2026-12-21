@@ -23,7 +23,10 @@ return [
         'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
         Sanctum::currentApplicationUrlWithPort(),
         // Sanctum::currentRequestHost(),
-    ))),
+    )).(is_string($admin = parse_url((string) env('ADMIN_URL'), PHP_URL_HOST)) && $admin !== ''
+        // Kasir di subdomain admin (lihat config/huhuhaha.php) juga memakai login cookie.
+        ? ','.$admin.(($port = parse_url((string) env('ADMIN_URL'), PHP_URL_PORT)) ? ':'.$port : '')
+        : '')),
 
     /*
     |--------------------------------------------------------------------------

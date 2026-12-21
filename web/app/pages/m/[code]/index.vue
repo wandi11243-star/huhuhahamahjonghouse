@@ -165,7 +165,7 @@ const { logo } = useVenue()
 /** Salin alamat meja ini untuk dikirim ke teman semeja, supaya tidak perlu mengetik. */
 const copied = ref(false)
 async function copyLink(): Promise<void> {
-  const link = `${window.location.origin}/m/${code}`
+  const link = `${publicOrigin()}/m/${code}`
   try {
     await navigator.clipboard.writeText(link)
   }

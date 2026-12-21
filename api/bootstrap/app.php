@@ -9,6 +9,7 @@ use App\Http\Middleware\EnsureCashier;
 use App\Http\Middleware\EnsureOwner;
 use App\Http\Middleware\RejectNullBytes;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\StaffOnAdminSite;
 use App\Support\ApiResponse;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -33,7 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
-        $middleware->api(prepend: [RejectNullBytes::class]);
+        $middleware->api(prepend: [StaffOnAdminSite::class, RejectNullBytes::class]);
         // Login dan peran dicek sebelum model dicari, supaya orang tanpa izin selalu dapat 401 atau 403 dan tidak bisa
         // menebak ID mana yang ada lewat beda 404.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: AuthenticateStaff::class);
