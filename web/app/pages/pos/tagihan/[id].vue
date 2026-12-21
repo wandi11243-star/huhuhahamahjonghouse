@@ -568,7 +568,7 @@ const print = (): void => {
             </label>
           </div>
           <div
-            class="scroll-thin flex gap-1 overflow-x-auto mb-3 pb-1"
+            class="no-bar flex gap-1 overflow-x-auto mb-3 pb-1"
             role="tablist"
           >
             <button

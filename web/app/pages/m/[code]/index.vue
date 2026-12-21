@@ -15,6 +15,10 @@ const sheet = ref<{ kind: 'hand' | 'kong' | 'penalty' | 'manual' | 'guest' | 'se
 const handRef = ref<{ fail: (m: string) => void } | null>(null)
 const smallRef = ref<{ fail: (e: unknown) => void } | null>(null)
 const open = ref<number | null>(null)
+/** Tampilan riwayat: daftar hand atau lembar skor ala kertas catatan. */
+const view = ref<'daftar' | 'lembar'>('daftar')
+const scoreRef = ref<{ reset: () => void } | null>(null)
+const saving = ref(false)
 
 const HAN = ['東', '南', '西', '北']
 const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString('id-ID')
@@ -60,14 +64,23 @@ async function act(fn: () => Promise<unknown>): Promise<boolean> {
   }
 }
 async function record(input: HandInput): Promise<void> {
+  saving.value = true
+  err.value = ''
   try {
     await post('/play/hand', { code, ...input })
     await reload()
     sheet.value = null
+    scoreRef.value?.reset()
   }
   catch (e) {
     handRef.value?.fail((e as Error).message)
     smallRef.value?.fail(e)
+    if (!sheet.value) {
+      err.value = (e as Error).message
+    }
+  }
+  finally {
+    saving.value = false
   }
 }
 async function saveGuest(seat: number, name: string): Promise<void> {
@@ -148,13 +161,30 @@ const showSummary = (): void => {
 }
 const canCancel = (h: HandRow): boolean => h.mine && h.id === lastLive.value?.id && Date.now() - parseServerTime(h.occurred_at) < 10 * 60000
 const { logo } = useVenue()
+
+/** Salin alamat meja ini untuk dikirim ke teman semeja, supaya tidak perlu mengetik. */
+const copied = ref(false)
+async function copyLink(): Promise<void> {
+  const link = `${window.location.origin}/m/${code}`
+  try {
+    await navigator.clipboard.writeText(link)
+  }
+  catch {
+    window.prompt('Salin link meja ini:', link)
+    return
+  }
+  copied.value = true
+  setTimeout(() => {
+    copied.value = false
+  }, 2000)
+}
 </script>
 
 <template>
   <div class="theme-light min-h-screen text-tile">
     <div class="mx-auto max-w-5xl px-4 pb-40 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
       <div v-if="data">
-        <header class="theme-base text-tile -mx-4 -mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b-4 border-cinnabar bg-felt-deep/95 px-4 py-2 lg:mx-0 lg:mt-0 lg:rounded-2xl">
+        <header class="-mx-4 -mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--tema-line)] bg-white px-4 py-2 lg:mx-0 lg:mt-0 lg:rounded-2xl lg:border">
           <NuxtLink
             to="/"
             class="flex min-w-0 items-center gap-2"
@@ -181,7 +211,7 @@ const { logo } = useVenue()
           <UButton
             v-else
             :to="`/masuk?next=/m/${code}`"
-            color="warning"
+            color="primary"
             size="sm"
           >
             Masuk
@@ -205,6 +235,43 @@ const { logo } = useVenue()
             <UIcon name="i-lucide-book-open" /> {{ g.rule.short }}
           </NuxtLink>
         </div>
+        <!-- Belum masuk: ajakan masuk yang besar di atas, supaya pemain langsung tahu cara mulai main. -->
+        <section
+          v-if="!data.me"
+          class="bg-tema mt-4 rounded-3xl p-5 shadow-[0_10px_24px_rgb(var(--tema-rgb)/.30)]"
+          aria-label="Masuk untuk main"
+        >
+          <p class="font-display text-2xl leading-tight font-extrabold">
+            Masuk dulu untuk duduk dan main
+          </p>
+          <p class="mt-1 text-sm text-white/85">
+            Skor kamu tercatat dan masuk peringkat. Belum punya akun? Daftar gratis, cukup nomor HP dan PIN.
+          </p>
+          <div class="mt-4 grid gap-2 sm:grid-cols-2">
+            <NuxtLink
+              :to="`/masuk?next=/m/${code}`"
+              class="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white text-lg font-extrabold text-[var(--tema-deep)] shadow-[0_4px_0_rgb(0_0_0/.18)] active:translate-y-0.5"
+            >
+              <UIcon
+                name="i-lucide-log-in"
+                class="size-6"
+              /> Masuk
+            </NuxtLink>
+            <NuxtLink
+              :to="`/masuk?mode=daftar&next=/m/${code}`"
+              class="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-gold text-lg font-extrabold text-ink shadow-[0_4px_0_var(--color-gold-deep)] active:translate-y-0.5"
+            >
+              <UIcon
+                name="i-lucide-user-plus"
+                class="size-6"
+              /> Daftar member
+            </NuxtLink>
+          </div>
+          <p class="mt-3 text-xs text-white/80">
+            Tidak mau daftar? Main sebagai tamu: minta pemain yang sudah duduk mengisi kursimu lewat tombol Isi tamu.
+          </p>
+        </section>
+
         <p
           v-if="err"
           role="alert"
@@ -301,7 +368,7 @@ const { logo } = useVenue()
         >
           <div
             aria-label="Skor meja"
-            class="relative rounded-[28px] bg-felt p-3 shadow-[inset_0_0_0_6px_#0B5E2B,inset_0_0_40px_rgba(0,0,0,.35)]"
+            class="papan relative rounded-[28px] bg-felt p-3 shadow-[inset_0_0_0_6px_var(--tema-deep),inset_0_0_40px_rgba(0,0,0,.35)]"
           >
             <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[1fr_1.1fr_1fr]">
               <div class="order-1 sm:order-none sm:col-start-2 sm:row-start-1">
@@ -324,7 +391,7 @@ const { logo } = useVenue()
                   @guest="seat => sheet = { kind: 'guest', seat }"
                 />
               </div>
-              <div class="order-first col-span-2 grid place-items-center rounded-2xl bg-felt-deep py-3 text-center sm:order-none sm:col-span-1 sm:col-start-2 sm:row-start-2">
+              <div class="order-first col-span-2 bg-felt-deep grid place-items-center rounded-2xl py-3 text-center sm:order-none sm:col-span-1 sm:col-start-2 sm:row-start-2">
                 <div>
                   <p
                     class="font-serif text-5xl font-bold leading-none text-gold"
@@ -488,16 +555,53 @@ const { logo } = useVenue()
           v-if="g"
           class="mt-6"
         >
-          <h3 class="mb-2 text-lg font-bold">
-            Hand <span class="num text-tile/60">{{ winCount }}</span>
-          </h3>
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-lg font-bold">
+              Hand <span class="num text-tile/60">{{ winCount }}</span>
+            </h3>
+            <div
+              class="grid grid-cols-2 gap-1 rounded-xl bg-[var(--tema-soft)] p-1"
+              role="tablist"
+              aria-label="Tampilan skor"
+            >
+              <button
+                v-for="[k, t] in ([['daftar', 'Daftar hand'], ['lembar', 'Lembar skor']] as const)"
+                :key="k"
+                type="button"
+                role="tab"
+                :aria-selected="view === k"
+                class="min-h-10 rounded-lg px-3 text-sm font-bold"
+                :class="view === k ? 'bg-[var(--tema)] text-white' : 'text-ink'"
+                @click="view = k"
+              >
+                {{ t }}
+              </button>
+            </div>
+          </div>
+          <ScoreSheet
+            v-if="view === 'lembar'"
+            ref="scoreRef"
+            :game="g"
+            :hands="live"
+            :can-record="canRecord"
+            :busy="saving"
+            @hand="record"
+          />
           <p
-            v-if="!g.hands.length"
+            v-else-if="!g.hands.length"
             class="text-sm text-tile/75"
           >
-            Belum ada hand. Tekan <b>Siapa yang menang?</b> setiap ada yang hu.
+            <template v-if="canRecord">
+              Belum ada hand. Tekan <b>Siapa yang menang?</b> di bawah setiap ada yang hu.
+            </template>
+            <template v-else>
+              Belum ada hand. Tombol <b>Siapa yang menang?</b> muncul setelah kamu duduk di salah satu kursi.
+            </template>
           </p>
-          <ul class="space-y-2">
+          <ul
+            v-if="view === 'daftar'"
+            class="space-y-2"
+          >
             <li
               v-for="h in g.hands.slice(0, 30)"
               :key="h.id"
@@ -534,7 +638,7 @@ const { logo } = useVenue()
                   v-for="s in g.seats"
                   :key="s.seat"
                   class="num rounded-lg py-1 text-center text-sm font-bold"
-                  :class="(h.scores[s.seat] ?? 0) > 0 ? 'bg-jade text-white' : (h.scores[s.seat] ?? 0) < 0 ? 'bg-red-dot text-white' : 'bg-felt'"
+                  :class="(h.scores[s.seat] ?? 0) > 0 ? 'bg-jade text-white' : (h.scores[s.seat] ?? 0) < 0 ? 'bg-red-dot text-white' : 'bg-[var(--tema-soft)] text-ink'"
                 >{{ fmt(h.scores[s.seat] ?? 0) }}</span>
               </div>
               <button
@@ -606,7 +710,7 @@ const { logo } = useVenue()
 
     <div
       v-if="canRecord && g"
-      class="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#f3f8f4] via-[#f3f8f4] to-transparent pb-4 pt-6"
+      class="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[var(--tema-bg)] via-[var(--tema-bg)] to-transparent pb-4 pt-6"
       style="padding-bottom: max(16px, env(safe-area-inset-bottom))"
     >
       <div class="mx-auto flex max-w-5xl gap-2 px-4 lg:pr-[364px]">
@@ -614,7 +718,7 @@ const { logo } = useVenue()
           v-if="g.rule.manual"
           block
           size="xl"
-          color="warning"
+          color="primary"
           icon="i-lucide-plus"
           class="flex-1"
           @click="sheet = { kind: 'manual' }"
@@ -624,7 +728,7 @@ const { logo } = useVenue()
         <template v-else>
           <UButton
             size="xl"
-            color="warning"
+            color="primary"
             icon="i-lucide-plus"
             class="flex-1 justify-center"
             @click="sheet = { kind: 'hand' }"
@@ -698,6 +802,14 @@ const { logo } = useVenue()
             @click="sheet = { kind: 'setup' }"
           >
             <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-scan-line" /></span><span class="flex-1">Atur dealer pertama dan aturan</span>
+          </button>
+        </li>
+        <li>
+          <button
+            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
+            @click="copyLink"
+          >
+            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-link'" /></span><span class="flex-1">{{ copied ? 'Link meja tersalin' : 'Salin link meja ini' }}</span>
           </button>
         </li>
         <li v-if="seated">

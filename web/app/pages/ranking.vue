@@ -52,7 +52,7 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
       {{ data?.rule }}. Hanya untuk peringkat, tanpa taruhan.
     </p>
     <div
-      class="mt-4 flex gap-1 overflow-x-auto"
+      class="no-bar mt-4 flex gap-1 overflow-x-auto"
       role="tablist"
     >
       <button

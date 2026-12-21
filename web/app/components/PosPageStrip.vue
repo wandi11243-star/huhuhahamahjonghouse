@@ -16,7 +16,7 @@ const route = useRoute()
       :key="p.to"
       :to="p.to"
       class="flex min-h-11 flex-auto items-center justify-center gap-2 rounded-xl px-3 py-2 text-center font-bold sm:flex-none sm:px-5"
-      :class="onItem(p, route.path) ? 'bg-gold text-ink' : 'text-tile hover:bg-white/10'"
+      :class="onItem(p, route.path) ? 'bg-tile text-felt' : 'text-tile hover:bg-white/10'"
       :aria-current="onItem(p, route.path) ? 'page' : undefined"
     >
       <UIcon

@@ -12,6 +12,7 @@ const RULES = [
 
 const route = useRoute()
 const { memberLogin, memberRegister } = useSession()
+const { logo, name: venue } = useVenue()
 const mode = ref<'masuk' | 'daftar'>(route.query.mode === 'daftar' ? 'daftar' : 'masuk')
 const form = reactive({ name: '', nickname: '', phone: '', pin: '', agreed: false })
 const error = ref('')
@@ -46,11 +47,16 @@ async function submit(): Promise<void> {
 <template>
   <div>
     <div class="pt-8 pb-6 text-center">
-      <h1 class="font-display text-5xl font-extrabold">
-        Huhu Haha
+      <img
+        :src="logo"
+        :alt="venue"
+        class="mx-auto h-32 w-auto drop-shadow-[0_8px_16px_rgb(var(--tema-rgb)/.25)]"
+      >
+      <h1 class="mt-4 font-display text-3xl font-extrabold">
+        {{ mode === 'daftar' ? 'Daftar member' : 'Masuk member' }}
       </h1>
-      <p class="text-tile/80">
-        Mahjong House
+      <p class="text-sm text-tile/70">
+        {{ mode === 'daftar' ? 'Gratis. Skor kamu masuk peringkat.' : 'Pakai nomor HP dan PIN 6 angka.' }}
       </p>
     </div>
 
@@ -59,7 +65,7 @@ async function submit(): Promise<void> {
       @submit.prevent="submit"
     >
       <div
-        class="grid grid-cols-2 gap-1 rounded-xl bg-tile-dim p-1"
+        class="grid grid-cols-2 gap-1 rounded-xl bg-[var(--tema-soft)] p-1"
         role="tablist"
       >
         <button
@@ -68,8 +74,8 @@ async function submit(): Promise<void> {
           type="button"
           role="tab"
           :aria-selected="mode === k"
-          class="rounded-lg py-2 font-bold text-sm"
-          :class="mode === k ? 'bg-felt text-white' : 'text-ink'"
+          class="min-h-11 rounded-lg py-2 font-bold"
+          :class="mode === k ? 'bg-[var(--tema)] text-white shadow-sm' : 'text-ink'"
           @click="mode = k; error = ''"
         >
           {{ t }}
@@ -119,12 +125,12 @@ async function submit(): Promise<void> {
 
       <label
         v-if="mode === 'daftar'"
-        class="flex gap-3 rounded-xl bg-tile-dim p-3 text-sm"
+        class="flex gap-3 rounded-xl bg-[var(--tema-soft)] p-3 text-sm"
       >
         <input
           v-model="form.agreed"
           type="checkbox"
-          class="mt-1 size-5 shrink-0 accent-[#138A3F]"
+          class="mt-1 size-5 shrink-0 accent-[var(--tema)]"
         >
         <span>
           <b>Saya setuju aturan rumah:</b>
@@ -148,6 +154,7 @@ async function submit(): Promise<void> {
         type="submit"
         block
         size="xl"
+        class="min-h-14 justify-center text-lg"
         :loading="busy"
         :label="mode === 'daftar' ? 'Daftar' : 'Masuk'"
       />

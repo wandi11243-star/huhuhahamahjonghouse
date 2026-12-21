@@ -107,7 +107,7 @@ watch([scroller, () => props.day, () => props.slots.length], async () => {
         >
           <div
             class="sticky left-0 z-20 w-(--name) shrink-0 border-r border-line px-3 py-1.5 flex flex-col justify-center"
-            :class="r.id === null ? 'bg-[#fff8e3]' : 'bg-white'"
+            :class="r.id === null ? 'bg-[#eef4f0]' : 'bg-white'"
           >
             <b class="text-sm leading-tight">{{ r.name }}</b>
             <span class="text-xs text-ink/70">{{ r.type_name }}</span>

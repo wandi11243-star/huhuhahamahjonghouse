@@ -183,6 +183,25 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     for (const p of players) {
       await expect(p.getByText('+48').first()).toBeVisible({ timeout: 15_000 })
     }
+    await p0.screenshot({ path: 'test-results/shots/meja-duduk.png', fullPage: true })
+  })
+
+  await test.step('lembar skor: ronde diisi angka langsung, totalnya harus nol', async () => {
+    const p0 = players[0]!
+    await p0.getByRole('tab', { name: 'Lembar skor' }).click()
+    const save = p0.getByRole('button', { name: 'Simpan ronde' })
+    const inputs = p0.getByRole('textbox', { name: /^Skor ronde/ })
+    await inputs.nth(0).fill('60')
+    await inputs.nth(1).fill('20')
+    await inputs.nth(2).fill('20')
+    await expect(save).toBeDisabled()
+    await p0.getByRole('button', { name: 'Seimbangkan' }).click()
+    await expect(inputs.nth(3)).toHaveValue('20')
+    await expect(p0.getByText('Seimbang, siap disimpan.')).toBeVisible()
+    await save.click()
+    await expect(p0.getByText('Ronde 3')).toBeVisible({ timeout: 15_000 })
+    await p0.screenshot({ path: 'test-results/shots/lembar-skor.png', fullPage: true })
+    await p0.getByRole('tab', { name: 'Daftar hand' }).click()
   })
 
   await test.step('pesanan dari HP dikonfirmasi kasir', async () => {
@@ -262,6 +281,17 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await players[3]!.goto('/')
     await players[3]!.waitForLoadState('networkidle')
     await players[3]!.screenshot({ path: 'test-results/shots/member-beranda.png', fullPage: true })
+    // Warna tema pilihan pemain: tersimpan di HP dan ikut ke halaman meja.
+    for (const t of ['Merah', 'Oranye']) {
+      await players[3]!.getByRole('radio', { name: t }).click()
+      await expect(players[3]!.getByRole('radio', { name: t })).toHaveAttribute('aria-checked', 'true')
+      await players[3]!.screenshot({ path: `test-results/shots/member-beranda-${t.toLowerCase()}.png`, fullPage: true })
+    }
+    await players[3]!.goto(`/m/${TABLE}`)
+    await expect(players[3]!.getByText('+48').first()).toBeVisible()
+    await players[3]!.screenshot({ path: 'test-results/shots/meja-oranye.png', fullPage: true })
+    await players[3]!.goto('/')
+    await players[3]!.getByRole('radio', { name: 'Hijau' }).click()
     await players[3]!.goto('/kartu')
     await players[3]!.waitForLoadState('networkidle')
     await players[3]!.screenshot({ path: 'test-results/shots/member-kartu.png', fullPage: true })

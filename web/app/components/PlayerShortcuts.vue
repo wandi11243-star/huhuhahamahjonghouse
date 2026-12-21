@@ -7,24 +7,27 @@ const LINKS = [
 </script>
 
 <template>
-  <ul class="divide-y divide-tile/15 panel">
+  <ul class="divide-y divide-[var(--tema-line)] panel">
     <li
       v-for="l in LINKS"
       :key="l.to"
     >
       <NuxtLink
         :to="l.to"
-        class="flex min-h-16 items-center gap-3 p-4"
+        class="flex min-h-18 items-center gap-3 p-4"
       >
-        <UIcon
+        <span class="ikon-tema"><UIcon
           :name="l.icon"
-          class="size-6 shrink-0 text-gold"
-        />
+          class="size-5"
+        /></span>
         <span class="flex-1 min-w-0">
           <b class="block">{{ l.title }}</b>
           <span class="block text-xs text-tile/70">{{ l.text }}</span>
         </span>
-        <span aria-hidden="true">›</span>
+        <UIcon
+          name="i-lucide-chevron-right"
+          class="size-5 shrink-0 text-tile/50"
+        />
       </NuxtLink>
     </li>
   </ul>

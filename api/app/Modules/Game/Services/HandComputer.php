@@ -28,7 +28,7 @@ class HandComputer
             'seri' => ['kind' => 'seri', 'faan' => 0, 'scores' => [0, 0, 0, 0], 'detail' => []],
             'kong' => $this->kong($rule, $input),
             'penalti' => $this->penalty($rule, $input),
-            'manual' => $this->manual($rule, $input),
+            'manual' => $this->manual($input),
             'menang' => $this->win($rule, $pos, $input),
             default => throw new DomainFail('Jenis hand tidak dikenal.', 422, 'validasi'),
         };
@@ -67,15 +67,12 @@ class HandComputer
     }
 
     /**
-     * @param  array<string, mixed>  $rule
      * @param  array<string, mixed>  $input
      * @return array{kind: string, faan: int, scores: list<int>, detail: array<string, mixed>}
      */
-    private function manual(array $rule, array $input): array
+    private function manual(array $input): array
     {
-        if (! $rule['manual']) {
-            throw DomainFail::conflict('Skor bebas hanya untuk aturan Skor bebas.');
-        }
+        // Lembar skor: boleh di semua aturan. Pemain mengisi skor tiap ronde sendiri, totalnya harus nol.
         $scores = array_map('intval', array_slice(array_values((array) ($input['scores'] ?? [])), 0, 4));
         $scores = array_pad($scores, 4, 0);
         if (array_sum($scores) !== 0) {

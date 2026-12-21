@@ -423,3 +423,21 @@ it('turns the Orama round wind every four hands and lets another member carry on
     expect(DB::table('hands')->where('game_id', $gameId)->count())->toBe(5)
         ->and(DB::table('games')->where('id', $gameId)->value('status'))->toBe('main');
 });
+
+it('records a score-sheet round under any rule, only when the round adds up to zero', function (): void {
+    financeActAs(financeStaff('kasir', 'Sari'));
+    [$tableId, $code] = gameTable();
+    $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
+    memberLogin(financeMember('Ani'));
+    $this->postJson('/api/v1/play/join', ['code' => $code])->assertOk();
+    foreach ([1, 2, 3] as $seat) {
+        $this->postJson('/api/v1/play/guest', ['code' => $code, 'seat' => $seat, 'name' => "Tamu {$seat}"])->assertOk();
+    }
+
+    $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'manual', 'scores' => [10, -5, 0, 0]])->assertStatus(422);
+    $game = $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'manual', 'scores' => [60, -20, -20, -20]])->assertOk()->json('data.game');
+
+    expect($game['ruleset'])->not->toBe('manual')
+        ->and($game['seats'][0]['total'])->toBe(60)
+        ->and($game['hands'][0]['kind'])->toBe('manual');
+});

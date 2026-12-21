@@ -6,7 +6,7 @@ const model = defineModel<T>({ required: true })
 
 <template>
   <div
-    class="flex gap-1 overflow-x-auto pb-1 mb-3 print:hidden"
+    class="no-bar flex gap-1 overflow-x-auto pb-1 mb-3 print:hidden"
     role="tablist"
   >
     <button

@@ -283,7 +283,7 @@ const waitMin = (r: QueueRow): number => Math.max(0, Math.round((now.value - par
     <KitTitle>Reservasi &amp; antrian</KitTitle>
     <div
       role="tablist"
-      class="flex gap-1 overflow-x-auto pb-1 mb-3"
+      class="no-bar flex gap-1 overflow-x-auto pb-1 mb-3"
     >
       <button
         v-for="[k, l] in ([['reservasi', 'Reservasi'], ['antrian', 'Antrian datang langsung']] as const)"

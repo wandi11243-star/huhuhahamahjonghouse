@@ -21,7 +21,7 @@ const hidden = computed(() => props.all.some(i => i.badge && !props.tabs.some(t 
       :key="t.to"
       :to="t.to"
       class="relative flex flex-1 min-w-0 min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold"
-      :class="active(t) ? 'text-gold' : 'text-tile/75'"
+      :class="active(t) ? 'bg-white/15 text-white' : 'text-tile/75'"
       :aria-current="active(t) ? 'page' : undefined"
     >
       <UIcon

@@ -29,7 +29,7 @@ const isOn = (to: string): boolean => {
   <div class="theme-light min-h-screen text-tile md:flex print:block print:bg-white">
     <nav
       v-if="showNav"
-      class="theme-base text-tile hidden md:flex md:w-24 lg:w-60 shrink-0 flex-col gap-1 sticky top-0 h-screen overflow-y-auto bg-felt-deep border-r-4 border-cinnabar px-2 py-4 lg:px-3 print:hidden"
+      class="hidden md:flex md:w-24 lg:w-60 shrink-0 flex-col gap-1 sticky top-0 h-screen overflow-y-auto border-r border-[var(--tema-line)] bg-white px-2 py-4 lg:px-3 print:hidden"
       aria-label="Menu samping"
     >
       <NuxtLink
@@ -49,7 +49,7 @@ const isOn = (to: string): boolean => {
         :key="n.to"
         :to="n.to"
         class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-center text-[11px] font-semibold lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-sm"
-        :class="isOn(n.to) ? 'bg-tile text-ink shadow-[0_3px_0_var(--color-cinnabar)]' : 'text-tile/85 hover:bg-white/10'"
+        :class="isOn(n.to) ? 'bg-[var(--tema-soft)] text-[var(--tema)] font-bold' : 'text-tile/80 hover:bg-[var(--tema-bg)]'"
         :aria-current="isOn(n.to) ? 'page' : undefined"
       >
         <UIcon
@@ -63,7 +63,7 @@ const isOn = (to: string): boolean => {
       <!-- Bar atas: logo Huhu Haha, tombol ukuran tulisan, dan tombol masuk untuk tamu. -->
       <header
         v-if="showNav"
-        class="theme-base text-tile sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b-4 border-cinnabar bg-felt-deep/95 px-4 py-2 backdrop-blur md:px-6 print:hidden"
+        class="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--tema-line)] bg-white/95 px-4 py-2 backdrop-blur md:px-6 print:hidden"
       >
         <NuxtLink
           to="/"
@@ -85,13 +85,13 @@ const isOn = (to: string): boolean => {
         >
           <NuxtLink
             :to="login()"
-            class="btn min-h-10 border-2 border-tile/40 !px-3 !py-1.5 text-sm"
+            class="btn btn-line min-h-10 !px-3 !py-1.5 text-sm"
           >
             Masuk
           </NuxtLink>
           <NuxtLink
             :to="login('daftar')"
-            class="btn btn-gold min-h-10 !px-3 !py-1.5 text-sm"
+            class="btn min-h-10 bg-[var(--tema)] !px-3 !py-1.5 text-sm text-white shadow-[0_3px_0_var(--tema-deep)]"
           >
             Daftar
           </NuxtLink>
@@ -106,7 +106,7 @@ const isOn = (to: string): boolean => {
 
     <nav
       v-if="showNav"
-      class="theme-base fixed inset-x-0 bottom-0 z-20 bg-felt-deep border-t-4 border-cinnabar md:hidden print:hidden"
+      class="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--tema-line)] bg-white shadow-[0_-4px_16px_rgb(var(--tema-rgb)/.08)] md:hidden print:hidden"
       style="padding-bottom: env(safe-area-inset-bottom)"
       aria-label="Menu bawah"
     >
@@ -116,13 +116,13 @@ const isOn = (to: string): boolean => {
           :key="n.to"
           :to="n.to"
           class="relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold"
-          :class="isOn(n.to) ? 'text-gold after:absolute after:inset-x-4 after:top-0 after:h-1 after:rounded-b-full after:bg-gold' : 'text-tile/70'"
+          :class="isOn(n.to) ? 'text-[var(--tema)]' : 'text-tile/65'"
           :aria-current="isOn(n.to) ? 'page' : undefined"
         >
           <!-- Scan meja: tombol bulat yang menonjol di tengah. -->
           <span
             v-if="n.to === '/scan'"
-            class="-mt-8 grid size-14 place-items-center rounded-full border-4 border-felt-deep bg-cinnabar text-white shadow-[0_0_0_2px_var(--color-gold)]"
+            class="-mt-7 grid size-14 place-items-center rounded-2xl border-4 border-white bg-[var(--tema-deep)] text-white shadow-[0_4px_12px_rgb(var(--tema-rgb)/.35)]"
           ><UIcon
             :name="n.icon"
             class="size-7"

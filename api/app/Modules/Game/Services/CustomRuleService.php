@@ -62,8 +62,18 @@ class CustomRuleService
             'penalty' => (int) $x['penalty'], 'dealerStays' => (string) $x['dealer_stays'],
             'values' => $values, 'off' => $off,
             'table' => $pay === 'hk' ? (string) ($x['table'] ?? 'half') : 'half',
+            'points' => null,
             'start' => $pay === 'saldo' ? (int) ($x['start'] ?? 0) : 0,
         ];
+        if ($def['table'] === 'custom') {
+            $points = array_values(array_map('intval', (array) ($x['points'] ?? [])));
+            if (count($points) !== 14) {
+                throw new DomainFail('Isi poin untuk 0 sampai 13 faan.', 422, 'validasi');
+            }
+            $def['points'] = $points;
+        } else {
+            unset($def['points']);
+        }
         if ($def['maxFaan'] > 0 && $def['maxFaan'] < $def['minFaan']) {
             throw new DomainFail('Batas maksimal harus lebih besar dari minimal.', 422, 'validasi');
         }

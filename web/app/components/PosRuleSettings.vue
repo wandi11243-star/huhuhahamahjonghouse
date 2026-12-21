@@ -18,28 +18,9 @@ watch(() => props.value, (v) => {
 const isMain = (key: string): boolean => key === (props.main || 'orama108')
 const isOn = (key: string): boolean => isMain(key) || !off.value.includes(key)
 
-const DEALER_OPTIONS = [['never', 'Dealer selalu pindah'], ['win', 'Dealer tetap bila menang'], ['win_or_draw', 'Dealer tetap bila menang atau seri']] as const
-/** Aturan bawaan yang punya putaran angin: pilihan dealernya bisa diubah di sini. Aturan buatan diubah di formulirnya. */
-const hasDealer = (r: RuleDef): boolean => !r.custom && r.hands > 0
-
-async function setDealer(key: string, mode: string): Promise<void> {
-  const map = all.value.filter(hasDealer).map(r => `${r.key}:${r.key === key ? mode : r.dealerStays}`).join(',')
-  err.value = ''
-  ok.value = ''
-  saving.value = true
-  try {
-    await post('/pos/settings', { rule_dealer: map })
-    ok.value = 'Tersimpan.'
-    await reload()
-    emit('saved')
-  }
-  catch (e) {
-    err.value = (e as Error).message
-  }
-  finally {
-    saving.value = false
-  }
-}
+const DEALER_TEXT: Record<string, string> = { never: 'Dealer selalu pindah', win: 'Dealer tetap bila menang', win_or_draw: 'Dealer tetap bila menang atau seri' }
+/** Aturan bawaan (Orama, HK New, Tarkam Letra) dikunci: hanya bisa dinyalakan atau dimatikan, angkanya tidak bisa diubah. */
+const locked = (r: RuleDef): boolean => !r.custom
 
 async function toggle(key: string): Promise<void> {
   const next = off.value.includes(key) ? off.value.filter(k => k !== key) : [...off.value, key]
@@ -75,7 +56,7 @@ async function toggle(key: string): Promise<void> {
     />
     <p class="text-sm mb-2">
       Aturan yang dimatikan tidak muncul saat memilih aturan di meja, di HP pemain, dan saat membuat acara. Game lama tetap tersimpan.
-      Pilihan dealer berlaku juga untuk game yang sedang berjalan.
+      Aturan bawaan dikunci supaya hitungannya selalu sama. Untuk aturan rumah dengan angka lain, buat aturan baru di bawah.
     </p>
     <ul>
       <li
@@ -86,22 +67,25 @@ async function toggle(key: string): Promise<void> {
         <span class="min-w-0 flex-1">
           <b class="block">{{ r.name }}</b>
           <span class="block text-sm text-ink/70">{{ isMain(r.key) ? 'Aturan utama, selalu menyala. Ganti aturan utama di atas untuk mematikannya.' : r.short }}</span>
-          <select
-            v-if="hasDealer(r)"
-            :value="r.dealerStays"
-            :aria-label="`Dealer ${r.name}`"
-            class="field mt-2 max-w-xs"
-            :disabled="saving"
-            @change="setDealer(r.key, ($event.target as HTMLSelectElement).value)"
+          <span
+            v-if="locked(r)"
+            class="mt-1.5 inline-flex flex-wrap items-center gap-1.5 text-xs"
           >
-            <option
-              v-for="[k, l] in DEALER_OPTIONS"
-              :key="k"
-              :value="k"
-            >
-              {{ l }}
-            </option>
-          </select>
+            <span class="inline-flex items-center gap-1 rounded-full bg-pos px-2 py-0.5 font-semibold">
+              <UIcon
+                name="i-lucide-lock"
+                class="size-3.5"
+              /> Aturan bawaan, tidak bisa diubah
+            </span>
+            <span
+              v-if="r.hands > 0"
+              class="text-ink/70"
+            >{{ DEALER_TEXT[r.dealerStays] }}</span>
+          </span>
+          <span
+            v-else
+            class="mt-1.5 inline-block rounded-full bg-[#e2f0e6] px-2 py-0.5 text-xs font-semibold text-felt"
+          >Buatan sendiri, ubah di bawah</span>
         </span>
         <KitSwitch
           :on="isOn(r.key)"

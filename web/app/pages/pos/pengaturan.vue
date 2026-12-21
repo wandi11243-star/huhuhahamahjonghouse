@@ -609,7 +609,7 @@ async function downloadAll(): Promise<void> {
         />
         <div
           v-else
-          class="print-area grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4"
+          class="print-area grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
         >
           <div
             v-for="t in board.tables"
