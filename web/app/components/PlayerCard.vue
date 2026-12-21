@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { seasonLabel } from '~/utils/format'
+import { parseServerTime, seasonLabel } from '~/utils/format'
 
+interface HistoryRow { id: number, table_name: string | null, hands: number, wins: number, started_at: string, ended_at: string | null, points: number, ruleset: string }
 export interface Card {
+  history?: HistoryRow[]
+  history_total?: number
+  history_page?: number
   nickname: string
   avatar: string
   since: string
@@ -16,7 +20,34 @@ export interface Card {
   awards: { season: string, place: number, prize: string }[]
 }
 
-defineProps<{ card: Card, editable?: boolean, compact?: boolean }>()
+const props = defineProps<{ card: Card, editable?: boolean, compact?: boolean }>()
+const { get } = useApi()
+const older = ref<Card | null>(null)
+const loading = ref(false)
+const failure = ref('')
+const history = computed(() => older.value ?? props.card)
+const page = computed(() => history.value.history_page ?? 1)
+const pages = computed(() => Math.ceil((history.value.history_total ?? 0) / 20))
+watch(() => props.card.nickname, () => {
+  older.value = null
+  failure.value = ''
+})
+async function changePage(next: number): Promise<void> {
+  if (loading.value) return
+  const nickname = props.card.nickname
+  failure.value = ''
+  loading.value = true
+  try {
+    const result = next === 1 ? null : await get<Card>(`/public/player/${encodeURIComponent(nickname)}`, { page: next })
+    if (nickname === props.card.nickname) older.value = result
+  }
+  catch {
+    failure.value = 'Riwayat belum bisa dimuat. Coba lagi.'
+  }
+  finally {
+    loading.value = false
+  }
+}
 defineEmits<{ avatar: [] }>()
 
 /** Hasil per game: kelas warna, ikon, kata, dan penjelasan. M = ada hand yang dimenangkan di game itu. */
@@ -111,6 +142,66 @@ const since = (v: string): string => new Date(v.includes('T') ? v : `${v.replace
         Belum ada game
       </p>
     </section>
+
+    <details
+      v-if="card.history"
+      class="panel mt-3 px-4 py-3"
+      open
+    >
+      <summary class="cursor-pointer py-1 font-bold">
+        Riwayat semua game ({{ card.history_total ?? card.history.length }})
+      </summary>
+      <p
+        v-if="!history.history?.length"
+        class="mt-2 text-sm"
+      >
+        Belum ada game dengan skor tercatat.
+      </p>
+      <ul class="divide-y divide-[var(--tema-line)]">
+        <li
+          v-for="h in history.history"
+          :key="h.id"
+          class="flex items-center justify-between gap-3 py-3"
+        >
+          <div class="min-w-0 text-sm">
+            <b>{{ h.table_name || 'Acara' }}</b> &middot; {{ h.hands }} hand, {{ h.wins }} menang
+            <p class="mt-1 text-xs text-tile/75">
+              {{ new Date(parseServerTime(h.started_at)).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }) }} WIB
+              {{ h.ended_at ? '' : ' - Berlangsung' }}
+            </p>
+          </div>
+          <b class="num shrink-0 text-lg">{{ fmtPoin(Number(h.points)) }}</b>
+        </li>
+      </ul>
+      <p
+        v-if="failure"
+        role="alert"
+      >
+        {{ failure }}
+      </p>
+      <div
+        v-if="pages > 1"
+        class="mt-2 flex items-center justify-between gap-2"
+      >
+        <button
+          type="button"
+          class="btn btn-sm btn-ghost"
+          :disabled="loading || page <= 1"
+          @click="changePage(page - 1)"
+        >
+          Sebelumnya
+        </button>
+        <span class="text-xs">{{ loading ? 'Memuat...' : `${page} / ${pages}` }}</span>
+        <button
+          type="button"
+          class="btn btn-sm btn-ghost"
+          :disabled="loading || page >= pages"
+          @click="changePage(page + 1)"
+        >
+          Berikutnya
+        </button>
+      </div>
+    </details>
 
     <section class="mt-5 grid grid-cols-2 gap-4">
       <div class="tile col-span-2 flex items-end justify-between p-4">

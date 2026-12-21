@@ -175,6 +175,7 @@ final class RuleBook
                     'penalty' => (int) ($d['penalty'] ?? 0), 'combos' => $combos, 'pay' => $pay,
                     'mult' => array_map('intval', (array) ($d['mult'] ?? [])) + Scoring::PAY_DEFAULTS[$pay],
                     'dealerStays' => in_array($d['dealerStays'] ?? '', ['never', 'win', 'win_or_draw'], true) ? (string) $d['dealerStays'] : 'never',
+                    'patterns' => $d['patterns'] ?? [],
                     'values' => (array) ($d['values'] ?? []), 'off' => array_values(array_map('intval', (array) ($d['off'] ?? []))),
                     'table' => $table, 'points' => $points, 'start' => max(0, (int) ($d['start'] ?? 0)),
                     'custom' => true, 'archived' => (bool) $row->archived,

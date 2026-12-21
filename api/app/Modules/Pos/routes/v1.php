@@ -10,21 +10,23 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('pos')->middleware('staff')->group(function (): void {
     Route::get('tables', [TableController::class, 'board']);
-    Route::post('tables/{table}/start', [TableController::class, 'start'])->whereNumber('table');
-    Route::post('tables/{table}/clean', [TableController::class, 'clean'])->whereNumber('table');
-    Route::post('tables/{table}/move', [TableController::class, 'move'])->whereNumber('table');
-    Route::post('sessions/{session}/extend', [TableController::class, 'extend'])->whereNumber('session');
-    Route::post('sessions/{session}/stop', [TableController::class, 'stop'])->whereNumber('session');
+    Route::middleware('area:meja')->group(function (): void {
+        Route::post('tables/{table}/start', [TableController::class, 'start'])->whereNumber('table');
+        Route::post('tables/{table}/clean', [TableController::class, 'clean'])->whereNumber('table');
+        Route::post('tables/{table}/move', [TableController::class, 'move'])->whereNumber('table');
+        Route::post('sessions/{session}/extend', [TableController::class, 'extend'])->whereNumber('session');
+        Route::post('sessions/{session}/stop', [TableController::class, 'stop'])->whereNumber('session');
+    });
 
-    Route::middleware('owner')->group(function (): void {
+    Route::middleware('owner:pengaturan')->group(function (): void {
         Route::get('tables/admin', [TableController::class, 'adminList']);
         Route::post('tables/admin', [TableController::class, 'adminSave']);
     });
 
-    Route::get('bills/history', [PaymentController::class, 'history'])->middleware('cashier');
-    Route::get('report/sales', [ReportController::class, 'sales'])->middleware('cashier');
-    Route::post('bills', [BillController::class, 'create']);
-    Route::prefix('bills/{bill}')->whereNumber(['bill', 'item'])->group(function (): void {
+    Route::get('bills/history', [PaymentController::class, 'history'])->middleware(['cashier', 'area:laporan']);
+    Route::get('report/sales', [ReportController::class, 'sales'])->middleware(['cashier', 'area:laporan,tutup']);
+    Route::post('bills', [BillController::class, 'create'])->middleware('area:meja');
+    Route::prefix('bills/{bill}')->whereNumber(['bill', 'item'])->middleware('area:meja')->group(function (): void {
         Route::get('/', [BillController::class, 'show']);
         Route::post('member', [BillController::class, 'member']);
         Route::post('label', [BillController::class, 'label']);

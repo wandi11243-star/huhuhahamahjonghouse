@@ -2,7 +2,7 @@
 import { periodText } from '~/utils/finance'
 import { todayKey } from '~/utils/format'
 
-definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner', 'kasir'] })
+definePageMeta({ layout: 'pos', middleware: 'staff' })
 
 /** Laporan penjualan dan pembukuan dalam satu halaman. Tanggal yang dipilih berlaku untuk semua bagian. */
 const PARTS = [
@@ -14,8 +14,9 @@ const PARTS = [
 ]
 
 const route = useRoute()
-const { staff, staffStatus } = useSession()
-const isOwner = computed(() => staff.value?.role === 'owner')
+const { staffStatus } = useSession()
+const { ownerCan } = useAccess()
+const isOwner = computed(() => ownerCan('laporan', 1))
 const today = computed(() => staffStatus.value?.today || todayKey())
 const parts = computed(() => PARTS.filter(p => isOwner.value || !p.owner))
 const part = computed(() => parts.value.find(p => p.key === route.query.bagian)?.key ?? 'penjualan')

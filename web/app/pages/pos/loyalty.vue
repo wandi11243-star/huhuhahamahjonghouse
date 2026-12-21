@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { durasi, rupiah } from '~/utils/format'
 
-definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner'] })
+definePageMeta({ layout: 'pos', middleware: 'staff' })
 
 interface Reward { id?: number, name: string, points: number | string, kind: 'potongan' | 'produk' | 'jam', value: number | '', product_id: number | string, minutes?: number | string, product_price?: number }
 interface Summary {

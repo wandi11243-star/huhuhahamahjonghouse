@@ -57,11 +57,13 @@ onMounted(async () => {
 const seatWind = ref(0)
 const selfDrawn = ref(false)
 const tiles = ref<string[]>([])
+/** Ubin pilihan untuk tiap joker; kosong berarti dibaca otomatis. */
+const jokerAs = ref<string[]>([])
 const answers = ref<Record<string, boolean>>({})
 
 const ctx = computed(() => ({ selfDrawn: selfDrawn.value, seatWind: seatWind.value, roundWind: 0 }))
 const result = computed(() => (tiles.value.length
-  ? evaluateTiles(tiles.value, { ...ctx.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers, rule: rule.value })
+  ? evaluateTiles(tiles.value, { ...ctx.value, jokerAs: jokerAs.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers, rule: rule.value })
   : null))
 const questions = computed(() => (result.value?.ok ? questionsFor(tiles.value, ctx.value) : []))
 const answered = computed(() => questions.value.every(q => answers.value[q.key] !== undefined))
@@ -102,6 +104,7 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
 
 function reset(): void {
   tiles.value = []
+  jokerAs.value = []
   answers.value = {}
   picks.value = {}
   points.value = null
@@ -355,6 +358,7 @@ function reset(): void {
           </h2>
           <TilePicker
             v-model="tiles"
+            v-model:joker-as="jokerAs"
             sticky-top="calc(3.75rem + 1px)"
           />
         </div>

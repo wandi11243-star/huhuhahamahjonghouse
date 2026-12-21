@@ -24,7 +24,7 @@ class SettingsService
     public const DEFAULTS = [
         'venue_name' => 'Huhuhaha Mahjong House', 'venue_tagline' => 'Mahjong, wedang, dan teman lama',
         'venue_address' => '', 'venue_logo' => '', 'venue_whatsapp' => '',
-        'bill_block' => '15', 'min_rent_min' => '60', 'grace_min' => '5', 'alarm_min' => '10', 'tax_pct' => '0',
+        'bill_block' => '1', 'min_rent_min' => '60', 'grace_min' => '0', 'alarm_min' => '10', 'tax_pct' => '0',
         'max_discount_pct' => '50', 'kasir_discount_pct' => '10',
         'game_ruleset' => 'orama108', 'big_hand_faan' => '30', 'min_games_season' => '10', 'beginner_max' => '30',
         'check_min_hands' => '40', 'check_win_pct' => '45',

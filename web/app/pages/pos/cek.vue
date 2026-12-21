@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { jam, rupiah, tanggal } from '~/utils/format'
 
-definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner'] })
+definePageMeta({ layout: 'pos', middleware: 'staff' })
 
 interface Money {
   discounts: { id: number, bill_id: number, label: string | null, amount: number, base: number, approved_name: string | null }[]

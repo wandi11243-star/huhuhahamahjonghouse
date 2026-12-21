@@ -1,4 +1,6 @@
 import type { Badges, StaffRole } from '~/types/api'
+import { levelOf } from '~/utils/access'
+import type { Perms } from '~/utils/access'
 
 export interface NavItem {
   to: string
@@ -59,63 +61,63 @@ function merge(item: NavItem, off: string[]): NavItem[] {
   return [{ ...item, to: pages[0]!.to, badge: pages.reduce((a, p) => a + (p.badge ?? 0), 0), pages }]
 }
 
-/** Menu samping kasir menurut peran. Halaman yang sejenis digabung supaya daftarnya pendek. */
-export function navGroups(role: StaffRole, b: Badges | null, off: string[] = []): NavGroup[] {
+/** Menu samping kasir menurut izin peran. Halaman yang sejenis digabung supaya daftarnya pendek. */
+export function navGroups(role: StaffRole, b: Badges | null, off: string[] = [], perms: Perms | null = null): NavGroup[] {
   const owner = role === 'owner'
-  const money = role !== 'floor'
+  const lv = (area: string): number => levelOf(role, perms, area)
   const item = (to: string, label: string, icon: string, o: Partial<NavItem> = {}): NavItem => ({ to, label, icon, ...o })
+  const when = (ok: boolean, ...items: NavItem[]): NavItem[] => (ok ? items : [])
+  // Yang boleh mengubah aturan melihatnya di kelompok pengaturan; yang lain cukup panduannya di menu harian.
+  const rulesItem = item('/pos/aturan', 'Aturan main', 'i-lucide-book-open')
+  const manageRules = lv('aturan') >= 2
+
+  const game = [
+    ...when(lv('game') > 0, item('/pos/game', 'Game & skor', 'i-lucide-dices', { badge: b?.hands ?? 0 }), item('/pos/acara', 'Acara', 'i-lucide-trophy')),
+    ...when(lv('peringkat') > 0, item('/pos/peringkat', 'Peringkat', 'i-lucide-medal')),
+  ]
+  const members = [
+    ...when(lv('member') > 0, item('/pos/member', 'Member', 'i-lucide-users')),
+    ...when(lv('loyalty') > 0, item('/pos/loyalty', 'Poin, hadiah & voucher', 'i-lucide-gift')),
+  ]
+  const reports = [
+    ...when(lv('laporan') > 0, item('/pos/laporan', 'Laporan & keuangan', 'i-lucide-bar-chart-3', { short: 'Laporan' })),
+    ...when(lv('cek') > 0, item('/pos/cek', 'Perlu dicek', 'i-lucide-shield-alert')),
+  ]
+  const prices = when(lv('harga') > 0,
+    item('/pos/harga', 'Harga & paket', 'i-lucide-tag'),
+    item('/pos/menu', 'Menu & stok', 'i-lucide-boxes'),
+    item('/pos/tetangga', 'Tetangga', 'i-lucide-soup'),
+  )
+  const settings = [
+    ...when(lv('pengaturan') > 0, item('/pos/pengaturan', 'Pengaturan', 'i-lucide-settings')),
+    ...when(owner, item('/pos/staf', 'Staf', 'i-lucide-user-cog')),
+  ]
+  const group = (to: string, label: string, icon: string, pages: NavItem[], o: Partial<NavItem> = {}): NavItem[] =>
+    pages.length > 1 ? [item(to, label, icon, { ...o, pages })] : pages
+  const money = reports.length > 0
+  const setup = prices.length + settings.length > 0 || manageRules
 
   const groups: Array<NavGroup | false> = [
     {
       title: 'Tiap hari',
       items: [
         item('/pos', 'Beranda', 'i-lucide-home', { exact: true }),
-        item('/pos/meja', 'Meja & kasir', 'i-lucide-grid-2x2', { badge: (b?.calls ?? 0) + (b?.alarm ?? 0), tone: 'gold' }),
-        item('/pos/pesanan', 'Pesanan & dapur', 'i-lucide-chef-hat', { badge: (b?.pending ?? 0) + (b?.late ?? 0) }),
-        item('/pos/reservasi', 'Reservasi & antrian', 'i-lucide-calendar-days', { badge: b?.queue ?? 0, tone: 'gold' }),
-        item('/pos/game', 'Game & acara', 'i-lucide-dices', {
-          pages: [
-            item('/pos/game', 'Game & skor', 'i-lucide-dices', { badge: b?.hands ?? 0 }),
-            item('/pos/acara', 'Acara', 'i-lucide-trophy'),
-            ...(owner ? [item('/pos/peringkat', 'Peringkat', 'i-lucide-medal')] : []),
-            item('/pos/aturan', 'Aturan main', 'i-lucide-book-open'),
-          ],
-        }),
-        item('/pos/member', 'Member & hadiah', 'i-lucide-users', {
-          pages: [
-            item('/pos/member', 'Member', 'i-lucide-users'),
-            ...(owner ? [item('/pos/loyalty', 'Poin, hadiah & voucher', 'i-lucide-gift')] : []),
-          ],
-        }),
-        ...(money ? [item('/pos/tutup', 'Tutup kasir', 'i-lucide-lock')] : []),
+        ...when(lv('meja') > 0, item('/pos/meja', 'Meja & kasir', 'i-lucide-grid-2x2', { badge: (b?.calls ?? 0) + (b?.alarm ?? 0), tone: 'gold' })),
+        ...when(lv('pesanan') > 0, item('/pos/pesanan', 'Pesanan & dapur', 'i-lucide-chef-hat', { badge: (b?.pending ?? 0) + (b?.late ?? 0) })),
+        ...when(lv('reservasi') > 0, item('/pos/reservasi', 'Reservasi & antrian', 'i-lucide-calendar-days', { badge: b?.queue ?? 0, tone: 'gold' })),
+        ...group('/pos/game', 'Game & acara', 'i-lucide-dices', game),
+        ...when(!manageRules && lv('aturan') > 0, rulesItem),
+        ...group('/pos/member', 'Member & hadiah', 'i-lucide-users', members),
+        ...when(lv('tutup') > 0, item('/pos/tutup', 'Tutup kasir', 'i-lucide-lock')),
       ],
     },
-    money && {
-      title: owner ? 'Uang & pengaturan' : 'Uang',
+    (money || setup) && {
+      title: money && setup ? 'Uang & pengaturan' : money ? 'Uang' : 'Pengaturan',
       items: [
-        item('/pos/laporan', 'Laporan & keuangan', 'i-lucide-bar-chart-3', {
-          pages: [
-            item('/pos/laporan', 'Laporan & keuangan', 'i-lucide-bar-chart-3', { short: 'Laporan' }),
-            ...(owner ? [item('/pos/cek', 'Perlu dicek', 'i-lucide-shield-alert')] : []),
-          ],
-        }),
-        ...(owner
-          ? [
-              item('/pos/harga', 'Harga & menu', 'i-lucide-tag', {
-                pages: [
-                  item('/pos/harga', 'Harga & paket', 'i-lucide-tag'),
-                  item('/pos/menu', 'Menu & stok', 'i-lucide-boxes'),
-                  item('/pos/tetangga', 'Tetangga', 'i-lucide-soup'),
-                ],
-              }),
-              item('/pos/pengaturan', 'Pengaturan & staf', 'i-lucide-settings', {
-                pages: [
-                  item('/pos/pengaturan', 'Pengaturan', 'i-lucide-settings'),
-                  item('/pos/staf', 'Staf', 'i-lucide-user-cog'),
-                ],
-              }),
-            ]
-          : []),
+        ...group('/pos/laporan', 'Laporan & keuangan', 'i-lucide-bar-chart-3', reports),
+        ...group('/pos/harga', 'Harga & menu', 'i-lucide-tag', prices),
+        ...when(manageRules, rulesItem),
+        ...group('/pos/pengaturan', 'Pengaturan & staf', 'i-lucide-settings', settings),
       ],
     },
     { title: 'Bantuan & layar', items: [item('/pos/panduan', 'Panduan', 'i-lucide-circle-help')] },

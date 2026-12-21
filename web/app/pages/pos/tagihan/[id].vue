@@ -922,8 +922,14 @@ const print = (): void => {
               <UIcon
                 name="i-lucide-users"
                 class="size-4"
-              /> Bagi menurut lama duduk
+              /> {{ running ? 'Ada yang pulang duluan? Bayar bagiannya' : 'Bagi menurut lama duduk' }}
             </button>
+            <p
+              v-if="bill.session_id && shownTotal > 0 && running"
+              class="-mt-1 text-xs text-ink/60"
+            >
+              Contoh: datang berempat, satu orang pulang setelah 1 jam. Ia bayar bagian 1 jam itu saja, tiga lainnya lanjut main dan bayar sisanya nanti.
+            </p>
             <div class="grid grid-cols-3 gap-2">
               <button
                 type="button"

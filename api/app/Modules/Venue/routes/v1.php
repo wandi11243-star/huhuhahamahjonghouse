@@ -8,13 +8,16 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('pos')->middleware('staff')->group(function (): void {
     Route::get('settings', [SettingsController::class, 'show']);
-    Route::get('reservations', [ReservationController::class, 'index']);
-    Route::post('reservations', [ReservationController::class, 'save']);
-    Route::post('reservations/{reservation}/status', [ReservationController::class, 'status'])->whereNumber('reservation');
-    Route::post('reservations/{reservation}/dp', [ReservationController::class, 'dp'])->whereNumber('reservation')->middleware('cashier');
+    Route::middleware('area:reservasi')->group(function (): void {
+        Route::get('reservations', [ReservationController::class, 'index']);
+        Route::post('reservations', [ReservationController::class, 'save']);
+        Route::post('reservations/{reservation}/status', [ReservationController::class, 'status'])->whereNumber('reservation');
+        Route::post('reservations/{reservation}/dp', [ReservationController::class, 'dp'])->whereNumber('reservation')->middleware('cashier');
+    });
 
-    Route::middleware('owner')->group(function (): void {
-        Route::post('settings', [SettingsController::class, 'update']);
+    // Pengaturan aturan main juga disimpan di sini; isinya dibatasi per menu di SettingsController.
+    Route::post('settings', [SettingsController::class, 'update'])->middleware('owner:pengaturan,aturan');
+    Route::middleware('owner:pengaturan')->group(function (): void {
         Route::get('audit', [SettingsController::class, 'audit']);
     });
 });

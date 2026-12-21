@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Venue\Http\Controllers;
 
+use App\Auth\Access;
+use App\Exceptions\DomainFail;
 use App\Http\Controllers\Controller;
+use App\Models\Staff;
 use App\Modules\Venue\Http\Requests\SettingsRequest;
 use App\Modules\Venue\Services\SettingsEditor;
 use App\Modules\Venue\Services\SettingsService;
@@ -19,11 +22,21 @@ class SettingsController extends Controller
         return ApiResponse::ok($settings->all());
     }
 
+    /** Pengaturan yang termasuk menu Aturan main. Peran yang hanya mengelola aturan main hanya boleh mengubah ini. */
+    private const RULE_KEYS = ['game_ruleset', 'big_hand_faan', 'min_games_season', 'beginner_max', 'rules_off'];
+
     public function update(SettingsRequest $request, SettingsEditor $editor): JsonResponse
     {
         $request->validated();
+        $input = $request->all();
+        $staff = $request->user('staff');
+        if ($staff instanceof Staff && Access::level($staff, 'pengaturan') < Access::MANAGE) {
+            if (array_diff(array_keys($input), self::RULE_KEYS) !== []) {
+                throw DomainFail::forbidden('Peran Anda hanya bisa mengubah aturan main.');
+            }
+        }
 
-        return ApiResponse::ok($editor->update($request->all()));
+        return ApiResponse::ok($editor->update($input));
     }
 
     public function audit(): JsonResponse

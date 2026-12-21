@@ -42,7 +42,8 @@ const err = ref('')
 const m = ref<Detail | null>(null)
 const rewards = ref<Reward[]>([])
 const tab = ref<'deposit' | 'jam' | 'poin' | 'voucher' | 'tagihan'>('deposit')
-const isOwner = computed(() => staff.value?.role === 'owner')
+const { ownerCan } = useAccess()
+const isOwner = computed(() => ownerCan('member'))
 const money = computed(() => staff.value?.role !== 'floor')
 const KIND: Record<string, string> = { topup: 'Isi deposit', bonus: 'Bonus', bayar: 'Bayar', refund: 'Pengembalian', batal: 'Batal tagihan' }
 

@@ -41,7 +41,8 @@ class ReservationService
     public function save(array $x, Staff $staff): void
     {
         $start = CarbonImmutable::parse("{$x['date']} {$x['time']}:00", BusinessDay::ZONE)->utc();
-        $duration = max(30, (int) ($x['duration_min'] ?? 120));
+        // Reservasi minimal 1 jam, sama dengan sewa meja minimal.
+        $duration = max(60, (int) ($x['duration_min'] ?? 120));
         $tableId = ! empty($x['table_id']) ? (int) $x['table_id'] : null;
         $id = (int) ($x['id'] ?? 0);
 

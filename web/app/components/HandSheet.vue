@@ -27,6 +27,8 @@ const mult = computed(() => ({ ...PAY_DEFAULTS[def.value.pay], ...def.value.mult
 const dealer = computed(() => props.game.position.dealer)
 const mode = ref<'tiles' | 'combos'>(isHk.value ? 'combos' : 'tiles')
 const tiles = ref<string[]>([])
+/** Ubin pilihan untuk tiap joker; kosong berarti dibaca otomatis. */
+const jokerAs = ref<string[]>([])
 const picks = ref<Picks>({})
 const jokers = ref(0)
 const instant = ref<string | null>(null)
@@ -36,7 +38,7 @@ const err = ref('')
 
 const w = computed(() => seats.value.find(s => s.seat === winner.value))
 const ctx = computed(() => ({ selfDrawn: !!selfDrawn.value, seatWind: w.value?.wind ?? 0, roundWind: props.game.position.round_wind }))
-const tileResult = computed(() => (tiles.value.length ? evaluateTiles(tiles.value, { ...ctx.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers, rule: def.value }) : null))
+const tileResult = computed(() => (tiles.value.length ? evaluateTiles(tiles.value, { ...ctx.value, jokerAs: jokerAs.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers, rule: def.value }) : null))
 const questions = computed(() => (tileResult.value?.ok ? questionsFor(tiles.value, ctx.value) : []))
 const comboResult = computed(() => scoreCombos(
   effectivePicks(def.value, picks.value, !!selfDrawn.value, winner.value === dealer.value),
@@ -73,7 +75,7 @@ const input = computed<HandInput>(() => ({
     : instant.value
       ? { mode: 'instant', instant: instant.value }
       : mode.value === 'tiles'
-        ? { mode: 'tiles', tiles: tiles.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers }
+        ? { mode: 'tiles', tiles: tiles.value, jokerAs: jokerAs.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers }
         : { mode: 'combos', picks: picks.value, jokers: jokers.value },
 }))
 
@@ -252,6 +254,7 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
           <TilePicker
             v-if="mode === 'tiles'"
             v-model="tiles"
+            v-model:joker-as="jokerAs"
           />
           <ComboPicker
             v-else

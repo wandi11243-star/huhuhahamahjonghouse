@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { jam, rupiah, tanggal } from '~/utils/format'
 
-definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner'] })
+definePageMeta({ layout: 'pos', middleware: 'staff' })
 
 interface Partner { id?: number, name: string, phone: string, commission_pct: number | string, gross?: number, commission?: number, payable?: number }
 interface Settlement { id: number, name: string, paid: number, method: string, occurred_at: string }

@@ -34,7 +34,7 @@ class ReservationRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:32'],
             'date' => ['required', 'date_format:Y-m-d'],
             'time' => ['required', 'date_format:H:i'],
-            'duration_min' => ['nullable', 'integer', 'min:0', 'max:1440'],
+            'duration_min' => ['nullable', 'integer', 'min:60', 'max:1440'],
             'pax' => ['nullable', 'integer', 'min:0', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
         ];

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { durasi, rupiah } from '~/utils/format'
 
-definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner'] })
+definePageMeta({ layout: 'pos', middleware: 'staff' })
 
 type Money = number | ''
 type Flag = boolean | number
@@ -55,9 +55,9 @@ async function save(key: Key | 'billing'): Promise<void> {
 }
 
 const BILLING = [
-  ['min_rent_min', 'Minimal sewa (menit)', 'Main 20 menit tetap dihitung segini'],
-  ['bill_block', 'Pembulatan (menit)', `Contoh 15: 1j 7m jadi ${durasi(75)}`],
-  ['grace_min', 'Toleransi lewat waktu (menit)', 'Meja jam tetap, lewat sebentar tidak ditagih'],
+  ['min_rent_min', 'Minimal sewa (menit)', 'Isi 60: main 40 menit tetap dihitung 1 jam'],
+  ['bill_block', 'Pembulatan (menit)', `Isi 1: dihitung per menit, 1j 29m tetap 1j 29m. Isi 15: 1j 7m jadi ${durasi(75)}`],
+  ['grace_min', 'Toleransi (menit)', 'Isi 0 supaya tiap menit lewat ikut ditagih'],
   ['alarm_min', 'Alarm sebelum habis (menit)', 'Kartu meja berubah kuning dan berbunyi'],
   ['kasir_discount_pct', 'Diskon tanpa supervisor (%)', 'Lebih dari ini perlu PIN supervisor'],
   ['max_discount_pct', 'Diskon maksimal kasir (%)', 'Di atas ini hanya pemilik'],

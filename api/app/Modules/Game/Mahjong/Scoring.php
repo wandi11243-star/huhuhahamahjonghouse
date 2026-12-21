@@ -74,9 +74,9 @@ final class Scoring
         108 => ['name' => 'Empat Angin kecil', 'v' => 10],
         109 => ['name' => 'Tujuh pasang', 'v' => 4, 'x' => [124, 154]],
         110 => ['name' => 'Semua Hijau', 'v' => 10, 'x' => [103, 104]],
-        111 => ['name' => 'Naga Giok', 'v' => 13, 'x' => [103, 104, 142]],
-        112 => ['name' => 'Naga Rubi', 'v' => 13, 'x' => [103, 104, 141]],
-        113 => ['name' => 'Naga Mutiara', 'v' => 13, 'x' => [103, 104, 143]],
+        111 => ['name' => 'Naga Hijau', 'v' => 13, 'x' => [103, 104, 142]],
+        112 => ['name' => 'Naga Merah', 'v' => 13, 'x' => [103, 104, 141]],
+        113 => ['name' => 'Naga Putih', 'v' => 13, 'x' => [103, 104, 143]],
         114 => ['name' => 'Semua Angin & Naga', 'v' => 10, 'x' => [102]],
         115 => ['name' => 'Semua 1 & 9', 'v' => 18, 'x' => [102, 139]],
         116 => ['name' => 'Sembilan gerbang', 'v' => 15, 'x' => [124, 154]],
@@ -235,6 +235,9 @@ final class Scoring
             'orama' => self::COMBOS,
             default => [],
         };
+        foreach ($d['patterns'] ?? [] as $pattern) {
+            $catalog[(int) $pattern['id']] = ['name' => (string) $pattern['name'], 'v' => (int) $pattern['v']];
+        }
         foreach ((array) ($d['values'] ?? []) as $id => $val) {
             if (isset($catalog[(int) $id])) {
                 $catalog[(int) $id]['v'] = (int) ($val['v'] ?? $catalog[(int) $id]['v']);

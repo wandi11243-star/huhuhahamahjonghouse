@@ -27,6 +27,8 @@ export interface HandRow {
   occurred_at: string
   lines: HandLine[]
   tiles: string[] | null
+  /** Ubin pilihan untuk tiap joker. null berarti dibaca otomatis. */
+  joker_as?: string[] | null
   winner: number | null
   from: number | null
   dealer: number | null

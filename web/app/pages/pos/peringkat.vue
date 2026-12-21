@@ -5,7 +5,7 @@ import { jam, tanggal } from '~/utils/format'
  * Peringkat untuk pemilik: poin tiap member, reset poin, sembunyikan skor satu game, dan riwayat perubahannya.
  * Data game tidak pernah dihapus, jadi semua perubahan bisa dibatalkan.
  */
-definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner'] })
+definePageMeta({ layout: 'pos', middleware: 'staff' })
 
 type Period = 'malam' | 'minggu' | 'bulan' | 'musim'
 type Scope = 'malam' | 'semua'

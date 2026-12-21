@@ -42,7 +42,7 @@ interface Board {
   types: { id: number, name: string, rate_weekday: number, rate_weekend: number }[]
   queue: number
   shift: object | null
-  packages: { id: number, name: string, price_weekday: number, price_weekend: number, type_ids: number[] }[]
+  packages: { id: number, name: string, minutes: number, price_weekday: number, price_weekend: number, type_ids: number[] }[]
   settings: { min_rent_min: number, block: number }
   calls: Call[]
   unassigned_reservations: Reservation[]
@@ -571,7 +571,7 @@ function card(m: Table) {
     >
       <KitErr :msg="err" />
       <p class="text-sm mb-3">
-        {{ startType?.name }}, tarif {{ rupiah(startRate) }} per jam hari ini. Minimal {{ durasi(data.settings.min_rent_min) }}, dibulatkan per {{ data.settings.block }} menit. Happy hour dan hari libur dihitung otomatis.
+        {{ startType?.name }}, tarif {{ rupiah(startRate) }} per jam hari ini. Minimal {{ durasi(data.settings.min_rent_min) }}, {{ data.settings.block > 1 ? `sesudahnya dibulatkan per ${data.settings.block} menit` : 'sesudahnya dihitung per menit' }}. Happy hour dan hari libur dihitung otomatis.
       </p>
       <div class="grid grid-cols-3 gap-2">
         <button
@@ -609,11 +609,18 @@ function card(m: Table) {
           v-for="p in startPkgs"
           :key="p.id"
           type="button"
-          class="w-full flex justify-between rounded-xl p-3 border-2"
+          class="flex w-full justify-between gap-3 rounded-xl border-2 p-3 text-left"
           :class="form.package_id === p.id ? 'border-felt bg-tile-dim' : 'border-pos'"
           @click="form.package_id = p.id"
         >
-          <span class="font-semibold">{{ p.name }}</span><span class="num">{{ rupiah(weekend ? p.price_weekend : p.price_weekday) }}</span>
+          <span class="min-w-0">
+            <span class="block font-semibold">{{ p.name }}</span>
+            <span
+              v-if="p.minutes < 60"
+              class="block text-xs text-ink/70"
+            >Tambahan tarif meja {{ 60 - p.minutes }} menit agar genap 1 jam.</span>
+          </span>
+          <span class="num shrink-0">{{ rupiah(weekend ? p.price_weekend : p.price_weekday) }}</span>
         </button>
       </div>
       <div class="mt-4 space-y-3">

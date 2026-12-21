@@ -29,25 +29,31 @@ Route::get('public/leaderboard', [PlayController::class, 'leaderboard']);
 Route::get('public/rules', [PlayController::class, 'rules']);
 
 Route::prefix('pos')->middleware('staff')->group(function (): void {
-    Route::get('games', [GameController::class, 'index']);
-    Route::get('games/{game}', [GameController::class, 'show'])->whereNumber('game');
-    Route::post('tables/{table}/game', [GameController::class, 'open'])->whereNumber('table');
-    Route::post('games/{game}/seat', [GameController::class, 'seat'])->whereNumber('game');
-    Route::post('games/{game}/setup', [GameController::class, 'setup'])->whereNumber('game');
-    Route::post('games/{game}/preview', [GameController::class, 'preview'])->whereNumber('game');
-    Route::post('games/{game}/hand', [GameController::class, 'hand'])->whereNumber('game');
-    Route::post('games/{game}/end', [GameController::class, 'end'])->whereNumber('game');
-    Route::post('hands/{hand}/edit', [GameController::class, 'edit'])->whereNumber('hand');
-    Route::post('hands/{hand}/void', [GameController::class, 'voidHand'])->whereNumber('hand');
-    Route::post('hands/{hand}/approve', [GameController::class, 'approve'])->whereNumber('hand');
-    Route::get('checks/game', [GameController::class, 'checks']);
+    Route::get('checks/game', [GameController::class, 'checks'])->middleware('area:game,cek');
+    Route::middleware('area:game')->group(function (): void {
+        Route::get('games', [GameController::class, 'index']);
+        Route::get('games/{game}', [GameController::class, 'show'])->whereNumber('game');
+        Route::post('tables/{table}/game', [GameController::class, 'open'])->whereNumber('table');
+        Route::post('games/{game}/seat', [GameController::class, 'seat'])->whereNumber('game');
+        Route::post('games/{game}/setup', [GameController::class, 'setup'])->whereNumber('game');
+        Route::post('games/{game}/preview', [GameController::class, 'preview'])->whereNumber('game');
+        Route::post('games/{game}/hand', [GameController::class, 'hand'])->whereNumber('game');
+        Route::post('games/{game}/end', [GameController::class, 'end'])->whereNumber('game');
+        Route::post('hands/{hand}/edit', [GameController::class, 'edit'])->whereNumber('hand');
+        Route::post('hands/{hand}/void', [GameController::class, 'voidHand'])->whereNumber('hand');
+        Route::post('hands/{hand}/approve', [GameController::class, 'approve'])->whereNumber('hand');
+    });
 
-    Route::middleware('owner')->group(function (): void {
+    Route::middleware('owner:cek')->group(function (): void {
         Route::post('checks/pattern', [GameController::class, 'decidePattern']);
         Route::post('checks/exclusion/remove', [GameController::class, 'removeExclusion']);
-        Route::post('seasons/{season}/award', [GameController::class, 'award']);
+    });
+    Route::middleware('owner:aturan')->group(function (): void {
         Route::post('rules', [GameController::class, 'saveRule']);
         Route::post('rules/{rule}/archive', [GameController::class, 'archiveRule'])->whereNumber('rule');
+    });
+    Route::middleware('owner:peringkat')->group(function (): void {
+        Route::post('seasons/{season}/award', [GameController::class, 'award']);
         Route::get('ranks', [RankController::class, 'index']);
         Route::get('ranks/members/{member}', [RankController::class, 'member'])->whereNumber('member');
         Route::post('ranks/reset', [RankController::class, 'reset']);
@@ -65,12 +71,12 @@ Route::prefix('public/events')->group(function (): void {
     });
 });
 
-Route::prefix('pos/events')->middleware('staff')->group(function (): void {
+Route::prefix('pos/events')->middleware(['staff', 'area:game'])->group(function (): void {
     Route::get('/', [EventController::class, 'index']);
     Route::get('{event}', [EventController::class, 'show'])->whereNumber('event');
     Route::post('{event}/players', [EventController::class, 'player'])->whereNumber('event');
 
-    Route::middleware('owner')->group(function (): void {
+    Route::middleware('owner:game')->group(function (): void {
         Route::post('/', [EventController::class, 'save']);
         Route::post('{event}/status', [EventController::class, 'status'])->whereNumber('event');
         Route::post('{event}/round', [EventController::class, 'round'])->whereNumber('event');

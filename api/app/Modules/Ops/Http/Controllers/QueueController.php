@@ -11,6 +11,7 @@ use App\Modules\Ops\Services\PublicBoard;
 use App\Modules\Ops\Services\QueueService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class QueueController extends Controller
 {
@@ -55,9 +56,11 @@ class QueueController extends Controller
         return ApiResponse::ok($this->public->tv());
     }
 
-    public function player(string $nickname): JsonResponse
+    public function player(Request $request, string $nickname): JsonResponse
     {
-        return ApiResponse::ok($this->public->player($nickname));
+        $query = $request->validate(['page' => ['sometimes', 'integer', 'between:1,1000000']]);
+
+        return ApiResponse::ok($this->public->player($nickname, (int) ($query['page'] ?? 1)));
     }
 
     public function tag(string $code): JsonResponse

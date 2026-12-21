@@ -1,5 +1,14 @@
 // Teks panduan kombinasi dan aturan untuk halaman Aturan. Dibuat dari data aplikasi lama; angka nilai tetap dihitung oleh mesin di utils/mahjong.ts.
-export interface ComboInfo { id: number, group: string, name: string, en: string, han: string, v: number, vj?: number, per?: number | string | boolean, x?: number[], desc: string }
+import type { HandPattern } from './mahjong'
+
+export function patternInfo(patterns: HandPattern[] = []): ComboInfo[] {
+  return patterns.map(p => ({
+    id: p.id, name: p.name, en: p.en ?? '', group: 'Hand buatan sendiri', han: '', v: p.v,
+    desc: p.honorPair ? 'Salah satu pasangan berikut. Dihitung sekali per hand.' : 'Semua ubin berikut ada di tangan. Dihitung sekali per hand.',
+    groups: p.honorPair ? p.tiles.map(t => [t, t]) : [p.tiles],
+  }))
+}
+export interface ComboInfo { groups?: string[][], id: number, group: string, name: string, en: string, han: string, v: number, vj?: number, per?: number | string | boolean, x?: number[], desc: string }
 export interface RuleInfo { key: string, name: string, short: string, summary: string }
 
 export const COMBO_INFO: ComboInfo[] = [
@@ -503,8 +512,8 @@ export const HK_COMBO_INFO: ComboInfo[] = [
   {
     id: 111,
     group: 'Hand',
-    name: 'Naga Giok',
-    en: 'Jade Dragon',
+    name: 'Naga Hijau',
+    en: 'Green Dragon',
     han: '翡翠龍',
     v: 13,
     x: [103, 104, 142],
@@ -513,8 +522,8 @@ export const HK_COMBO_INFO: ComboInfo[] = [
   {
     id: 112,
     group: 'Hand',
-    name: 'Naga Rubi',
-    en: 'Ruby Dragon',
+    name: 'Naga Merah',
+    en: 'Red Dragon',
     han: '紅寶石龍',
     v: 13,
     x: [103, 104, 141],
@@ -523,8 +532,8 @@ export const HK_COMBO_INFO: ComboInfo[] = [
   {
     id: 113,
     group: 'Hand',
-    name: 'Naga Mutiara',
-    en: 'Pearl Dragon',
+    name: 'Naga Putih',
+    en: 'White Dragon',
     han: '珍珠龍',
     v: 13,
     x: [103, 104, 143],

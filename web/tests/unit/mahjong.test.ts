@@ -147,3 +147,12 @@ describe('HK New tables and Tarkam Letra balance', () => {
     expect(activeRules().map(r => r.key)).toEqual(['orama108', 'hk18', 'hk18_biasa', 'hk18_full', 'tarkam_letra'])
   })
 })
+
+it('counts the selected honor pair once and respects the chosen joker', () => {
+  const rule = { ...ruleDef('orama108'), patterns: [{ id: 1000, name: 'Pasangan honor', en: 'Honor Pair', v: 4, tiles: ['we', 'dr'], honorPair: true }] }
+  const tiles = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'p2', 'p3', 'p4', 's7', 's7', 's7', 'dr', 'jk']
+  const result = evaluateTiles(tiles, { rule })
+  expect(result.ok && result.lines.find(l => l.id === 1000)?.points).toBe(4)
+  const other = evaluateTiles([...tiles.slice(0, -2), 'dw', 'jk'], { rule, jokerAs: ['dw'] })
+  expect(other.ok && other.lines.some(l => l.id === 1000)).toBe(false)
+})

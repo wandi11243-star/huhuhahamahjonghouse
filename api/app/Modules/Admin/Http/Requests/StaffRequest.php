@@ -30,6 +30,7 @@ class StaffRequest extends FormRequest
             'id' => ['nullable', 'integer'],
             'name' => ['nullable', 'string', 'min:2', 'max:80'],
             'role' => ['nullable', 'string', 'in:owner,kasir,floor'],
+            'role_id' => ['nullable', 'integer', 'min:1'],
             'username' => ['nullable', 'string', 'regex:'.Staff::USERNAME_PATTERN],
             'password' => ['nullable', 'string', 'min:'.Staff::PASSWORD_MIN, 'max:100'],
             'pin' => ['nullable', 'string', 'max:6'],
