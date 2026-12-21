@@ -20,7 +20,7 @@ const LIGHT = '#ffffff'
 const CINNABAR = '#d11f2a'
 
 /** Alamat meja dari kodenya, memakai situs yang sedang dibuka. */
-export const tableUrl = (code: string): string => `${window.location.origin}/m/${code}`
+export const tableUrl = (code: string): string => `${publicOrigin()}/m/${code}`
 
 /** Nama file unduhan yang aman: "qr-meja-1.png". */
 export const qrFileName = (table: string): string => `qr-${table.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'meja'}.png`

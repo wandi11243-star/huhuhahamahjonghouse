@@ -17,6 +17,8 @@ mysql -uroot -e 'CREATE DATABASE IF NOT EXISTS huhuhaha_e2e CHARACTER SET utf8mb
 $env:DB_DATABASE = 'huhuhaha_e2e'
 # Meniru produksi: tanpa debug, dan tanpa skrip browser-logger milik Laravel Boost (paket dev yang menyuntik skrip inline ke HTML).
 $env:APP_DEBUG = 'false'
+# Kasir tetap di /pos selama tes, walau .env lokal mengisi ADMIN_URL (subdomain admin).
+$env:ADMIN_URL = ' '
 $env:BOOST_BROWSER_LOGS_WATCHER = 'false'
 $env:SANCTUM_STATEFUL_DOMAINS = 'localhost:3100,127.0.0.1:3100,host.docker.internal:' + $Port
 $env:APP_URL = if ($Merged) { "http://host.docker.internal:$Port" } else { 'http://localhost:3100' }

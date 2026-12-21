@@ -139,7 +139,7 @@ async function showTag(): Promise<void> {
     return null
   }))?.code
   if (code) {
-    tagUrl.value = `${window.location.origin}/k/${code}`
+    tagUrl.value = `${publicOrigin()}/k/${code}`
     await load()
   }
 }
