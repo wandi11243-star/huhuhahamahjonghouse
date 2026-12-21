@@ -23,7 +23,7 @@ final class RuleBook
 
     public const PAY_NAMES = ['orama' => 'Poin 108', 'hk' => 'HK New 18', 'saldo' => 'Saldo (yang kalah bayar)', 'chicken' => 'Chicken Hand (poin tetap)'];
 
-    public const TABLE_NAMES = ['half' => '½ pedas', 'full' => 'full pedas', 'plain' => 'biasa'];
+    public const TABLE_NAMES = ['half' => '½ pedas', 'full' => 'full pedas', 'plain' => 'biasa', 'custom' => 'buatan sendiri'];
 
     /**
      * Aturan bawaan yang sudah tidak bisa dipilih untuk game baru (permintaan pemilik, Desember 2026).
@@ -166,6 +166,8 @@ final class RuleBook
                 $pay = isset(Scoring::PAY_DEFAULTS[$d['pay'] ?? '']) ? (string) $d['pay'] : 'orama';
                 $combos = isset(self::COMBO_NAMES[$d['combos'] ?? '']) ? (string) $d['combos'] : 'orama';
                 $key = 'c'.$row->id;
+                $points = is_array($d['points'] ?? null) && count($d['points']) === 14 ? array_values(array_map('intval', $d['points'])) : null;
+                $table = isset(Scoring::HK_TABLES[$d['table'] ?? '']) || (($d['table'] ?? '') === 'custom' && $points !== null) ? (string) $d['table'] : 'half';
                 $rule = [
                     'key' => $key, 'name' => (string) $row->name, 'short' => '', 'summary' => '',
                     'minFaan' => (int) ($d['minFaan'] ?? 0), 'maxFaan' => (int) ($d['maxFaan'] ?? 0), 'hands' => max(1, (int) ($d['hands'] ?? 4)),
@@ -174,7 +176,7 @@ final class RuleBook
                     'mult' => array_map('intval', (array) ($d['mult'] ?? [])) + Scoring::PAY_DEFAULTS[$pay],
                     'dealerStays' => in_array($d['dealerStays'] ?? '', ['never', 'win', 'win_or_draw'], true) ? (string) $d['dealerStays'] : 'never',
                     'values' => (array) ($d['values'] ?? []), 'off' => array_values(array_map('intval', (array) ($d['off'] ?? []))),
-                    'table' => isset(Scoring::HK_TABLES[$d['table'] ?? '']) ? (string) $d['table'] : 'half', 'start' => max(0, (int) ($d['start'] ?? 0)),
+                    'table' => $table, 'points' => $points, 'start' => max(0, (int) ($d['start'] ?? 0)),
                     'custom' => true, 'archived' => (bool) $row->archived,
                 ];
                 $out[$key] = self::finish($rule);
@@ -225,7 +227,7 @@ final class RuleBook
                 .($r['maxFaan'] > 0 ? ", paling banyak {$r['maxFaan']} {$u} dihitung" : '').'.';
         }
         $parts[] = match ($r['pay']) {
-            'hk' => 'Bayar cara HK, tabel '.self::TABLE_NAMES[$r['table']].": tarik sendiri tiap pemain lain bayar 1×, makan buangan pembuang {$m['from']}×, dealer bayar dan terima {$m['dealer']}×.",
+            'hk' => 'Bayar cara HK, tabel '.self::TABLE_NAMES[$r['table']].self::tableSample($r).": tarik sendiri tiap pemain lain bayar 1×, makan buangan pembuang {$m['from']}×, dealer bayar dan terima {$m['dealer']}×.",
             'saldo' => "Yang kalah bayar: tarik sendiri tiap pemain lain bayar {$m['self']}× poin; makan buangan pembuang {$m['from']}×, dua pemain lain {$m['other']}×.",
             'chicken' => "Poin tetap: menang sendiri +{$m['self']} dari tiap pemain lain; makan buangan pembuang -{$m['from']}, dua pemain lain -{$m['other']}.",
             default => "Menang sendiri: pemenang {$m['self']}× poin. Makan buangan: pemenang {$m['win']}×, pembuang 0, dua pemain lain {$m['other']}×.",
@@ -245,6 +247,21 @@ final class RuleBook
         $parts[] = self::dealerText($r);
 
         return implode(' ', $parts);
+    }
+
+    /**
+     * Contoh isi tabel poin buatan sendiri, misalnya " (3 faan = 8, 5 faan = 24, 13 faan = 384)".
+     *
+     * @param  array<string, mixed>  $r
+     */
+    private static function tableSample(array $r): string
+    {
+        if ($r['table'] !== 'custom') {
+            return '';
+        }
+        $t = Scoring::hkTable($r);
+
+        return " (3 faan = {$t[3]}, 5 faan = {$t[5]}, 13 faan = {$t[13]})";
     }
 
     /**

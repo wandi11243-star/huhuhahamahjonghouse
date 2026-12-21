@@ -180,13 +180,14 @@ export const HK_SELF_DRAW = 153
 /** Poin setengah pedas per faan (indeks = faan, 0 sampai 13). */
 export const HK_HALF_SPICY = [1, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384]
 /** Tabel poin HK per faan (lihat Scoring::HK_TABLES): half = ½ pedas, full = full pedas, plain = biasa. */
-export const HK_TABLES: Record<HkTable, number[]> = {
+export const HK_TABLES: Record<Exclude<HkTable, 'custom'>, number[]> = {
   half: HK_HALF_SPICY,
   full: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192],
   plain: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
 }
-export const HK_TABLE_NAMES: Record<HkTable, string> = { half: '½ pedas', full: 'full pedas', plain: 'biasa' }
-export type HkTable = 'half' | 'full' | 'plain'
+export const HK_TABLE_NAMES: Record<HkTable, string> = { half: '½ pedas', full: 'full pedas', plain: 'biasa', custom: 'buatan sendiri' }
+/** custom = tabel buatan pemilik, poinnya di RuleDef.points (0 sampai 13 faan). */
+export type HkTable = 'half' | 'full' | 'plain' | 'custom'
 
 // ---------- aturan main ----------
 /**
@@ -209,6 +210,8 @@ export interface RuleDef {
   combos: 'orama' | 'hk' | 'entry' | 'none'
   pay: 'orama' | 'hk' | 'saldo' | 'chicken' | 'manual'
   table?: HkTable
+  /** Poin untuk 0 sampai 13 faan bila table = custom. */
+  points?: number[] | null
   start?: number
   mult: Record<string, number>
   dealerStays: 'never' | 'win' | 'win_or_draw'
@@ -227,7 +230,13 @@ export const PAY_DEFAULTS: Record<string, Record<string, number>> = {
 }
 
 /** Tabel poin HK milik aturan ini (½ pedas bila tidak disebut). */
-export const hkTable = (rule: string | RuleDef): number[] => HK_TABLES[ruleDef(rule).table ?? 'half'] ?? HK_HALF_SPICY
+export function hkTable(rule: string | RuleDef): number[] {
+  const d = ruleDef(rule)
+  if (d.table === 'custom' && d.points?.length === 14) {
+    return d.points
+  }
+  return HK_TABLES[(d.table ?? 'half') as Exclude<HkTable, 'custom'>] ?? HK_HALF_SPICY
+}
 
 const base = (key: string, name: string, x: Partial<RuleDef>): RuleDef => ({
   key, name, minFaan: 0, maxFaan: 0, hands: 4, kong: null, penalty: 0, combos: 'orama', pay: 'orama',

@@ -6,27 +6,29 @@ defineProps<{ s: Seat, canSit?: boolean, canGuest?: boolean }>()
 defineEmits<{ sit: [seat: number], guest: [seat: number] }>()
 
 const HAN = ['東', '南', '西', '北']
-const BAR = ['bg-jade', 'bg-[#1F4FA3]', 'bg-red-dot', 'bg-gold']
+const BAR = ['bg-jade', 'bg-[#1F4FA3]', 'bg-red-dot', 'bg-[#6d4aa8]']
 const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString('id-ID')
 </script>
 
 <template>
   <div
     v-if="s.empty"
-    class="flex h-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-tile/30 p-3 text-center"
+    class="flex h-full min-h-28 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/40 bg-white/10 p-2 text-center"
   >
-    <span class="text-xs text-tile/70">Kursi {{ s.seat + 1 }} · {{ WIND_NAMES[s.wind] }} {{ HAN[s.wind] }}</span>
-    <UButton
+    <span class="font-serif text-2xl leading-none font-bold text-tile/80">{{ HAN[s.wind] }}</span>
+    <span class="text-xs leading-tight text-tile/75">Kursi {{ s.seat + 1 }}<br>{{ WIND_NAMES[s.wind] }}</span>
+    <button
       v-if="canSit"
-      size="sm"
-      color="warning"
+      type="button"
+      class="btn btn-sm btn-gold"
+      :aria-label="`Duduk di sini, kursi ${s.seat + 1}`"
       @click="$emit('sit', s.seat)"
     >
-      Duduk di sini
-    </UButton>
+      Duduk
+    </button>
     <button
       v-if="canGuest"
-      class="btn btn-sm btn-ghost"
+      class="btn btn-xs btn-ghost"
       @click="$emit('guest', s.seat)"
     >
       Isi tamu
@@ -34,7 +36,7 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
   </div>
   <div
     v-else
-    class="tile relative h-full overflow-hidden py-3 pl-4 pr-3"
+    class="tile relative h-full min-h-28 overflow-hidden py-3 pr-3 pl-4"
     :class="s.you ? 'ring-4 ring-gold' : ''"
   >
     <span
@@ -53,7 +55,7 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
         class="grid size-6 place-items-center rounded-md bg-tile-dim text-xs font-bold"
         aria-hidden="true"
       >T</span>
-      <b class="flex-1 truncate">{{ s.name }}</b>
+      <b class="min-w-0 flex-1 truncate">{{ s.name }}</b>
     </div>
     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
       <span class="font-serif text-base font-bold leading-none">{{ HAN[s.wind] }}</span><span>{{ WIND_NAMES[s.wind] }}</span>
@@ -63,7 +65,7 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
       >Dealer</span>
       <span
         v-if="s.you"
-        class="rounded-full bg-gold px-2 py-0.5 font-bold"
+        class="rounded-full bg-[var(--tema)] px-2 py-0.5 font-bold text-white"
       >Kamu</span>
       <span
         v-if="s.guest"
@@ -71,7 +73,7 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
       >Tamu</span>
     </div>
     <p
-      class="num mt-2 font-display text-4xl font-extrabold leading-none"
+      class="num mt-2 font-display text-4xl leading-none font-extrabold"
       :class="s.total > 0 ? 'text-jade' : s.total < 0 ? 'text-red-dot' : ''"
     >
       {{ fmt(s.total) }}

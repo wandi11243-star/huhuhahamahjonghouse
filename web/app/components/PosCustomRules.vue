@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { COMBO_INFO, HK_COMBO_INFO } from '~/utils/combo-info'
-import { HK_TABLES, HK_TABLE_NAMES, PAY_DEFAULTS, RULESETS, type HkTable, type RuleDef } from '~/utils/mahjong'
+import { HK_TABLES, HK_TABLE_NAMES, PAY_DEFAULTS, RULESETS, hkTable, type HkTable, type RuleDef } from '~/utils/mahjong'
 
 /**
  * Pemilik membuat aturan main sendiri dari template yang ada: daftar kombinasi, cara bayar, pengali,
@@ -16,6 +16,8 @@ interface Form {
   combos: RuleDef['combos']
   pay: 'orama' | 'hk' | 'saldo' | 'chicken'
   table: HkTable
+  /** Poin untuk 0 sampai 13 faan, dipakai bila table = custom. */
+  points: number[]
   start: number
   mult: Record<string, number>
   min_faan: number
@@ -37,7 +39,10 @@ const PAY_OPTIONS = [
   ['saldo', 'Saldo: yang kalah bayar poin tangan (seperti Tarkam)'],
   ['chicken', 'Chicken Hand: poin tetap'],
 ] as const
-const TABLES = (Object.keys(HK_TABLES) as HkTable[]).map(k => [k, `${HK_TABLE_NAMES[k]}: 3 faan = ${HK_TABLES[k][3]}, 5 faan = ${HK_TABLES[k][5]}, 8 faan = ${HK_TABLES[k][8]}`] as const)
+const TABLES = [
+  ...(Object.keys(HK_TABLES) as Exclude<HkTable, 'custom'>[]).map(k => [k, `${HK_TABLE_NAMES[k]}: 3 faan = ${HK_TABLES[k][3]}, 5 faan = ${HK_TABLES[k][5]}, 8 faan = ${HK_TABLES[k][8]}`] as const),
+  ['custom', 'Tabel sendiri: isi poin untuk tiap faan'] as const,
+]
 const DEALER_OPTIONS = [['never', 'Selalu pindah tiap hand'], ['win', 'Tetap bila dealer menang'], ['win_or_draw', 'Tetap bila dealer menang atau seri']] as const
 const MULT_FIELDS: Record<string, [string, string][]> = {
   orama: [['self', 'Menang sendiri: pemenang ×'], ['win', 'Makan buangan: pemenang ×'], ['other', 'Makan buangan: dua pemain lain ×']],
@@ -63,7 +68,7 @@ let filling = false
 function fill(r: RuleDef, id: number | null, name: string): Form {
   const pay = r.pay === 'manual' ? 'orama' : r.pay
   return {
-    id, name, combos: r.combos, pay, table: r.table ?? 'half', start: r.start ?? 0,
+    id, name, combos: r.combos, pay, table: r.table ?? 'half', points: [...hkTable(r)], start: r.start ?? 0,
     mult: { ...PAY_DEFAULTS[pay], ...r.mult },
     min_faan: r.minFaan, max_faan: r.maxFaan, hands: r.hands || 4,
     kong_open: r.kong?.terbuka ?? 0, kong_closed: r.kong?.tertutup ?? 0, penalty: r.penalty,
@@ -110,6 +115,17 @@ watch(() => form.value?.combos, (c, prev) => {
 })
 
 const catalog = computed(() => (form.value?.combos === 'hk' ? HK_COMBO_INFO : form.value?.combos === 'orama' ? COMBO_INFO : []))
+/** Bunga dipisah supaya poinnya mudah ditemukan; jenis hand lainnya di daftar sendiri. */
+const sections = computed(() => [
+  { key: 'bunga', title: 'Poin bunga', note: 'Berapa nilai tiap bunga.', items: catalog.value.filter(c => c.group === 'Bunga'), open: true },
+  { key: 'hand', title: `Nilai tiap jenis hand (${unit.value})`, note: 'Ubah angkanya, atau matikan yang tidak dihitung.', items: catalog.value.filter(c => c.group !== 'Bunga'), open: false },
+].filter(x => x.items.length))
+/** Pindah ke tabel sendiri: mulai dari angka tabel yang sedang dipilih supaya tidak mengisi dari nol. */
+watch(() => form.value?.table, (t, prev) => {
+  if (form.value && !filling && t === 'custom' && prev && prev !== 'custom') {
+    form.value.points = [...HK_TABLES[prev as Exclude<HkTable, 'custom'>]]
+  }
+})
 const unit = computed(() => (form.value?.combos === 'hk' ? 'faan' : 'poin'))
 const valueOf = (id: number, base: number, field: 'v' | 'vj'): number => form.value?.values[id]?.[field] ?? base
 function setValue(id: number, field: 'v' | 'vj', raw: string, c: { v: number, vj?: number }): void {
@@ -201,7 +217,8 @@ async function remove(r: RuleDef): Promise<void> {
         <li>Isi <b>Nama aturan</b>, misalnya "HK Rumah Huhuhaha".</li>
         <li>Ubah yang perlu saja: <b>tabel HK</b> atau <b>saldo awal</b>, <b>minimal dan maksimal</b> untuk menang, dan kapan <b>dealer</b> tetap.</li>
         <li>Tekan <b>Simpan aturan</b>. Aturan langsung bisa dipilih saat memulai meja.</li>
-        <li>Perlu lebih? Buka <b>Setelan lanjutan</b> untuk mengganti daftar kombinasi, cara bayar, pengali, kong, penalti, dan nilai tiap kombinasi.</li>
+        <li>Atur <b>poin bunga</b> dan <b>nilai tiap jenis hand</b> di daftar bawah. Untuk HK, pilih <b>Tabel sendiri</b> supaya bisa mengisi poin tiap faan.</li>
+        <li>Perlu lebih? Buka <b>Setelan lanjutan</b> untuk mengganti daftar kombinasi, cara bayar, pengali, kong, dan penalti.</li>
         <li>Aturan yang tidak dipakai lagi bisa <b>dihapus</b>. Game lama yang memakainya tetap tersimpan.</li>
       </ol>
     </div>
@@ -300,6 +317,35 @@ async function remove(r: RuleDef): Promise<void> {
           </option>
         </select>
       </KitField>
+      <div
+        v-if="form.pay === 'hk' && form.table === 'custom'"
+        class="rounded-xl border border-pos bg-white p-3"
+      >
+        <p class="font-semibold">
+          Poin untuk tiap faan
+        </p>
+        <p class="mb-2 text-xs text-ink/70">
+          Faan pemenang diubah jadi poin dengan angka ini, lalu dikali cara bayar (pembuang dan dealer).
+        </p>
+        <div class="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
+          <label
+            v-for="(_, f) in form.points"
+            :key="f"
+            class="text-xs font-semibold"
+            :class="f < form.min_faan ? 'opacity-50' : ''"
+          >
+            {{ f }} faan
+            <input
+              v-model.number="form.points[f]"
+              type="number"
+              min="0"
+              max="100000"
+              class="field num mt-1 w-full !py-1.5"
+              :aria-label="`Poin untuk ${f} faan`"
+            >
+          </label>
+        </div>
+      </div>
       <KitField
         v-if="form.pay === 'saldo'"
         label="Saldo awal tiap pemain"
@@ -365,7 +411,7 @@ async function remove(r: RuleDef): Promise<void> {
       >
         <span class="min-w-0">
           <b class="block">Setelan lanjutan</b>
-          <span class="block text-xs text-ink/70">Daftar kombinasi, cara bayar, pengali, kong, penalti, dan nilai tiap kombinasi. Sudah terisi dari aturan contoh.</span>
+          <span class="block text-xs text-ink/70">Daftar kombinasi, cara bayar, pengali, kong, dan penalti. Sudah terisi dari aturan contoh.</span>
         </span>
         <UIcon
           :name="advanced ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
@@ -478,63 +524,66 @@ async function remove(r: RuleDef): Promise<void> {
             >
           </KitField>
         </div>
-
-        <details
-          v-if="catalog.length"
-          class="rounded-xl border border-pos"
-        >
-          <summary class="cursor-pointer px-3 py-2 font-semibold">
-            Nilai tiap kombinasi ({{ catalog.length - form.off.length }} dari {{ catalog.length }} menyala)
-          </summary>
-          <ul class="divide-y divide-pos">
-            <li
-              v-for="c in catalog"
-              :key="c.id"
-              class="flex flex-wrap items-center gap-2 px-3 py-2"
-              :class="form.off.includes(c.id) ? 'opacity-50' : ''"
-            >
-              <span class="min-w-0 flex-1 text-sm"><b>{{ c.name }}</b><span
-                v-if="c.per"
-                class="text-ink/60"
-              > (per {{ typeof c.per === 'string' ? c.per : 'buah' }})</span></span>
-              <label class="flex items-center gap-1 text-xs">
-                <span>{{ c.vj !== undefined ? 'Tanpa joker' : 'Nilai' }}</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="500"
-                  class="field num !w-20 !py-1"
-                  :value="valueOf(c.id, c.v, 'v')"
-                  :aria-label="`Nilai ${c.name}`"
-                  :disabled="form.off.includes(c.id)"
-                  @change="setValue(c.id, 'v', ($event.target as HTMLInputElement).value, c)"
-                >
-              </label>
-              <label
-                v-if="c.vj !== undefined"
-                class="flex items-center gap-1 text-xs"
-              >
-                <span>Dengan joker</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="500"
-                  class="field num !w-20 !py-1"
-                  :value="valueOf(c.id, c.vj, 'vj')"
-                  :aria-label="`Nilai ${c.name} dengan joker`"
-                  :disabled="form.off.includes(c.id)"
-                  @change="setValue(c.id, 'vj', ($event.target as HTMLInputElement).value, c)"
-                >
-              </label>
-              <KitSwitch
-                :on="!form.off.includes(c.id)"
-                :label="`${c.name} dihitung`"
-                @toggle="toggleCombo(c.id)"
-              />
-            </li>
-          </ul>
-        </details>
       </div>
+
+      <details
+        v-for="sec in sections"
+        :key="sec.key"
+        class="rounded-xl border border-pos bg-white"
+        :open="sec.open"
+      >
+        <summary class="cursor-pointer px-3 py-2">
+          <b>{{ sec.title }}</b>
+          <span class="text-xs text-ink/70"> · {{ sec.items.filter(c => !form!.off.includes(c.id)).length }} dari {{ sec.items.length }} dihitung. {{ sec.note }}</span>
+        </summary>
+        <ul class="divide-y divide-pos">
+          <li
+            v-for="c in sec.items"
+            :key="c.id"
+            class="flex flex-wrap items-center gap-2 px-3 py-2"
+            :class="form.off.includes(c.id) ? 'opacity-50' : ''"
+          >
+            <span class="min-w-0 flex-1 text-sm"><b>{{ c.name }}</b><span
+              v-if="c.per"
+              class="text-ink/60"
+            > (per {{ typeof c.per === 'string' ? c.per : 'buah' }})</span></span>
+            <label class="flex items-center gap-1 text-xs">
+              <span>{{ c.vj !== undefined ? 'Tanpa joker' : 'Nilai' }}</span>
+              <input
+                type="number"
+                min="0"
+                max="500"
+                class="field num !w-20 !py-1"
+                :value="valueOf(c.id, c.v, 'v')"
+                :aria-label="`Nilai ${c.name}`"
+                :disabled="form.off.includes(c.id)"
+                @change="setValue(c.id, 'v', ($event.target as HTMLInputElement).value, c)"
+              >
+            </label>
+            <label
+              v-if="c.vj !== undefined"
+              class="flex items-center gap-1 text-xs"
+            >
+              <span>Dengan joker</span>
+              <input
+                type="number"
+                min="0"
+                max="500"
+                class="field num !w-20 !py-1"
+                :value="valueOf(c.id, c.vj, 'vj')"
+                :aria-label="`Nilai ${c.name} dengan joker`"
+                :disabled="form.off.includes(c.id)"
+                @change="setValue(c.id, 'vj', ($event.target as HTMLInputElement).value, c)"
+              >
+            </label>
+            <KitSwitch
+              :on="!form.off.includes(c.id)"
+              :label="`${c.name} dihitung`"
+              @toggle="toggleCombo(c.id)"
+            />
+          </li>
+        </ul>
+      </details>
 
       <div class="flex gap-2">
         <button

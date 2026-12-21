@@ -149,7 +149,7 @@ final class Scoring
      * Aturan buatan pemilik memakai bentuk yang sama (lihat RuleBook), jadi semua hitungan di bawah menerima keduanya.
      * maxFaan 0 berarti tanpa batas. dealerStays: never = dealer selalu pindah, win = tetap bila dealer menang,
      * win_or_draw = tetap bila dealer menang atau seri.
-     * table: tabel poin HK (lihat HK_TABLES). start: saldo awal tiap pemain (0 = skor mulai dari nol).
+     * table: tabel poin HK (lihat HK_TABLES), atau custom dengan points = poin untuk 0 sampai 13 faan. start: saldo awal tiap pemain (0 = skor mulai dari nol).
      * combos entry = poin tangan diisi langsung oleh wasit, tanpa daftar kombinasi.
      *
      * @var array<string, array{minFaan: int, maxFaan: int, hands: int, kong: array<string, int>|null, penalty: int, combos: string, pay: string, mult: array<string, int>, dealerStays: string, values: array<int, array{v: int, vj?: int}>, off: list<int>, table?: string, start?: int}>
@@ -196,7 +196,13 @@ final class Scoring
      */
     public static function hkTable(string|array $rule): array
     {
-        return self::HK_TABLES[(string) (self::def($rule)['table'] ?? 'half')] ?? self::HK_HALF_SPICY;
+        $def = self::def($rule);
+        // Tabel sendiri buatan pemilik: poin untuk 0 sampai 13 faan.
+        if (($def['table'] ?? '') === 'custom' && is_array($def['points'] ?? null) && count($def['points']) === 14) {
+            return array_values(array_map('intval', $def['points']));
+        }
+
+        return self::HK_TABLES[(string) ($def['table'] ?? 'half')] ?? self::HK_HALF_SPICY;
     }
 
     /**

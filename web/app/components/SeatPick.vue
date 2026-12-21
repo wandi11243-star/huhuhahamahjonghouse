@@ -5,7 +5,7 @@ import type { Seat } from '~/types/game'
 defineProps<{ seats: Seat[], value: number | null, exclude?: number | null }>()
 defineEmits<{ pick: [seat: number] }>()
 
-const TONE = ['border-l-jade', 'border-l-[#1F4FA3]', 'border-l-red-dot', 'border-l-gold']
+const TONE = ['border-l-jade', 'border-l-[#1F4FA3]', 'border-l-red-dot', 'border-l-[#6d4aa8]']
 const HAN = ['東', '南', '西', '北']
 </script>
 

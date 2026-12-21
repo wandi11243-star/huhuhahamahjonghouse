@@ -136,6 +136,10 @@ test('tamu di HP: beranda, tab bawah, dan hitung poin', async ({ page }) => {
   }
   await expect(page.getByText('Pemenang dapat')).toBeVisible()
   await shot(page, 'hp-hitung')
+  // Ubin pilihan tetap terlihat di atas saat daftar ubin digulir.
+  await page.evaluate(() => window.scrollTo(0, 760))
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: 'test-results/shots/hp-hitung-gulir.png' })
 
   // HK New 18: contoh dari panduan venue, 5 faan (24 poin) dari buangan, dealer pemain lain.
   await page.getByRole('button', { name: 'HK New 18 ½ pedas' }).click()

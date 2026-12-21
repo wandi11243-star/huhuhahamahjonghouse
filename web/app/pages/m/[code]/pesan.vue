@@ -194,7 +194,7 @@ async function askBill(): Promise<void> {
             aria-label="Cari menu"
           >
         </label>
-        <div class="mt-3 flex gap-2 overflow-x-auto pb-1">
+        <div class="no-bar mt-3 flex gap-2 overflow-x-auto pb-1">
           <button
             v-for="c in [null, ...menu.categories]"
             :key="c ?? 'semua'"

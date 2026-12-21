@@ -10,13 +10,13 @@ export interface QrCardInput {
   logo: string
 }
 
-const W = 1080
-const H = 1500
+const W = 1500
+const H = 1000
 const FELT = '#0f6e36'
 const FELT_DEEP = '#084a23'
 const TILE = '#fffcf3'
 const INK = '#2a1512'
-const GOLD = '#ffc21a'
+const LIGHT = '#ffffff'
 const CINNABAR = '#d11f2a'
 
 /** Alamat meja dari kodenya, memakai situs yang sedang dibuka. */
@@ -50,9 +50,27 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
   ctx.fillText(text, x, y)
 }
 
+/** Tulisan yang dipecah jadi beberapa baris supaya muat di lebar yang tersedia. */
+function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, max: number, lineH: number): number {
+  let line = ''
+  for (const word of text.split(' ')) {
+    const next = line ? `${line} ${word}` : word
+    if (ctx.measureText(next).width > max && line) {
+      ctx.fillText(line, x, y)
+      y += lineH
+      line = word
+    }
+    else {
+      line = next
+    }
+  }
+  ctx.fillText(line, x, y)
+  return y + lineH
+}
+
 /**
- * Kartu QR meja berbingkai Huhuhaha, siap dicetak atau diunduh (PNG 1080 × 1500).
- * Digambar di browser, jadi tidak perlu server untuk membuatnya.
+ * Kartu QR meja berbingkai Huhuhaha dalam bentuk mendatar (PNG 1500 × 1000), siap dicetak atau diunduh:
+ * QR besar di kiri, logo, nama meja, dan cara pakai di kanan. Digambar di browser, jadi tidak perlu server.
  */
 export async function drawQrCard(input: QrCardInput): Promise<HTMLCanvasElement> {
   const display = '"Baloo 2", "Plus Jakarta Sans", sans-serif'
@@ -64,53 +82,37 @@ export async function drawQrCard(input: QrCardInput): Promise<HTMLCanvasElement>
   c.width = W
   c.height = H
   const ctx = c.getContext('2d')!
-  ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
 
-  // Bingkai hijau dengan pinggir tua dan titik-titik emas di sudut.
+  // Bingkai hijau dengan pinggir tua dan titik-titik putih di sudut.
   ctx.fillStyle = FELT_DEEP
   ctx.fillRect(0, 0, W, H)
   ctx.fillStyle = FELT
   rounded(ctx, 28, 28, W - 56, H - 56, 56)
   ctx.fill()
-  ctx.fillStyle = GOLD
+  ctx.fillStyle = LIGHT
   for (const [x, y] of [[70, 70], [W - 70, 70], [70, H - 70], [W - 70, H - 70]] as const) {
     ctx.beginPath()
     ctx.arc(x, y, 12, 0, Math.PI * 2)
     ctx.fill()
   }
 
-  // Logo utuh, tidak dipotong.
-  if (logo) {
-    const box = 230
-    const k = Math.min(box / logo.width, box / logo.height)
-    const w = logo.width * k
-    const h = logo.height * k
-    ctx.drawImage(logo, (W - w) / 2, 70 + (box - h) / 2, w, h)
-  }
-  ctx.fillStyle = TILE
-  fitText(ctx, input.venue, W / 2, 370, W - 200, '800', 58, display)
-
-  // Kartu krem berisi QR.
-  const cardY = 410
-  const cardH = 900
+  // Kiri: kartu krem berisi QR besar.
+  const card = 800
+  const cx = 110
+  const cy = (H - card) / 2
   ctx.fillStyle = 'rgba(0,0,0,0.18)'
-  rounded(ctx, 90, cardY + 12, W - 180, cardH, 48)
+  rounded(ctx, cx, cy + 14, card, card, 48)
   ctx.fill()
   ctx.fillStyle = TILE
-  rounded(ctx, 90, cardY, W - 180, cardH, 48)
+  rounded(ctx, cx, cy, card, card, 48)
   ctx.fill()
-
-  ctx.fillStyle = INK
-  fitText(ctx, 'Scan untuk main & catat skor', W / 2, cardY + 90, W - 280, '700', 44, display)
-
   const qr = encode(input.url, { border: 1, ecc: 'M' })
   const n = qr.size
-  const area = 600
-  const cell = Math.floor(area / n)
+  const cell = Math.floor(680 / n)
   const qrW = cell * n
-  const qx = (W - qrW) / 2
-  const qy = cardY + 130
+  const qx = cx + (card - qrW) / 2
+  const qy = cy + (card - qrW) / 2
   ctx.fillStyle = '#ffffff'
   rounded(ctx, qx - 16, qy - 16, qrW + 32, qrW + 32, 24)
   ctx.fill()
@@ -121,24 +123,51 @@ export async function drawQrCard(input: QrCardInput): Promise<HTMLCanvasElement>
     }
   }))
 
-  ctx.fillStyle = INK
-  ctx.globalAlpha = 0.7
-  fitText(ctx, 'Arahkan kamera HP ke kode ini, lalu pilih kursimu.', W / 2, qy + qrW + 80, W - 280, '600', 30, sans)
-  ctx.globalAlpha = 1
+  // Kanan: logo, nama venue, nama meja di pita merah, dan cara pakai.
+  const rx = cx + card + 70
+  const rw = W - rx - 100
+  const mid = rx + rw / 2
+  ctx.textAlign = 'center'
+  if (logo) {
+    const box = 190
+    const k = Math.min(box / logo.width, box / logo.height)
+    ctx.drawImage(logo, mid - (logo.width * k) / 2, 95 + (box - logo.height * k) / 2, logo.width * k, logo.height * k)
+  }
+  ctx.fillStyle = TILE
+  fitText(ctx, input.venue, mid, 345, rw, '800', 44, display)
 
-  // Nama meja di pita merah.
-  ctx.font = `800 84px ${display}`
-  const tagW = Math.min(W - 160, Math.max(360, ctx.measureText(input.table).width + 120))
-  const tagY = cardY + cardH - 40
+  ctx.font = `800 96px ${display}`
+  const tagW = Math.min(rw, Math.max(300, ctx.measureText(input.table).width + 100))
   ctx.fillStyle = CINNABAR
-  rounded(ctx, (W - tagW) / 2, tagY, tagW, 130, 65)
+  rounded(ctx, mid - tagW / 2, 385, tagW, 140, 70)
   ctx.fill()
   ctx.fillStyle = '#ffffff'
-  fitText(ctx, input.table, W / 2, tagY + 95, tagW - 80, '800', 84, display)
+  fitText(ctx, input.table, mid, 488, tagW - 60, '800', 96, display)
 
+  ctx.textAlign = 'left'
+  ctx.fillStyle = LIGHT
+  fitText(ctx, 'Scan untuk main & catat skor', rx, 605, rw, '800', 40, display)
   ctx.fillStyle = TILE
+  ctx.font = `600 30px ${sans}`
+  let y = 665
+  for (const [i, step] of ['Buka kamera HP.', 'Arahkan ke kode QR di kiri.', 'Masuk member, lalu pilih kursimu.'].entries()) {
+    ctx.fillStyle = LIGHT
+    ctx.beginPath()
+    ctx.arc(rx + 22, y - 10, 22, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = INK
+    ctx.textAlign = 'center'
+    ctx.font = `800 28px ${sans}`
+    ctx.fillText(String(i + 1), rx + 22, y)
+    ctx.textAlign = 'left'
+    ctx.fillStyle = TILE
+    ctx.font = `600 30px ${sans}`
+    y = wrapText(ctx, step, rx + 62, y, rw - 62, 40) + 18
+  }
+
   ctx.globalAlpha = 0.8
-  fitText(ctx, input.url.replace(/^https?:\/\//, ''), W / 2, H - 70, W - 240, '600', 26, sans)
+  ctx.textAlign = 'center'
+  fitText(ctx, input.url.replace(/^https?:\/\//, ''), mid, H - 80, rw, '600', 24, sans)
   ctx.globalAlpha = 1
   return c
 }

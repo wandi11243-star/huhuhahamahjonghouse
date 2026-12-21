@@ -22,7 +22,7 @@ ol { list-style: none; }
 .tone-0 { background: #0f6b35; background-image: -webkit-radial-gradient(85% 0%, circle, #1f9a4f, #0f6b35 45%, #084a24); background-image: radial-gradient(circle at 85% 0%, #1f9a4f, #0f6b35 45%, #084a24); }
 .tone-1 { background: #a81c20; background-image: -webkit-radial-gradient(85% 0%, circle, #d8322f, #a81c20 45%, #6e1014); background-image: radial-gradient(circle at 85% 0%, #d8322f, #a81c20 45%, #6e1014); }
 .tone-2 { background: #5f2249; background-image: -webkit-radial-gradient(85% 0%, circle, #8a3a6b, #5f2249 45%, #3b122c); background-image: radial-gradient(circle at 85% 0%, #8a3a6b, #5f2249 45%, #3b122c); }
-.tone-3 { background: #7a4d0e; background-image: -webkit-radial-gradient(85% 0%, circle, #a8701a, #7a4d0e 45%, #4c2e06); background-image: radial-gradient(circle at 85% 0%, #a8701a, #7a4d0e 45%, #4c2e06); }
+.tone-3 { background: #1f4fa3; background-image: -webkit-radial-gradient(85% 0%, circle, #3a6cc8, #1f4fa3 45%, #132f66); background-image: radial-gradient(circle at 85% 0%, #3a6cc8, #1f4fa3 45%, #132f66); }
 .row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
 .grow { -webkit-box-flex: 1; -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; min-height: 0; }
 .fix { -webkit-flex-shrink: 0; flex-shrink: 0; }
@@ -30,7 +30,7 @@ ol { list-style: none; }
 .bold { font-weight: 800; }
 .disp, h1 { font-family: "Baloo 2", "Plus Jakarta Sans", "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: -0.01em; }
 .trophy { width: 1.4rem; height: 1.4rem; margin-right: .6rem; vertical-align: -.2rem; }
-.gold { color: #ffc21a; }
+.gold { color: #ffffff; }
 .dim { opacity: .8; }
 header { -webkit-box-pack: justify; -webkit-justify-content: space-between; justify-content: space-between; }
 header img { height: 5rem; width: auto; margin-right: 1.2rem; }

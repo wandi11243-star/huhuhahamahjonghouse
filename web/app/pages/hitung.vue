@@ -346,7 +346,10 @@ function reset(): void {
           <h2 class="mb-2 font-bold">
             Ubin pemenang
           </h2>
-          <TilePicker v-model="tiles" />
+          <TilePicker
+            v-model="tiles"
+            sticky-top="calc(3.75rem + 1px)"
+          />
         </div>
         <div
           v-for="q in (isHk ? [] : questions)"

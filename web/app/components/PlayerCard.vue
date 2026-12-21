@@ -16,7 +16,7 @@ export interface Card {
   awards: { season: string, place: number, prize: string }[]
 }
 
-defineProps<{ card: Card, editable?: boolean }>()
+defineProps<{ card: Card, editable?: boolean, compact?: boolean }>()
 defineEmits<{ avatar: [] }>()
 
 const FORM: Record<string, [string, string]> = { M: ['bg-jade text-white', 'Ada menang'], K: ['bg-tile-dim text-ink', 'Belum menang'], S: ['bg-tile-dim text-ink', 'Seri'] }
@@ -26,7 +26,10 @@ const since = (v: string): string => new Date(v.includes('T') ? v : `${v.replace
 
 <template>
   <div>
-    <section class="pt-3 text-center">
+    <section
+      v-if="!compact"
+      class="pt-3 text-center"
+    >
       <button
         v-if="editable"
         aria-label="Ganti ubin"
@@ -51,7 +54,10 @@ const since = (v: string): string => new Date(v.includes('T') ? v : `${v.replace
       </p>
     </section>
 
-    <div class="mt-4 panel px-4 py-3 text-sm">
+    <div
+      class="panel px-4 py-3 text-sm"
+      :class="compact ? '' : 'mt-4'"
+    >
       <p v-if="!card.live?.tables">
         Belum ada meja yang jalan.
       </p>

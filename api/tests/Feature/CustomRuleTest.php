@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Game\Mahjong\Scoring;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 
@@ -120,4 +121,18 @@ it('keeps the Orama dealer after a dealer win, and lets the owner change that fo
 
     $this->postJson('/api/v1/pos/settings', ['rule_dealer' => 'orama108:never'])->assertOk();
     expect($dealer())->toBe(2)->and($orama()['summary'])->toContain('dealer selalu pindah');
+});
+
+it('scores an HK house rule with its own points table for each faan', function (): void {
+    financeActAs(financeStaff('owner', 'Bu Owner'));
+    $hk = ['combos' => 'hk', 'pay' => 'hk', 'mult' => ['from' => 2, 'dealer' => 2], 'min_faan' => 3, 'max_faan' => 13, 'kong_open' => 0, 'kong_closed' => 0,
+        'penalty' => 0, 'dealer_stays' => 'never', 'values' => [], 'off' => [], 'table' => 'custom'];
+    $this->postJson('/api/v1/pos/rules', houseRule(['name' => 'HK Rumah', 'points' => [1, 2, 3]] + $hk))->assertStatus(422);
+    $points = [0, 0, 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110];
+    $key = $this->postJson('/api/v1/pos/rules', houseRule(['name' => 'HK Rumah', 'points' => $points] + $hk))->assertOk()->json('data.key');
+
+    $rule = collect($this->getJson('/api/v1/public/rules')->assertOk()->json('data.rules'))->firstWhere('key', $key);
+    expect($rule['table'])->toBe('custom')->and($rule['points'])->toBe($points)
+        ->and($rule['summary'])->toContain('tabel buatan sendiri (3 faan = 10, 5 faan = 30, 13 faan = 110)')
+        ->and(Scoring::hkTable($rule))->toBe($points);
 });
