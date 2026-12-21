@@ -86,8 +86,6 @@ function salam(): string {
 }
 
 const t = computed(() => data.value?.sales?.totals ?? null)
-const must = computed(() => (data.value?.checklist ?? []).filter(c => c.must))
-const left = computed(() => must.value.filter(c => !c.done).length)
 const live = computed(() => {
   const d = data.value
   if (!d) {
@@ -167,56 +165,6 @@ const heatTone = (v: number): string => v >= 80 ? 'bg-jade-deep' : v >= 50 ? 'bg
         />
       </div>
     </div>
-
-    <section
-      v-if="owner && left > 0"
-      class="rounded-2xl bg-felt text-tile p-5"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-2xl font-extrabold">
-            Siap buka
-          </h2>
-          <p class="text-sm text-tile/80">
-            {{ must.length - left }} dari {{ must.length }} langkah wajib selesai.
-          </p>
-        </div>
-        <div class="h-2.5 w-48 rounded-full bg-felt-deep overflow-hidden">
-          <div
-            class="h-full bg-gold"
-            :style="{ width: `${((must.length - left) / must.length) * 100}%` }"
-          />
-        </div>
-      </div>
-      <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-4">
-        <li
-          v-for="c in data.checklist"
-          :key="c.key"
-        >
-          <NuxtLink
-            :to="c.to"
-            class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm"
-            :class="c.done ? 'bg-felt-deep text-tile/70' : 'bg-tile text-ink font-semibold'"
-          >
-            <span
-              class="size-5 rounded-full grid place-items-center shrink-0"
-              :class="c.done ? 'bg-bamboo' : 'border-2 border-ink/30'"
-            >
-              <UIcon
-                v-if="c.done"
-                name="i-lucide-check"
-                class="size-3.5"
-              />
-            </span>
-            {{ c.label }}
-            <span
-              v-if="!c.must && !c.done"
-              class="ml-auto text-xs font-normal text-ink/50"
-            >bisa nanti</span>
-          </NuxtLink>
-        </li>
-      </ul>
-    </section>
 
     <section
       class="grid grid-cols-2 gap-3"

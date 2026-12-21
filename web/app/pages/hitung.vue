@@ -137,23 +137,30 @@ function reset(): void {
         {{ label }}
       </button>
     </div>
-    <div
-      class="mt-3 flex flex-wrap gap-2"
-      role="group"
-      aria-label="Aturan"
-    >
-      <button
-        v-for="c in CHOICES"
-        :key="c"
-        type="button"
-        class="min-h-11 rounded-xl border-2 px-3 text-sm font-semibold"
-        :class="key === c ? 'border-gold bg-felt-deep text-gold' : 'border-tile/20 text-tile/80'"
-        :aria-pressed="key === c"
-        @click="choose(c)"
-      >
-        {{ ruleDef(c).name }}
-      </button>
-    </div>
+    <label class="mt-3 block">
+      <span class="mb-1 block text-sm font-semibold text-tile/80">Aturan main</span>
+      <span class="relative block">
+        <select
+          :value="key"
+          class="min-h-12 w-full appearance-none rounded-xl border-2 border-gold bg-felt-deep py-2 pl-4 pr-10 text-base font-bold text-tile"
+          aria-label="Pilih aturan main"
+          @change="choose(($event.target as HTMLSelectElement).value)"
+        >
+          <option
+            v-for="c in CHOICES"
+            :key="c"
+            :value="c"
+            class="bg-white text-ink"
+          >
+            {{ ruleDef(c).name }}
+          </option>
+        </select>
+        <UIcon
+          name="i-lucide-chevron-down"
+          class="pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2 text-gold"
+        />
+      </span>
+    </label>
 
     <div
       v-if="tab === 'rules'"

@@ -95,5 +95,6 @@ jobs:
         run: |
           site=https://huhuhahamahjonghouse.com
           curl --fail --silent --show-error --max-time 30 "$site/up" >/dev/null
-          curl --fail --silent --show-error --max-time 30 "$site/pos" >/dev/null
+          # Kasir ada di subdomain admin; /pos di domain utama sengaja 404.
+          curl --fail --silent --show-error --max-time 30 "https://admin.huhuhahamahjonghouse.com/" >/dev/null
           test "$(curl --fail --silent --show-error --max-time 30 "$site/build.txt?v=$GITHUB_SHA")" = "$GITHUB_SHA"

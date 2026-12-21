@@ -43,6 +43,8 @@ it('seats members, records hands with the dealer staying after a dealer win, and
     $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'menang', 'winner' => 0, 'from' => 1, 'input' => ['mode' => 'combos', 'picks' => [1 => 1]]])
         ->assertStatus(422);
     $game = $this->postJson('/api/v1/play/hand', $win)->assertOk()->json('data.game');
+    // Hand dari pilih kombinasi tidak punya susunan ubin, jadi hand terbaik tanpa gambar ubin.
+    $this->getJson('/api/v1/member/card')->assertOk()->assertJsonPath('data.best_hands.0.faan', 5)->assertJsonPath('data.best_hands.0.tiles', null);
     expect($game['seats'][0]['total'])->toBe(30)->and($game['position']['dealer'])->toBe(0)->and($game['hands'][0]['title'])->toContain('makan buangan');
 
     memberLogin($b);

@@ -4,7 +4,7 @@ import { durasi, fmtPoin, rupiah, tanggal } from '~/utils/format'
 
 definePageMeta({ layout: 'player', middleware: 'member' })
 
-interface Move { id: number, label: string, occurred_at: string, amount?: number, minutes?: number, points?: number }
+interface Move { id: number, kind: string, label: string, occurred_at: string, amount?: number, minutes?: number, points?: number }
 interface Reward { id: number, name: string, points: number, kind: string, minutes: number }
 interface Voucher { id: number, code: string, name: string, usable: boolean, expires_at: string | null }
 interface Wallet {
@@ -37,6 +37,21 @@ const qr = computed(() => (w.value?.member_code ? renderSVG(w.value.member_code,
 const moves = computed(() => (w.value ? { deposit: w.value.moves, jam: w.value.hour_moves, poin: w.value.point_moves }[tab.value] : []))
 const goal = computed(() => (w.value?.tier.next ? w.value.tier.spend + w.value.tier.next.need : (w.value?.tier.spend ?? 0)))
 const valueOf = (x: Move): number => (tab.value === 'deposit' ? x.amount : tab.value === 'jam' ? x.minutes : x.points) ?? 0
+const TABS = [['deposit', 'Deposit'], ['jam', 'Jam main'], ['poin', 'Poin']] as const
+const TAB_NOTE = { deposit: 'Uang yang kamu titipkan di kasir untuk bayar tagihan.', jam: 'Jam main prabayar untuk bayar sewa meja.', poin: 'Poin yang kamu kumpulkan dan pakai untuk tukar hadiah.' }
+/** Poin dari main tercatat sebagai "2 jam main"; diperjelas supaya tidak tertukar dengan riwayat jam main. */
+const moveLabel = (x: Move): string => {
+  if (tab.value !== 'poin') {
+    return x.label
+  }
+  return ({ jam: `Main ${x.label}`, datang: 'Datang ke venue', game: `Main ${x.label}` } as Record<string, string>)[x.kind] ?? x.label
+}
+const moveValue = (x: Move): string => {
+  const v = valueOf(x)
+  const sign = v > 0 ? '+' : v < 0 ? '-' : ''
+  const abs = Math.abs(v)
+  return sign + (tab.value === 'deposit' ? rupiah(abs) : tab.value === 'jam' ? durasi(abs) : `${abs} poin`)
+}
 
 async function redeem(r: Reward): Promise<void> {
   msg.value = ''
@@ -80,7 +95,7 @@ async function redeem(r: Reward): Promise<void> {
           :class="TIER_BG[w.tier.key]"
         >{{ w.tier.name }}</span>
       </div>
-      <div class="mt-4 flex items-center gap-4">
+      <div class="mt-4 flex flex-wrap items-center gap-4">
         <!-- eslint-disable-next-line vue/no-v-html -->
         <div
           class="size-32 shrink-0 rounded-lg bg-white p-1"
@@ -88,11 +103,11 @@ async function redeem(r: Reward): Promise<void> {
           :aria-label="`QR kode member ${w.member_code}`"
           v-html="qr"
         />
-        <div>
+        <div class="min-w-0 flex-1 basis-40">
           <p class="text-sm">
             Kode member
           </p>
-          <p class="num font-display text-3xl font-extrabold tracking-[0.18em]">
+          <p class="num font-display text-2xl font-extrabold tracking-[0.12em] break-all sm:text-3xl">
             {{ w.member_code }}
           </p>
           <p class="mt-1 text-xs">
@@ -162,9 +177,9 @@ async function redeem(r: Reward): Promise<void> {
       <p class="text-sm">
         Belanja terakhir <b class="num">{{ rupiah(w.tier.spend) }}</b>
       </p>
-      <div class="mt-2 h-2.5 overflow-hidden rounded-full bg-felt">
+      <div class="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--tema-soft)] ring-1 ring-inset ring-[var(--tema-line)]">
         <div
-          class="h-full bg-gold"
+          class="h-full rounded-full bg-[var(--tema)]"
           :style="{ width: `${goal ? Math.min(100, (w.tier.spend / goal) * 100) : 100}%` }"
         />
       </div>
@@ -242,6 +257,58 @@ async function redeem(r: Reward): Promise<void> {
       </p>
     </section>
 
+    <section class="mt-7">
+      <h2 class="mb-2 text-xl font-bold">
+        Riwayat
+      </h2>
+      <div
+        class="no-bar grid grid-cols-3 gap-1 rounded-full bg-[var(--tema-soft)] p-1"
+        role="tablist"
+        aria-label="Riwayat"
+      >
+        <button
+          v-for="[k, l] in TABS"
+          :key="k"
+          type="button"
+          role="tab"
+          :aria-selected="tab === k"
+          class="min-h-10 rounded-full px-2 text-sm font-bold"
+          :class="tab === k ? 'bg-[var(--tema)] text-white shadow' : 'text-ink'"
+          @click="tab = k"
+        >
+          {{ l }}
+        </button>
+      </div>
+      <p class="mt-2 text-xs text-tile/75">
+        {{ TAB_NOTE[tab] }}
+      </p>
+      <ul class="mt-1 divide-y divide-tile/15">
+        <li
+          v-for="x in moves"
+          :key="x.id"
+          class="flex items-center justify-between gap-3 py-2.5 text-sm"
+        >
+          <span class="min-w-0">{{ moveLabel(x) }}<br><span class="text-tile/70">{{ tanggal(x.occurred_at) }}</span></span>
+          <b
+            class="num shrink-0 whitespace-nowrap"
+            :class="valueOf(x) > 0 ? 'text-jade' : valueOf(x) < 0 ? 'text-red-dot' : ''"
+          >{{ moveValue(x) }}</b>
+        </li>
+        <li
+          v-if="!moves.length"
+          class="py-2.5 text-sm text-tile/75"
+        >
+          Belum ada.
+        </li>
+      </ul>
+      <p
+        v-if="tab === 'deposit'"
+        class="mt-3 text-xs text-tile/75"
+      >
+        Deposit hanya untuk membayar di Huhu Haha, tidak bisa dipindah ke member lain. Isi maksimal saldo {{ rupiah(w.rules.deposit_max) }}. Bonus {{ w.rules.bonus_pct }}% untuk isi {{ rupiah(w.rules.bonus_from) }} ke atas.
+      </p>
+    </section>
+
     <section
       v-if="w.packs.length"
       class="mt-7"
@@ -263,47 +330,6 @@ async function redeem(r: Reward): Promise<void> {
       </ul>
       <p class="mt-2 text-xs text-tile/75">
         Beli di kasir. Jam main dipakai untuk bayar sewa meja.
-      </p>
-    </section>
-
-    <section class="mt-7">
-      <div
-        class="mb-2 flex gap-2"
-        role="tablist"
-      >
-        <button
-          v-for="[k, l] in ([['deposit', 'Deposit'], ['jam', 'Jam main'], ['poin', 'Poin']] as const)"
-          :key="k"
-          role="tab"
-          :aria-selected="tab === k"
-          class="rounded-full px-3 py-1.5 text-sm font-semibold"
-          :class="tab === k ? 'bg-tile text-ink' : 'bg-felt-deep text-tile/85'"
-          @click="tab = k"
-        >
-          {{ l }}
-        </button>
-      </div>
-      <ul class="divide-y divide-tile/15">
-        <li
-          v-for="x in moves"
-          :key="x.id"
-          class="flex justify-between py-2.5 text-sm"
-        >
-          <span>{{ x.label }}<br><span class="text-tile/70">{{ tanggal(x.occurred_at) }}</span></span>
-          <b
-            class="num"
-            :class="valueOf(x) > 0 ? 'text-gold' : ''"
-          >{{ valueOf(x) > 0 ? '+' : valueOf(x) < 0 ? '-' : '' }}{{ tab === 'deposit' ? rupiah(Math.abs(valueOf(x))) : tab === 'jam' ? durasi(Math.abs(valueOf(x))) : Math.abs(valueOf(x)) }}</b>
-        </li>
-        <li
-          v-if="!moves.length"
-          class="py-2.5 text-sm text-tile/75"
-        >
-          Belum ada.
-        </li>
-      </ul>
-      <p class="mt-3 text-xs text-tile/75">
-        Deposit hanya untuk membayar di Huhu Haha, tidak bisa dipindah ke member lain. Isi maksimal saldo {{ rupiah(w.rules.deposit_max) }}. Bonus {{ w.rules.bonus_pct }}% untuk isi {{ rupiah(w.rules.bonus_from) }} ke atas.
       </p>
     </section>
   </div>

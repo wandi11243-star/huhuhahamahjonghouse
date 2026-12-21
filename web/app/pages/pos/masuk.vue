@@ -53,39 +53,17 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen bg-festive grid lg:grid-cols-2">
-    <div class="hidden lg:flex flex-col justify-between p-10 text-tile">
-      <p class="font-display text-xl font-bold text-tile/80">
-        {{ venueName }}
-      </p>
-      <div>
-        <img
-          :src="logo"
-          :alt="venueName"
-          class="w-80 max-w-full h-auto mb-6 drop-shadow-[0_10px_24px_rgba(0,0,0,.4)]"
-        >
-        <h1 class="text-5xl font-extrabold leading-tight">
-          Meja, kasir, skor, dan pembukuan dalam satu layar.
-        </h1>
-        <p class="mt-3 text-tile/80 max-w-md">
-          Masuk dengan username dan password. Pemilik bisa membuat akun kasir dan staf lantai di menu Staf.
-        </p>
-      </div>
-      <p class="text-xs text-tile/60">
-        Skor hanya untuk peringkat. Tidak ada taruhan.
-      </p>
-    </div>
-
-    <div class="flex items-center justify-center p-4">
+  <main class="grid min-h-screen place-items-center bg-festive p-4">
+    <div class="w-full max-w-sm">
+      <img
+        :src="logo"
+        :alt="venueName"
+        class="mx-auto mb-5 h-32 w-auto drop-shadow-[0_10px_24px_rgba(0,0,0,.4)]"
+      >
       <form
-        class="tile p-6 w-full max-w-sm space-y-3"
+        class="tile w-full space-y-3 p-6"
         @submit.prevent="submit"
       >
-        <img
-          :src="logo"
-          alt=""
-          class="lg:hidden h-28 w-auto mx-auto -mt-2"
-        >
         <h2 class="text-3xl font-extrabold">
           {{ staffStatus?.needs_setup ? 'Buat akun pemilik' : 'Masuk staf' }}
         </h2>

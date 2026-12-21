@@ -160,8 +160,14 @@ const facts = computed(() => {
   return out
 })
 /** Kombinasi satu kelompok dengan nilai aturan ini; yang dimatikan pemilik tidak ditampilkan. */
+/** Kata pencarian nama deret. Dicocokkan ke nama Indonesia, Inggris, dan Mandarin. */
+const cari = ref('')
+const cocok = (c: ComboInfo): boolean => {
+  const q = cari.value.trim().toLowerCase()
+  return !q || `${c.name} ${c.en} ${c.han}`.toLowerCase().includes(q)
+}
 const combosIn = (info: ComboInfo[], g: string): ComboInfo[] => info
-  .filter(c => c.group === g && catalog.value[c.id])
+  .filter(c => c.group === g && catalog.value[c.id] && cocok(c))
   .map(c => ({ ...c, v: catalog.value[c.id]!.v, vj: catalog.value[c.id]!.vj ?? c.vj }))
 const groups = [...new Set(COMBO_INFO.map(c => c.group))]
 const hkGroups = [...new Set(HK_COMBO_INFO.map(c => c.group))]
@@ -325,28 +331,42 @@ const back = (): void => {
               <h2 class="text-2xl font-extrabold">
                 Konversi poin ke skor
               </h2>
-              <table class="mt-3 w-full text-sm">
+              <table class="mt-3 w-full text-xs sm:text-sm">
                 <thead>
                   <tr class="text-left text-tile/70">
-                    <th class="py-1">
+                    <th class="py-2 pr-1.5 sm:pr-3">
                       Cara menang
-                    </th><th>Pemenang</th><th>Pembuang</th><th>Lainnya</th>
+                    </th><th class="px-1.5 sm:px-3 py-2">
+                      Pemenang
+                    </th><th class="px-1.5 sm:px-3 py-2">
+                      Pembuang
+                    </th><th class="py-2 pl-1.5 sm:pl-3">
+                      Lainnya
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr class="border-t border-tile/15">
-                    <td class="py-2">
+                    <td class="py-3 pr-1.5 sm:pr-3">
                       Menang sendiri 自摸
-                    </td><td class="font-bold">
+                    </td><td class="px-1.5 sm:px-3 py-3 font-bold">
                       8× poin
-                    </td><td>-</td><td>0</td>
+                    </td><td class="px-1.5 sm:px-3 py-3">
+                      -
+                    </td><td class="py-3 pl-1.5 sm:pl-3">
+                      0
+                    </td>
                   </tr>
                   <tr class="border-t border-tile/15">
-                    <td class="py-2">
+                    <td class="py-3 pr-1.5 sm:pr-3">
                       Makan buangan 胡
-                    </td><td class="font-bold">
+                    </td><td class="px-1.5 sm:px-3 py-3 font-bold">
                       6× poin
-                    </td><td>0</td><td>1× poin</td>
+                    </td><td class="px-1.5 sm:px-3 py-3">
+                      0
+                    </td><td class="py-3 pl-1.5 sm:pl-3">
+                      1× poin
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -368,6 +388,37 @@ const back = (): void => {
               </ul>
             </div>
           </section>
+          <div class="sticky top-16 z-10 mt-8">
+            <UInput
+              v-model="cari"
+              icon="i-lucide-search"
+              size="xl"
+              placeholder="Cari nama deret, misalnya: pong, naga, 13"
+              aria-label="Cari nama deret"
+              class="w-full"
+              :ui="{ base: 'rounded-full bg-white shadow-sm' }"
+            >
+              <template
+                v-if="cari"
+                #trailing
+              >
+                <button
+                  type="button"
+                  class="text-sm font-bold text-ink/60"
+                  aria-label="Hapus pencarian"
+                  @click="cari = ''"
+                >
+                  Hapus
+                </button>
+              </template>
+            </UInput>
+          </div>
+          <p
+            v-if="!groups.some(x => combosIn(COMBO_INFO, x).length)"
+            class="mt-6 rounded-2xl bg-white p-4 text-center text-sm text-ink/70"
+          >
+            Tidak ada deret dengan nama "{{ cari }}".
+          </p>
           <section
             v-for="g in groups.filter(x => combosIn(COMBO_INFO, x).length)"
             :key="g"
@@ -491,6 +542,37 @@ const back = (): void => {
               </ul>
             </div>
           </section>
+          <div class="sticky top-16 z-10 mt-8">
+            <UInput
+              v-model="cari"
+              icon="i-lucide-search"
+              size="xl"
+              placeholder="Cari nama deret, misalnya: pong, naga, 13"
+              aria-label="Cari nama deret"
+              class="w-full"
+              :ui="{ base: 'rounded-full bg-white shadow-sm' }"
+            >
+              <template
+                v-if="cari"
+                #trailing
+              >
+                <button
+                  type="button"
+                  class="text-sm font-bold text-ink/60"
+                  aria-label="Hapus pencarian"
+                  @click="cari = ''"
+                >
+                  Hapus
+                </button>
+              </template>
+            </UInput>
+          </div>
+          <p
+            v-if="!hkGroups.some(x => combosIn(HK_COMBO_INFO, x).length)"
+            class="mt-6 rounded-2xl bg-white p-4 text-center text-sm text-ink/70"
+          >
+            Tidak ada deret dengan nama "{{ cari }}".
+          </p>
           <section
             v-for="g in hkGroups.filter(x => combosIn(HK_COMBO_INFO, x).length)"
             :key="g"

@@ -142,7 +142,7 @@ test('tamu di HP: beranda, tab bawah, dan hitung poin', async ({ page }) => {
   await page.screenshot({ path: 'test-results/shots/hp-hitung-gulir.png' })
 
   // HK New 18: contoh dari panduan venue, 5 faan (24 poin) dari buangan, dealer pemain lain.
-  await page.getByRole('button', { name: 'HK New 18 ½ pedas' }).click()
+  await page.getByRole('combobox', { name: 'Pilih aturan main' }).selectOption({ label: 'HK New 18 ½ pedas' })
   for (const combo of ['Satu warna campur', 'Pong Naga Merah', 'Tanpa bunga']) {
     await page.getByRole('checkbox', { name: combo, exact: true }).check()
   }
@@ -152,7 +152,7 @@ test('tamu di HP: beranda, tab bawah, dan hitung poin', async ({ page }) => {
   await shot(page, 'hp-hitung-hk')
 
   // Tarkam Letra: poin tangan diketik, 10 poin dari buangan.
-  await page.getByRole('button', { name: 'Tarkam Letra' }).click()
+  await page.getByRole('combobox', { name: 'Pilih aturan main' }).selectOption({ label: 'Tarkam Letra' })
   await page.getByRole('button', { name: 'Makan buangan' }).click()
   await page.getByLabel('Poin tangan pemenang').fill('10')
   await expect(page.locator('dl dd').first()).toContainText('40')
@@ -161,7 +161,7 @@ test('tamu di HP: beranda, tab bawah, dan hitung poin', async ({ page }) => {
   await noSideScroll(page)
   await shot(page, 'hp-hitung-aturan')
   await expect(page.getByText('Tiga Naga kecil')).toBeVisible()
-  await page.getByRole('button', { name: 'HK New 18 ½ pedas' }).click()
+  await page.getByRole('combobox', { name: 'Pilih aturan main' }).selectOption({ label: 'HK New 18 ½ pedas' })
   await expect(page.getByRole('heading', { name: 'Panduan HK New 18 ½ pedas' })).toBeVisible()
   await noSideScroll(page)
   await shot(page, 'hp-hitung-aturan-hk')

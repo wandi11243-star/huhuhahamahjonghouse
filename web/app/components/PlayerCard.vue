@@ -12,14 +12,19 @@ export interface Card {
   week: { rank: number } | null
   season: { rank: number } | null
   win_rate: number
-  best_hands?: { faan: number, lines: string[] }[]
+  best_hands?: { faan: number, lines: string[], tiles?: string[] | null }[]
   awards: { season: string, place: number, prize: string }[]
 }
 
 defineProps<{ card: Card, editable?: boolean, compact?: boolean }>()
 defineEmits<{ avatar: [] }>()
 
-const FORM: Record<string, [string, string]> = { M: ['bg-jade text-white', 'Ada menang'], K: ['bg-tile-dim text-ink', 'Belum menang'], S: ['bg-tile-dim text-ink', 'Seri'] }
+/** Hasil per game: kelas warna, ikon, kata, dan penjelasan. M = ada hand yang dimenangkan di game itu. */
+const FORM: Record<string, [string, string, string, string]> = {
+  M: ['bg-jade text-white', 'i-lucide-trophy', 'Menang', 'Menang minimal satu hand di game ini'],
+  K: ['bg-red-dot/10 text-red-dot ring-1 ring-inset ring-red-dot/30', 'i-lucide-x', 'Kalah', 'Tidak menang satu hand pun di game ini'],
+  S: ['bg-[var(--tema-soft)] text-ink', 'i-lucide-minus', 'Seri', 'Seri'],
+}
 const jamMain = (min: number): string => `${Math.floor(min / 60)}j ${String(min % 60).padStart(2, '0')}m`
 const since = (v: string): string => new Date(v.includes('T') ? v : `${v.replace(' ', 'T')}Z`).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
 </script>
@@ -66,24 +71,45 @@ const since = (v: string): string => new Date(v.includes('T') ? v : `${v.replace
       </p>
     </div>
 
-    <section class="mt-3 flex items-center justify-between gap-3 panel px-4 py-3">
-      <span class="text-sm font-semibold">5 game terakhir</span>
-      <span
-        v-if="card.form.length"
-        class="flex gap-1.5"
-      >
+    <section class="mt-3 panel px-4 py-3">
+      <div class="flex items-baseline justify-between gap-2">
+        <span class="text-sm font-semibold">5 game terakhir</span>
         <span
+          v-if="card.form.length"
+          class="text-xs text-tile/75"
+        >{{ card.form.filter(f => f === 'M').length }} menang, {{ card.form.filter(f => f === 'K').length }} kalah</span>
+      </div>
+      <ol
+        v-if="card.form.length"
+        class="mt-2 grid grid-cols-5 gap-1.5"
+      >
+        <li
           v-for="(f, i) in card.form"
           :key="i"
-          :title="FORM[f]?.[1]"
-          class="grid size-8 place-items-center rounded-lg text-sm font-bold"
-          :class="FORM[f]?.[0]"
-        >{{ f }}</span>
-      </span>
-      <span
+          class="text-center"
+        >
+          <span
+            :title="FORM[f]?.[3]"
+            class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-2 text-xs font-bold"
+            :class="FORM[f]?.[0]"
+          >
+            <UIcon
+              :name="FORM[f]?.[1] ?? 'i-lucide-minus'"
+              class="size-5"
+            />
+            {{ FORM[f]?.[2] ?? f }}
+          </span>
+          <span
+            class="mt-0.5 block text-[11px] leading-tight text-tile/70"
+          >{{ i === 0 ? 'Terbaru' : '' }}&nbsp;</span>
+        </li>
+      </ol>
+      <p
         v-else
-        class="text-sm text-tile/75"
-      >Belum ada game</span>
+        class="mt-1 text-sm text-tile/75"
+      >
+        Belum ada game
+      </p>
     </section>
 
     <section class="mt-5 grid grid-cols-2 gap-4">
@@ -124,9 +150,30 @@ const since = (v: string): string => new Date(v.includes('T') ? v : `${v.replace
         <li
           v-for="(h, i) in card.best_hands"
           :key="i"
-          class="flex items-center gap-3 rounded-xl bg-felt-deep p-3"
+          class="panel p-3"
         >
-          <b class="num font-display text-3xl text-gold">{{ h.faan }}</b><span class="text-sm">{{ h.lines.join(', ') }}</span>
+          <div class="flex items-baseline gap-2">
+            <b class="num font-display text-3xl leading-none text-gold">{{ h.faan }}</b>
+            <span class="text-sm font-semibold">poin</span>
+          </div>
+          <div
+            v-if="h.tiles?.length"
+            class="mt-2 overflow-x-auto no-bar"
+          >
+            <TileRow
+              :tiles="h.tiles"
+              :size="26"
+            />
+          </div>
+          <ul class="mt-2 flex flex-wrap gap-1.5">
+            <li
+              v-for="(l, j) in h.lines"
+              :key="j"
+              class="rounded-full bg-[var(--tema-soft)] px-2.5 py-1 text-xs font-semibold text-ink"
+            >
+              {{ l }}
+            </li>
+          </ul>
         </li>
       </ul>
     </section>
