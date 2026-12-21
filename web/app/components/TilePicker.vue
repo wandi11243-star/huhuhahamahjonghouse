@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { DRAGONS, FLOWERS, SUITS, WINDS, sortTiles } from '~/utils/mahjong'
+import { DRAGONS, FLOWERS, SUITS, WINDS, sortTiles, tileLabel } from '~/utils/mahjong'
 
 const tiles = defineModel<string[]>({ required: true })
+/** Ubin pilihan untuk tiap joker, urut joker pertama dan seterusnya. Kosong berarti dibaca otomatis. */
+const jokerAs = defineModel<string[]>('jokerAs', { default: () => [] })
 /**
  * Jarak dari atas layar tempat ubin pilihan berhenti saat digulir. Ubin pilihan dan tab tetap terlihat
  * sementara daftar ubin di bawahnya digulir. pad = jarak pinggir wadahnya, supaya latarnya menutup penuh.
@@ -16,11 +18,53 @@ const TABS: [string, string, readonly string[]][] = [
 ]
 const SUIT_NAME: Record<string, string> = { m: 'Karakter 萬', p: 'Bulat 筒', s: 'Bambu 條' }
 const tab = ref('angka')
+const choosing = ref(0)
+const palette = ref<HTMLDialogElement>()
+function choose(index: number): void {
+  choosing.value = index
+  palette.value?.showModal()
+}
 
 const counts = computed(() => tiles.value.reduce<Record<string, number>>((a, t) => ({ ...a, [t]: (a[t] ?? 0) + 1 }), {}))
 const body = computed(() => tiles.value.filter(t => !(FLOWERS as readonly string[]).includes(t)))
 const max = (t: string): number => ((FLOWERS as readonly string[]).includes(t) ? 1 : 4)
 const list = computed(() => TABS.find(x => x[0] === tab.value)?.[2] ?? [])
+const jokerCount = computed(() => tiles.value.filter(t => t === 'jk').length)
+// Joker dihapus: pilihannya ikut dibuang supaya tidak tertinggal ke tangan berikutnya.
+watch(jokerCount, (n) => {
+  palette.value?.close()
+  if (jokerAs.value.length > n) {
+    jokerAs.value = jokerAs.value.slice(0, n)
+  }
+})
+function setJoker(i: number, t: string): void {
+  const next = Array.from({ length: jokerCount.value }, (_, k) => jokerAs.value[k] ?? '')
+  next[i] = t
+  jokerAs.value = next
+  palette.value?.close()
+}
+/**
+ * Ubin pilihan dikelompokkan 3-3-3-3-2 supaya mudah dicocokkan dengan set di meja.
+ * Kuartet (lebih dari 14 ubin) menambah kelompok 3 di depan, bunga dipisah di belakang.
+ */
+const groups = computed(() => {
+  const items = tiles.value.map((t, i) => ({ t, i }))
+  const main = items.filter(x => !(FLOWERS as readonly string[]).includes(x.t))
+  const flowers = items.filter(x => (FLOWERS as readonly string[]).includes(x.t))
+  const out: { t: string, i: number }[][] = []
+  const pairAt = main.length >= 14 ? main.length - 2 : Number.POSITIVE_INFINITY
+  let k = 0
+  while (k < main.length) {
+    const size = k >= pairAt ? 2 : Math.min(3, pairAt - k)
+    out.push(main.slice(k, k + size))
+    k += size
+  }
+  if (flowers.length) {
+    out.push(flowers)
+  }
+  return out
+})
+const empty = computed(() => Math.max(0, 14 - body.value.length))
 
 function add(t: string): void {
   if ((counts.value[t] ?? 0) < max(t) && body.value.length < 18) {
@@ -28,6 +72,10 @@ function add(t: string): void {
   }
 }
 function remove(i: number): void {
+  if (tiles.value[i] === 'jk') {
+    const jokerIndex = tiles.value.slice(0, i).filter(t => t === 'jk').length
+    jokerAs.value = jokerAs.value.filter((_, index) => index !== jokerIndex)
+  }
   tiles.value = tiles.value.filter((_, j) => j !== i)
 }
 </script>
@@ -56,21 +104,79 @@ function remove(i: number): void {
           Kosongkan
         </button>
       </div>
-      <div class="flex max-h-[30vh] flex-wrap items-end gap-1 overflow-y-auto">
-        <MTile
-          v-for="(t, i) in tiles"
-          :key="i"
-          :t="t"
-          :size="42"
-          :label="`Hapus ${t}`"
-          @click="remove(i)"
-        />
+      <div class="flex max-h-[34vh] flex-wrap items-end gap-x-3 gap-y-2 overflow-y-auto py-1">
+        <div
+          v-for="(g, gi) in groups"
+          :key="gi"
+          class="flex gap-0.5"
+        >
+          <MTile
+            v-for="x in g"
+            :key="x.i"
+            :t="x.t"
+            :size="50"
+            :label="`Hapus ${tileLabel(x.t)}`"
+            @click="remove(x.i)"
+          />
+        </div>
         <span
-          v-for="i in Math.max(0, 14 - body.length)"
+          v-for="i in empty"
           :key="`slot${i}`"
-          class="h-[42px] w-[31px] rounded-md border-2 border-dashed border-[var(--tema-line)]"
+          class="h-[50px] w-[37px] rounded-md border-2 border-dashed border-[var(--tema-line)]"
           aria-hidden="true"
         />
+      </div>
+      <div
+        v-if="jokerCount"
+        class="mt-2 rounded-xl bg-[var(--tema-soft)] p-2.5"
+      >
+        <p class="mb-1.5 text-sm font-bold text-[var(--tema-ink)]">
+          Joker jadi ubin apa?
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="n in jokerCount"
+            :key="n"
+            type="button"
+            class="flex min-h-12 items-center gap-2 rounded-xl border-2 bg-white px-2 py-1 text-sm font-semibold"
+            aria-haspopup="dialog"
+            @click="choose(n - 1)"
+          >
+            Joker {{ n }}
+            <MTile
+              v-if="jokerAs[n - 1]"
+              :t="jokerAs[n - 1]!"
+              :size="40"
+            />
+            <span v-else>Otomatis</span>
+            <UIcon name="i-lucide-chevron-down" />
+          </button>
+        </div>
+        <dialog
+          ref="palette"
+          class="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl bg-white p-4 text-ink backdrop:bg-black/50"
+          :aria-label="`Pilih ubin untuk Joker ${choosing + 1}`"
+          @keydown.esc.stop
+        >
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <b>Pilih ubin untuk Joker {{ choosing + 1 }}</b>
+            <button
+              type="button"
+              class="btn btn-sm btn-line"
+              @click="palette?.close()"
+            >
+              Tutup
+            </button>
+          </div>
+          <button
+            type="button"
+            class="btn btn-line mb-2 w-full"
+            @click="setJoker(choosing, '')"
+          >
+            Otomatis (poin terbesar)
+          </button>
+          <TilePalette @pick="setJoker(choosing, $event)" />
+        </dialog>
       </div>
       <p class="mt-1 text-xs text-ink/60">
         Ketuk ubin di bawah untuk menambah. Ketuk ubin di atas untuk menghapus.

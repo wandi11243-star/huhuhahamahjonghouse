@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { jam, rupiah, tanggal } from '~/utils/format'
+import { AREAS, DEFAULT_PERMS, LEVEL_LABEL } from '~/utils/access'
+import type { Perms } from '~/utils/access'
 import { ROLE_LABEL } from '~/utils/nav'
 import type { StaffRole } from '~/types/api'
 
 definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner'] })
 
-interface StaffRow { id: number, name: string, username: string | null, has_password: boolean | number, role: StaffRole, phone: string | null, supervisor: boolean | number, active: boolean | number }
+interface StaffRow { id: number, name: string, username: string | null, has_password: boolean | number, role: StaffRole, role_id: number | null, phone: string | null, supervisor: boolean | number, active: boolean | number }
+/** Peran buatan pemilik. base: kasir boleh pegang uang, floor tidak. */
+interface RoleRow { id: number, name: string, base: 'kasir' | 'floor', perms: Perms, staff: number }
+interface RoleEdit { id?: number, name: string, base: 'kasir' | 'floor', perms: Perms }
 interface ShiftRow { id: number, staff_name: string, opened_at: string, closed_at: string | null, expected_cash: number | null, counted_cash: number | null, note: string | null }
-interface Edit { id?: number, name: string, username: string, password: string, phone: string, role: StaffRole, supervisor: boolean, active: boolean, pin: string, hadPin: boolean, wasOwner: boolean }
+interface Edit { id?: number, name: string, username: string, password: string, phone: string, role: StaffRole, roleId: number | null, supervisor: boolean, active: boolean, pin: string, hadPin: boolean, wasOwner: boolean }
 
 const ROLES = ['owner', 'kasir', 'floor'] as const
 const ROLE_NOTE: Record<string, string> = { owner: 'Semua menu: laporan, keuangan, harga, pengaturan, dan akun staf.', kasir: 'Buka meja, tagihan, bayar, deposit, tutup shift.', floor: 'Buka meja, pesanan, skor, antrian. Tidak bisa menerima uang.' }
@@ -18,6 +23,38 @@ const err = ref('')
 const msg = ref('')
 
 const list = ref<StaffRow[]>([])
+const roles = ref<RoleRow[]>([])
+const roleEdit = ref<RoleEdit | null>(null)
+const roleName = (s: StaffRow): string => roles.value.find(r => r.id === s.role_id)?.name ?? ROLE_LABEL[s.role]
+/** Ringkas: menu yang bisa dikelola dan yang hanya dilihat. */
+function permSummary(perms: Perms): string {
+  const pick = (n: number) => AREAS.filter(([k]) => (perms[k] ?? 0) === n).map(([, l]) => l)
+  const manage = pick(2)
+  const view = pick(1)
+  return [manage.length ? `Kelola: ${manage.join(', ')}` : '', view.length ? `Lihat: ${view.join(', ')}` : ''].filter(Boolean).join('. ') || 'Belum ada menu yang dibuka'
+}
+function openRole(r?: RoleRow): void {
+  roleEdit.value = r
+    ? { id: r.id, name: r.name, base: r.base, perms: { ...r.perms } }
+    : { name: '', base: 'floor', perms: { ...DEFAULT_PERMS.floor } }
+}
+async function saveRole(): Promise<void> {
+  const r = roleEdit.value
+  if (r && await act(() => post('/pos/staff/roles', r), 'Peran disimpan')) {
+    roleEdit.value = null
+    await load()
+  }
+}
+async function deleteRole(): Promise<void> {
+  const r = roleEdit.value
+  if (!r?.id || !window.confirm(`Hapus peran ${r.name}? Staf yang memakainya kembali ke peran ${r.base === 'kasir' ? 'Kasir' : 'Staf lantai'}.`)) {
+    return
+  }
+  if (await act(() => post(`/pos/staff/roles/${r.id}/delete`), 'Peran dihapus')) {
+    roleEdit.value = null
+    await load()
+  }
+}
 const shifts = ref<ShiftRow[] | null>(null)
 const loaded = ref(false)
 const edit = ref<Edit | null>(null)
@@ -48,6 +85,7 @@ async function act(fn: () => Promise<unknown>, ok = ''): Promise<boolean> {
 async function load(): Promise<void> {
   await act(async () => {
     list.value = await get<StaffRow[]>('/pos/staff')
+    roles.value = (await get<{ roles: RoleRow[] }>('/pos/staff/roles')).roles
     shifts.value = await get<ShiftRow[]>('/pos/shifts')
   })
   loaded.value = true
@@ -56,15 +94,15 @@ onMounted(load)
 
 function openEdit(s?: StaffRow): void {
   edit.value = s
-    ? { id: s.id, name: s.name, username: s.username ?? '', password: '', phone: s.phone ?? '', role: s.role, supervisor: Boolean(s.supervisor), active: Boolean(s.active), pin: '', hadPin: s.role === 'owner' || Boolean(s.supervisor), wasOwner: s.role === 'owner' }
-    : { name: '', username: '', password: '', phone: '', role: 'kasir', supervisor: false, active: true, pin: '', hadPin: false, wasOwner: false }
+    ? { id: s.id, name: s.name, username: s.username ?? '', password: '', phone: s.phone ?? '', role: s.role, roleId: s.role_id, supervisor: Boolean(s.supervisor), active: Boolean(s.active), pin: '', hadPin: s.role === 'owner' || Boolean(s.supervisor), wasOwner: s.role === 'owner' }
+    : { name: '', username: '', password: '', phone: '', role: 'kasir', roleId: null, supervisor: false, active: true, pin: '', hadPin: false, wasOwner: false }
 }
 async function save(): Promise<void> {
   const e = edit.value
   if (!e) {
     return
   }
-  const body: Record<string, unknown> = { name: e.name, role: e.role, phone: e.phone || undefined, supervisor: e.role === 'owner' || e.supervisor }
+  const body: Record<string, unknown> = { name: e.name, role: e.role, role_id: e.role === 'owner' ? null : e.roleId, phone: e.phone || undefined, supervisor: e.role === 'owner' || e.supervisor }
   if (e.id) {
     body.id = e.id
     body.active = e.active
@@ -148,7 +186,7 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
                   v-if="!s.has_password"
                   tone="gold"
                 >belum ada password</KitPill>
-                <span class="block text-xs text-ink/60">{{ ROLE_LABEL[s.role] }}{{ s.username ? `, ${s.username}` : '' }}{{ s.phone ? `, ${s.phone}` : '' }}</span></span>
+                <span class="block text-xs text-ink/60">{{ roleName(s) }}{{ s.username ? `, ${s.username}` : '' }}{{ s.phone ? `, ${s.phone}` : '' }}</span></span>
               <button
                 type="button"
                 class="btn btn-xs btn-line"
@@ -163,6 +201,50 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
           Pemilik boleh lebih dari satu. Akun yang sedang Anda pakai tidak bisa dinonaktifkan atau diturunkan perannya; minta pemilik lain yang mengubahnya.
           Supervisor bisa menyetujui diskon besar, pembatalan tagihan, dan perubahan diskon dengan PIN-nya sendiri.
         </p>
+      </KitPanel>
+
+      <KitPanel
+        title="Peran & hak akses"
+        icon="i-lucide-shield-check"
+      >
+        <template #right>
+          <button
+            type="button"
+            class="btn btn-main py-1.5 text-sm"
+            @click="openRole()"
+          >
+            <UIcon
+              name="i-lucide-plus"
+              class="size-[15px]"
+            /> Peran
+          </button>
+        </template>
+        <p class="text-sm text-ink/70">
+          Buat peran sendiri, lalu atur tiap menu: tidak bisa, lihat saja, atau kelola. Pilih perannya di akun staf.
+        </p>
+        <ul class="mt-3 space-y-2">
+          <li class="rounded-xl bg-pos px-3 py-2.5 text-sm">
+            <b>Pemilik, Kasir, Staf lantai</b> <KitPill>bawaan</KitPill>
+            <span class="mt-0.5 block text-xs text-ink/60">Tidak bisa diubah. Kasir dan staf lantai tidak bisa membuka harga, pengaturan, dan peringkat.</span>
+          </li>
+          <li
+            v-for="r in roles"
+            :key="r.id"
+          >
+            <button
+              type="button"
+              class="w-full rounded-xl border-2 border-line px-3 py-2.5 text-left text-sm hover:border-felt"
+              @click="openRole(r)"
+            >
+              <span class="flex flex-wrap items-center gap-2">
+                <b>{{ r.name }}</b>
+                <KitPill :tone="r.base === 'kasir' ? 'gold' : undefined">{{ r.base === 'kasir' ? 'boleh pegang uang' : 'tanpa uang' }}</KitPill>
+                <span class="text-xs text-ink/60">{{ r.staff }} staf</span>
+              </span>
+              <span class="mt-1 block text-xs text-ink/70">{{ permSummary(r.perms) }}</span>
+            </button>
+          </li>
+        </ul>
       </KitPanel>
 
       <KitPanel title="Riwayat shift">
@@ -260,6 +342,29 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
             <b class="block">{{ ROLE_LABEL[r] }}</b><span class="text-xs opacity-80">{{ ROLE_NOTE[r] }}</span>
           </button>
         </div>
+        <KitField
+          v-if="roles.length && !(isSelf && edit.wasOwner)"
+          label="Peran buatan"
+          hint="Pilih salah satu supaya izinnya mengikuti peran itu. Kosongkan untuk memakai peran bawaan di atas."
+        >
+          <select
+            :value="edit.role === 'owner' ? '' : edit.roleId ?? ''"
+            class="field"
+            :disabled="edit.role === 'owner'"
+            @change="edit.roleId = Number(($event.target as HTMLSelectElement).value) || null"
+          >
+            <option value="">
+              Tidak ada (pakai peran bawaan)
+            </option>
+            <option
+              v-for="r in roles"
+              :key="r.id"
+              :value="r.id"
+            >
+              {{ r.name }}
+            </option>
+          </select>
+        </KitField>
         <label
           v-if="edit.role !== 'owner'"
           class="flex gap-2 text-sm"
@@ -295,6 +400,97 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
         >
           Simpan
         </button>
+      </div>
+    </KitModal>
+
+    <KitModal
+      v-if="roleEdit"
+      :title="roleEdit.id ? `Ubah peran ${roleEdit.name}` : 'Peran baru'"
+      @close="roleEdit = null"
+    >
+      <KitErr :msg="err" />
+      <div class="space-y-4">
+        <KitField label="Nama peran">
+          <input
+            v-model="roleEdit.name"
+            class="field"
+            maxlength="40"
+            placeholder="Misalnya: Supervisor lantai"
+          >
+        </KitField>
+        <div
+          class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          role="group"
+          aria-label="Boleh pegang uang"
+        >
+          <button
+            v-for="[b, l, n] in ([['kasir', 'Boleh pegang uang', 'Terima bayar, deposit, uang muka, tutup kasir.'], ['floor', 'Tanpa uang', 'Tidak bisa menerima bayar walau menu Meja dikelola.']] as const)"
+            :key="b"
+            type="button"
+            :aria-pressed="roleEdit.base === b"
+            class="rounded-xl border-2 p-3 text-left"
+            :class="roleEdit.base === b ? 'border-felt bg-felt text-tile' : 'border-pos'"
+            @click="roleEdit.base = b"
+          >
+            <b class="block">{{ l }}</b><span class="text-xs opacity-80">{{ n }}</span>
+          </button>
+        </div>
+        <div>
+          <p class="mb-2 text-sm font-bold">
+            Hak akses tiap menu
+          </p>
+          <ul class="divide-y divide-pos rounded-xl border-2 border-pos">
+            <li
+              v-for="[k, l, n] in AREAS"
+              :key="k"
+              class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5"
+            >
+              <span class="min-w-40 flex-1">
+                <b class="block text-sm">{{ l }}</b>
+                <span class="text-xs text-ink/60">{{ n }}</span>
+              </span>
+              <span
+                class="grid grid-cols-3 gap-1 rounded-full bg-pos p-1"
+                role="radiogroup"
+                :aria-label="`Akses ${l}`"
+              >
+                <button
+                  v-for="(label, lv) in LEVEL_LABEL"
+                  :key="lv"
+                  type="button"
+                  role="radio"
+                  :aria-checked="(roleEdit.perms[k] ?? 0) === lv"
+                  class="min-h-9 rounded-full px-3 text-xs font-bold whitespace-nowrap"
+                  :class="(roleEdit.perms[k] ?? 0) === lv ? (lv === 0 ? 'bg-ink text-white' : lv === 1 ? 'bg-blue-dot text-white' : 'bg-felt text-tile') : 'text-ink/70'"
+                  @click="roleEdit.perms[k] = lv"
+                >
+                  {{ label }}
+                </button>
+              </span>
+            </li>
+          </ul>
+          <p class="mt-2 text-xs text-ink/60">
+            Akun staf dan peran hanya bisa diatur pemilik. Lihat saja: halamannya terbuka, tapi tombol simpan dan ubah ditolak.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="btn btn-main flex-1"
+            :disabled="roleEdit.name.trim().length < 2"
+            @click="saveRole"
+          >
+            Simpan peran
+          </button>
+          <button
+            v-if="roleEdit.id"
+            type="button"
+            class="btn btn-soft"
+            @click="deleteRole"
+          >
+            Hapus
+          </button>
+        </div>
       </div>
     </KitModal>
   </div>

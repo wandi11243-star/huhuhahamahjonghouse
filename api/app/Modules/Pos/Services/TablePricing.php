@@ -52,7 +52,8 @@ final class TablePricing
     {
         $block = max(1, (int) ($p['block'] ?? 1));
         $units = (int) floor($elapsed / $block);
-        if ($elapsed - $units * $block > (int) ($p['grace'] ?? 0)) {
+        // Per menit: 1 jam 29 menit ditagih 89 menit. Detik yang belum genap semenit tidak ditagih.
+        if ($block > 1 && $elapsed - $units * $block > (int) ($p['grace'] ?? 0)) {
             $units++;
         }
 
@@ -112,7 +113,8 @@ final class TablePricing
                 }
                 $amount += $span['amount'];
             }
-            $out['minutes'] = max($planned, (int) ceil($elapsed));
+            $elapsedMinutes = (int) ($p['block'] ?? 1) <= 1 ? $out['elapsed'] : (int) ceil($elapsed);
+            $out['minutes'] = max($planned, $elapsedMinutes);
             $out['lines'] = $lines;
             $out['amount'] = $amount;
             $out['ends_at'] = (int) $start->getPreciseTimestamp(3) + $planned * 60000;

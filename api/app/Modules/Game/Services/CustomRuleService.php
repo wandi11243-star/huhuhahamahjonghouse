@@ -33,6 +33,19 @@ class CustomRuleService
         }
         $catalog = $combos === 'hk' ? Scoring::HK_COMBOS : ($combos === 'orama' ? Scoring::COMBOS : []);
 
+        $patterns = $catalog === [] ? [] : ($x['patterns'] ?? []);
+        foreach ($patterns as $pattern) {
+            $counts = array_count_values(array_map('strval', $pattern['tiles']));
+            if ($counts === []) {
+                throw new DomainFail('Pilih ubin untuk hand tambahan.', 422, 'validasi');
+            }
+            if (max($counts) > 4) {
+                throw new DomainFail('Satu jenis ubin maksimal 4 buah.', 422, 'validasi');
+            }
+            if ($pattern['honorPair'] && (max($counts) > 1 || array_diff($pattern['tiles'], ['we', 'ws', 'ww', 'wn', 'dr', 'dg', 'dw']) !== [])) {
+                throw new DomainFail('Pilih jenis angin atau naga untuk pasangan honor.', 422, 'validasi');
+            }
+        }
         $values = [];
         foreach ((array) ($x['values'] ?? []) as $id => $val) {
             $id = (int) $id;
@@ -60,7 +73,7 @@ class CustomRuleService
             'minFaan' => $combos === 'none' ? 0 : (int) $x['min_faan'], 'maxFaan' => (int) $x['max_faan'], 'hands' => (int) $x['hands'],
             'kong' => $kongOpen > 0 || $kongClosed > 0 ? ['terbuka' => $kongOpen, 'tertutup' => $kongClosed] : null,
             'penalty' => (int) $x['penalty'], 'dealerStays' => (string) $x['dealer_stays'],
-            'values' => $values, 'off' => $off,
+            'values' => $values, 'off' => $off, 'patterns' => $patterns,
             'table' => $pay === 'hk' ? (string) ($x['table'] ?? 'half') : 'half',
             'points' => null,
             'start' => $pay === 'saldo' ? (int) ($x['start'] ?? 0) : 0,

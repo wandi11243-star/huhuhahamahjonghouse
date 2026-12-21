@@ -27,7 +27,7 @@ function jokerLine(h: HandRow): string {
   if (!h.tiles?.includes('jk')) {
     return ''
   }
-  const r = evaluateTiles(h.tiles, { rule: def.value, selfDrawn: h.from === null, roundWind: h.round_wind ?? 0, seatWind: h.winner !== null ? (h.winner - (h.dealer ?? 0) + 4) % 4 : 0 })
+  const r = evaluateTiles(h.tiles, { jokerAs: h.joker_as ?? undefined, rule: def.value, selfDrawn: h.from === null, roundWind: h.round_wind ?? 0, seatWind: h.winner !== null ? (h.winner - (h.dealer ?? 0) + 4) % 4 : 0 })
   return r.ok ? jokerText(r.jokerAs) : ''
 }
 
@@ -486,14 +486,13 @@ async function copyLink(): Promise<void> {
 
         <nav
           v-if="data.running"
-          class="mt-4 grid gap-2"
-          :class="data.orders_held ? 'grid-cols-3' : 'grid-cols-4'"
+          class="mt-4 grid grid-cols-2 gap-2.5"
           aria-label="Aksi meja"
         >
           <NuxtLink
             v-if="!data.orders_held"
             :to="`/m/${code}/pesan`"
-            class="flex flex-col items-center gap-1 panel py-3 text-xs font-semibold"
+            class="panel flex min-h-14 items-center justify-center gap-2 px-3 py-3 text-sm font-bold"
           >
             <UIcon
               name="i-lucide-utensils-crossed"
@@ -502,7 +501,7 @@ async function copyLink(): Promise<void> {
           </NuxtLink>
           <NuxtLink
             :to="`/m/${code}/pesan?tab=tagihan`"
-            class="flex flex-col items-center gap-1 panel py-3 text-xs font-semibold"
+            class="panel flex min-h-14 items-center justify-center gap-2 px-3 py-3 text-sm font-bold"
           >
             <UIcon
               name="i-lucide-receipt-text"
@@ -510,7 +509,7 @@ async function copyLink(): Promise<void> {
             /> Tagihan
           </NuxtLink>
           <button
-            class="flex flex-col items-center gap-1 panel py-3 text-xs font-semibold"
+            class="panel flex min-h-14 items-center justify-center gap-2 px-3 py-3 text-sm font-bold"
             @click="callStaff"
           >
             <UIcon
@@ -519,7 +518,8 @@ async function copyLink(): Promise<void> {
             /> {{ staffCalled ? 'Dipanggil' : 'Panggil staf' }}
           </button>
           <button
-            class="flex flex-col items-center gap-1 panel py-3 text-xs font-semibold"
+            class="panel flex min-h-14 items-center justify-center gap-2 px-3 py-3 text-sm font-bold"
+            :class="{ 'col-span-2': data.orders_held }"
             @click="sheet = { kind: 'more' }"
           >
             <UIcon

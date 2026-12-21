@@ -4,7 +4,7 @@ import { jam, seasonLabel, tanggal } from '~/utils/format'
 import { RULESETS } from '~/utils/mahjong'
 import { downloadPng, qrCardUrl, qrFileName, tableUrl } from '~/utils/qr-card'
 
-definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner'] })
+definePageMeta({ layout: 'pos', middleware: 'staff' })
 
 interface VenueTable { id?: number, name: string, code?: string, type_id: number, active?: boolean | number, pos_x: number | null, pos_y: number | null }
 interface TableType { id: number, name: string }
@@ -14,7 +14,7 @@ const AUDIT: Record<string, string> = {
   batal_ronde: 'Batal ronde', batal_bayar_duluan: 'Batal bayar duluan', batal_tagihan: 'Batal tagihan', buka_hari: 'Buka kembali hari', daftar_member_kasir: 'Daftar member', diskon: 'Diskon',
   hubungkan_nfc: 'Hubungkan NFC', isi_deposit: 'Isi deposit', item_manual: 'Item manual', jurnal_manual: 'Jurnal manual', koreksi_poin: 'Koreksi poin',
   kurangi_item: 'Kurangi item', pindah_meja: 'Pindah meja', refund_deposit: 'Pengembalian deposit', reset_pin_member: 'Atur ulang PIN member',
-  setor_tetangga: 'Setor tetangga', tetapkan_juara: 'Tetapkan juara', transaksi_kas: 'Transaksi kas', tutup_hari: 'Tutup kasir', ubah_meja: 'Ubah meja', ubah_pengaturan: 'Ubah pengaturan',
+  setor_tetangga: 'Setor tetangga', tetapkan_juara: 'Tetapkan juara', transaksi_kas: 'Transaksi kas', tutup_hari: 'Tutup kasir', ubah_meja: 'Ubah meja', ubah_pengaturan: 'Ubah pengaturan', ubah_staf: 'Ubah staf', ubah_peran: 'Ubah peran', hapus_peran: 'Hapus peran',
 }
 type Topic = 'profil' | 'fitur' | 'meja' | 'qr' | 'bayar' | 'struk' | 'jam' | 'tamu' | 'tv' | 'skor' | 'log'
 interface Card { to: string, label: string, note: string, icon: string, now?: string, warn?: boolean }
@@ -67,7 +67,8 @@ const groups = computed<{ title: string, tone: string, cards: Card[] }[]>(() => 
       cards: [
         topic('tamu', 'Yang boleh dilakukan tamu', 'Mulai meja dan pesan dari HP sendiri', 'i-lucide-smartphone', { now: `Mulai meja sendiri: ${Number(v.guest_start) === 1 ? 'boleh' : 'tidak'}` }),
         topic('tv', 'Papan TV', 'Seberapa cepat tampilan TV berganti', 'i-lucide-tv', { now: `Berganti tiap ${v.tv_seconds ?? 15} detik` }),
-        topic('skor', 'Aturan main & juara', 'Cara hitung skor dan hadiah musim', 'i-lucide-trophy', { now: RULESETS[v.game_ruleset ?? '']?.name }),
+        { to: '/pos/aturan', label: 'Aturan main', note: 'Aturan utama, aturan yang dipakai, dan aturan buatan sendiri', icon: 'i-lucide-dices', now: RULESETS[v.game_ruleset ?? '']?.name },
+        topic('skor', 'Juara musim & pengecekan', 'Hadiah juara dan tanda kemenangan tidak wajar', 'i-lucide-trophy'),
         { to: '/pos/loyalty', label: 'Poin, hadiah & voucher', note: 'Bonus deposit, poin, dan tingkat member', icon: 'i-lucide-gift' },
       ],
     },
@@ -91,8 +92,6 @@ watch(tab, () => {
   err.value = ''
 })
 const HOURS = Array.from({ length: 13 }, (_, h) => [h, `Jam ${String(h).padStart(2, '0')}.00`] as const)
-const { all: allRules, reload: reloadRules } = useRules()
-const RULES = computed(() => allRules.value.map(r => [r.key, r.name] as const))
 
 const { data: board } = usePoll<{ tables: { id: number, name: string, code: string }[] }>(() => (tab.value === 'qr' ? '/pos/tables' : ''), 0)
 const { data: admin, reload: reloadAdmin } = usePoll<{ tables: VenueTable[], types: TableType[] }>(() => (tab.value === 'meja' ? '/pos/tables/admin' : ''), 0)
@@ -415,26 +414,6 @@ async function downloadAll(): Promise<void> {
       </template>
 
       <template v-if="tab === 'skor'">
-        <PosSettingsForm
-          title="Aturan main"
-          icon="i-lucide-dices"
-          tone="blue"
-          :s="s"
-          :fields="[
-            ['game_ruleset', 'Aturan utama', { options: RULES }],
-            ['big_hand_faan', 'Skor besar dicek staf mulai', { unit: 'poin' }, 'Kemenangan sebesar ini baru dihitung setelah disetujui staf.'],
-            ['min_games_season', 'Minimal main untuk jadi juara musim', { unit: 'game' }],
-            ['beginner_max', 'Masih disebut pemula sampai', { unit: 'game' }],
-          ]"
-          note="Skor hanya untuk peringkat. Tidak ada hubungannya dengan uang, deposit, atau poin belanja."
-          @saved="reloadSettings(); reloadRules()"
-        />
-        <PosRuleSettings
-          :value="s.rules_off"
-          :main="s.game_ruleset"
-          @saved="reloadSettings"
-        />
-        <PosCustomRules @saved="reloadSettings" />
         <KitPanel
           title="Hadiah juara musim"
           icon="i-lucide-trophy"

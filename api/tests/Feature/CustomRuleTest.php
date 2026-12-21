@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Game\Mahjong\HandEvaluator;
 use App\Modules\Game\Mahjong\Scoring;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
@@ -135,4 +136,17 @@ it('scores an HK house rule with its own points table for each faan', function (
     expect($rule['table'])->toBe('custom')->and($rule['points'])->toBe($points)
         ->and($rule['summary'])->toContain('tabel buatan sendiri (3 faan = 10, 5 faan = 30, 13 faan = 110)')
         ->and(Scoring::hkTable($rule))->toBe($points);
+});
+
+it('saves illustrated hand patterns and counts an honor pair once with a joker', function (): void {
+    financeActAs(financeStaff('owner', 'Pemilik'));
+    $pair = ['id' => 1000, 'name' => 'Pasangan honor', 'en' => 'Honor Pair', 'v' => 4, 'tiles' => ['we', 'dr'], 'honorPair' => true];
+    $this->postJson('/api/v1/pos/rules', houseRule(['patterns' => [[...$pair, 'tiles' => ['m1']]]]))->assertUnprocessable();
+    $key = $this->postJson('/api/v1/pos/rules', houseRule(['patterns' => [$pair]]))->assertOk()->json('data.key');
+    $rule = collect($this->getJson('/api/v1/public/rules')->json('data.rules'))->firstWhere('key', $key);
+    expect($rule['patterns'][0]['tiles'])->toBe(['we', 'dr']);
+    $tiles = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'p2', 'p3', 'p4', 's7', 's7', 's7', 'dr', 'jk'];
+    $result = HandEvaluator::evaluate($tiles, ['rule' => $rule]);
+    expect(collect($result['lines'])->firstWhere('id', 1000)['points'])->toBe(4);
+    expect(Scoring::scoreCombos([1000 => 3], 0, [...$rule, 'combos' => 'hk'])['faan'])->toBe(4);
 });

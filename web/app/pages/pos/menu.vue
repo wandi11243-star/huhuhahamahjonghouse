@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { rupiah, tanggal } from '~/utils/format'
 
-definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner'] })
+definePageMeta({ layout: 'pos', middleware: 'staff' })
 
 interface Choice { name: string, price?: number }
 interface OptionGroup { name: string, required: number, multi: number, choices: Choice[] }

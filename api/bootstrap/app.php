@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Exceptions\DomainFail;
 use App\Http\Middleware\AuthenticateMember;
 use App\Http\Middleware\AuthenticateStaff;
+use App\Http\Middleware\EnsureArea;
 use App\Http\Middleware\EnsureCashier;
 use App\Http\Middleware\EnsureOwner;
 use App\Http\Middleware\RejectNullBytes;
@@ -41,11 +42,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: AuthenticateMember::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureCashier::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureOwner::class);
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureArea::class);
         $middleware->alias([
             'member' => AuthenticateMember::class,
             'staff' => AuthenticateStaff::class,
             'cashier' => EnsureCashier::class,
             'owner' => EnsureOwner::class,
+            'area' => EnsureArea::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

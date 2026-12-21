@@ -110,6 +110,7 @@ class HandComputer
         $mode = (string) ($src['mode'] ?? 'combos');
         $selfDrawn = $from === null;
         $tiles = null;
+        $jokerAs = [];
         $picks = null;
 
         if ($rule['combos'] === 'entry') {
@@ -128,7 +129,9 @@ class HandComputer
             $result = Scoring::instantHand(($src['instant'] ?? '') === '8bunga' ? '8bunga' : '4joker', $rule);
         } elseif ($mode === 'tiles') {
             $tiles = array_map('strval', array_slice(array_values((array) ($src['tiles'] ?? [])), 0, 26));
+            $jokerAs = array_map('strval', array_slice(array_values((array) ($src['jokerAs'] ?? [])), 0, 4));
             $result = HandEvaluator::evaluate($tiles, [
+                'jokerAs' => $jokerAs,
                 'selfDrawn' => $selfDrawn, 'seatWind' => ($winner - $pos['dealer'] + 4) % 4, 'roundWind' => $pos['round_wind'],
                 'concealed' => (bool) ($src['concealed'] ?? false), 'noFlowers' => (bool) ($src['noFlowers'] ?? false), 'rule' => $rule,
             ]);
@@ -152,7 +155,7 @@ class HandComputer
         return [
             'kind' => 'menang', 'winner' => $winner, 'from' => $from, 'faan' => $faan,
             'scores' => Scoring::handScores($rule, $winner, $from, $faan, 4, $pos['dealer']),
-            'detail' => ['lines' => $result['lines'], 'tiles' => $tiles, 'picks' => $picks, 'mode' => $mode, 'concealed' => (bool) ($src['concealed'] ?? false)],
+            'detail' => ['lines' => $result['lines'], 'tiles' => $tiles, 'joker_as' => $tiles === null || $jokerAs === [] ? null : $jokerAs, 'picks' => $picks, 'mode' => $mode, 'concealed' => (bool) ($src['concealed'] ?? false)],
         ];
     }
 

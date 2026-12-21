@@ -25,6 +25,24 @@ describe('navGroups', () => {
     expect(l).not.toContain('Harga & paket')
   })
 
+  it('memindahkan aturan main ke pengaturan untuk yang boleh mengubahnya', () => {
+    expect(labels('owner')).toContain('Aturan main')
+    expect(navGroups('owner', null)[1]?.items.map(i => i.label)).toContain('Aturan main')
+    expect(navGroups('kasir', null)[0]?.items.map(i => i.label)).toContain('Aturan main')
+  })
+
+  it('mengikuti izin peran buatan pemilik', () => {
+    const perms = { meja: 1, harga: 2, pengaturan: 0, laporan: 0, game: 0, aturan: 0 }
+    const groups = navGroups('floor', null, [], perms)
+    const l = navPages(groups).map(i => i.label)
+    expect(l).toContain('Meja & kasir')
+    expect(l).toContain('Harga & paket')
+    expect(l).not.toContain('Game & skor')
+    expect(l).not.toContain('Staf')
+    expect(l).not.toContain('Aturan main')
+    expect(groups[1]?.title).toBe('Pengaturan')
+  })
+
   it('menjumlahkan angka lencana', () => {
     const b: Badges = { calls: 2, pending: 1, late: 3, hands: 0, queue: 4, alarm: 1, shift: null }
     const items = navGroups('owner', b).flatMap(g => g.items)

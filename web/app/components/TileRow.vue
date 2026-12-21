@@ -10,7 +10,7 @@ withDefaults(defineProps<{ tiles?: string[], groups?: string[][], size?: number 
     <span
       v-for="(g, i) in groups"
       :key="i"
-      class="inline-flex gap-[2px]"
+      class="inline-flex max-w-full flex-wrap gap-[2px]"
     >
       <MTile
         v-for="(t, j) in g"

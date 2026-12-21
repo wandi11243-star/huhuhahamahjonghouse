@@ -235,15 +235,17 @@ class Standings
      *
      * @return array<string, mixed>
      */
-    public function playerCard(object $m): array
+    public function playerCard(object $m, int $page = 1): array
     {
         $week = $this->standings(...$this->period('minggu')['range']);
         $season = $this->period('musim');
         $seas = $this->standings(...$season['range']);
         $games = DB::table('hand_scores as hs')->join('hands as h', fn ($j) => $j->on('h.id', '=', 'hs.hand_id')->where('h.status', '!=', 'batal'))
             ->join('games as g', 'g.id', '=', 'h.game_id')->leftJoin('venue_tables as t', 't.id', '=', 'g.table_id')->where('hs.member_id', $m->id)
-            ->groupBy('g.id', 'g.started_at', 'g.ended_at', 'g.ruleset', 't.name')->orderByDesc('g.started_at')->limit(20)
+            ->groupBy('g.id', 'g.started_at', 'g.ended_at', 'g.ruleset', 't.name')->orderByDesc('g.started_at')->orderByDesc('g.id')->forPage($page, 20)
             ->selectRaw('g.id, g.started_at, g.ended_at, g.ruleset, t.name AS table_name, SUM(hs.points) AS points, SUM(hs.won) AS wins, COUNT(*) AS hands')->get();
+        $historyTotal = DB::table('hand_scores as hs')->join('hands as h', 'h.id', '=', 'hs.hand_id')
+            ->where('hs.member_id', $m->id)->where('h.status', '!=', 'batal')->distinct()->count('h.game_id');
         $life = DB::table('hand_scores as hs')->join('hands as h', 'h.id', '=', 'hs.hand_id')->where('hs.member_id', $m->id)->where('h.status', 'final')
             ->selectRaw("COUNT(DISTINCT h.game_id) AS games, COALESCE(SUM(CASE WHEN h.kind IN ('menang','seri') THEN 1 ELSE 0 END),0) AS hands,
                 COALESCE(SUM(hs.won),0) AS wins, COALESCE(SUM(hs.points),0) AS points, COALESCE(MAX(CASE WHEN hs.won=1 THEN h.faan END),0) AS best")->first();
@@ -256,7 +258,7 @@ class Standings
         return [
             'nickname' => $m->nickname, 'avatar' => $m->avatar, 'since' => $m->created_at, 'life' => $life,
             'awards' => DB::table('season_awards')->where('member_id', $m->id)->orderByDesc('season')->get(['season', 'place', 'prize'])->all(),
-            'live' => $this->liveInfo(), 'history' => $games->all(),
+            'live' => $this->liveInfo(), 'history' => $games->all(), 'history_total' => $historyTotal, 'history_page' => $page,
             'form' => $games->take(5)->map(fn (object $g): string => (int) $g->wins > 0 ? 'M' : 'K')->all(),
             'win_rate' => (int) $life->hands > 0 ? (int) round($life->wins / $life->hands * 100) : 0,
             // Ubin tangan hanya ada bila hand dicatat lewat pilih ubin; lewat pilih kombinasi tiles = null.

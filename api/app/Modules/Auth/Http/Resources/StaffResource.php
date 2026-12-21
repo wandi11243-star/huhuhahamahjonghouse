@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Auth\Http\Resources;
 
+use App\Auth\Access;
 use App\Models\Staff;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Ringkasan staf yang sedang masuk. Tidak pernah memuat PIN atau data kunci akun.
@@ -25,6 +27,9 @@ class StaffResource extends JsonResource
             'name' => $this->name,
             'role' => $this->role,
             'supervisor' => $this->supervisor,
+            // Izin per menu dari peran buatan pemilik. null: pemilik atau peran bawaan.
+            'perms' => Access::perms($this->resource),
+            'role_name' => $this->role_id === null ? null : DB::table('staff_roles')->where('id', $this->role_id)->value('name'),
         ];
     }
 }

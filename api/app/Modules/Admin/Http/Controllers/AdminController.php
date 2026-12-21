@@ -10,6 +10,7 @@ use App\Modules\Admin\Http\Requests\BlockRequest;
 use App\Modules\Admin\Http\Requests\PinResetRequest;
 use App\Modules\Admin\Http\Requests\PricingRequest;
 use App\Modules\Admin\Http\Requests\StaffRequest;
+use App\Modules\Admin\Http\Requests\StaffRoleRequest;
 use App\Modules\Admin\Services\Dashboard;
 use App\Modules\Admin\Services\MemberAdmin;
 use App\Modules\Admin\Services\PricingAdmin;
@@ -49,6 +50,26 @@ class AdminController extends Controller
         $this->staff->save($request->validated(), $this->me($request)->id);
 
         return ApiResponse::ok(['saved' => true]);
+    }
+
+    public function roles(): JsonResponse
+    {
+        return ApiResponse::ok($this->staff->roles());
+    }
+
+    public function roleSave(StaffRoleRequest $request): JsonResponse
+    {
+        /** @var array{id?: int|null, name: string, base: string, perms: array<array-key, mixed>} $data */
+        $data = $request->validated();
+
+        return ApiResponse::ok(['id' => $this->staff->saveRole($data, $this->me($request)->id)]);
+    }
+
+    public function roleDelete(Request $request, int $role): JsonResponse
+    {
+        $this->staff->deleteRole($role, $this->me($request)->id);
+
+        return ApiResponse::ok(['deleted' => true]);
     }
 
     public function assignTag(Request $request, int $member): JsonResponse

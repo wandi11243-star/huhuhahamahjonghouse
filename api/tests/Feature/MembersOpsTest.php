@@ -67,6 +67,7 @@ it('books reservations without clashes and handles a down payment', function ():
     $table = (int) DB::table('venue_tables')->orderBy('id')->value('id');
     $body = ['name' => 'Pak Andi', 'table_id' => $table, 'date' => '2030-05-01', 'time' => '19:00', 'duration_min' => 120, 'pax' => 4];
 
+    $this->postJson('/api/v1/pos/reservations', [...$body, 'duration_min' => 59])->assertUnprocessable();
     $this->postJson('/api/v1/pos/reservations', $body)->assertOk();
     $this->postJson('/api/v1/pos/reservations', [...$body, 'name' => 'Bu Rina', 'time' => '20:00'])->assertStatus(409);
     $this->postJson('/api/v1/pos/reservations', [...$body, 'name' => 'Bu Rina', 'time' => '21:00'])->assertOk();

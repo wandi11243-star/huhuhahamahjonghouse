@@ -41,7 +41,8 @@ function apiRoutes(): array
  */
 function hasMiddleware(array $middleware, string $class): bool
 {
-    return in_array($class, $middleware, true);
+    // owner:harga dan sejenisnya tetap dihitung sebagai middleware owner.
+    return array_filter($middleware, fn (string $m): bool => $m === $class || str_starts_with($m, $class.':')) !== [];
 }
 
 it('keeps the list of public endpoints explicit, so a new open endpoint is a conscious decision', function (): void {
@@ -178,4 +179,68 @@ it('keeps the API documentation closed outside the local environment', function 
 
     $this->get('/docs/api')->assertForbidden();
     $this->get('/docs/api.json')->assertForbidden();
+});
+
+it('lets the owner build a role that can view one menu and manage another', function (): void {
+    $owner = financeStaff('owner', 'Pemilik');
+    $joko = financeStaff('floor', 'Joko');
+    financeActAs($owner);
+
+    $roleId = $this->postJson('/api/v1/pos/staff/roles', [
+        'name' => 'Supervisor lantai', 'base' => 'floor', 'perms' => ['meja' => 1, 'harga' => 2, 'reservasi' => 0, 'tidak_ada' => 2],
+    ])->assertOk()->json('data.id');
+    $this->postJson('/api/v1/pos/staff', ['id' => $joko->id, 'role_id' => $roleId])->assertOk();
+    expect(DB::table('staff')->where('id', $joko->id)->value('role'))->toBe('floor');
+    $this->getJson('/api/v1/pos/staff/roles')->assertOk()
+        ->assertJsonPath('data.roles.0.perms.harga', 2)
+        ->assertJsonPath('data.roles.0.staff', 1)
+        ->assertJsonMissingPath('data.roles.0.perms.tidak_ada');
+
+    financeActAs($joko);
+    $this->getJson('/api/v1/staff/status')->assertOk()
+        ->assertJsonPath('data.me.role_name', 'Supervisor lantai')
+        ->assertJsonPath('data.me.perms.meja', 1);
+    $t = DB::table('venue_tables')->where('active', true)->orderBy('id')->first();
+    // Meja: lihat saja.
+    $this->getJson('/api/v1/pos/tables')->assertOk();
+    $this->postJson("/api/v1/pos/tables/{$t->id}/start")->assertStatus(403)
+        ->assertJsonPath('error.message', 'Peran Anda hanya bisa melihat Meja & kasir, tidak bisa mengubah.');
+    // Reservasi: tidak bisa.
+    $this->getJson('/api/v1/pos/reservations')->assertStatus(403);
+    // Harga: kelola, termasuk yang tadinya khusus pemilik.
+    $this->getJson('/api/v1/pos/purchases')->assertOk();
+    expect($this->postJson('/api/v1/pos/categories', ['categories' => []])->status())->not->toBe(403);
+    // Akun dan peran staf tetap khusus pemilik.
+    $this->getJson('/api/v1/pos/staff/roles')->assertStatus(403);
+    $this->postJson('/api/v1/pos/staff', ['id' => $joko->id, 'role' => 'owner'])->assertStatus(403);
+    // Uang tetap mengikuti dasar peran: lantai tidak boleh.
+    $this->getJson('/api/v1/pos/bills/history')->assertStatus(403);
+});
+
+it('limits a rules-only role to the rule settings', function (): void {
+    $owner = financeStaff('owner', 'Pemilik');
+    $sari = financeStaff('kasir', 'Sari');
+    financeActAs($owner);
+    $roleId = $this->postJson('/api/v1/pos/staff/roles', ['name' => 'Wasit', 'base' => 'kasir', 'perms' => ['aturan' => 2]])->json('data.id');
+    $this->postJson('/api/v1/pos/staff', ['id' => $sari->id, 'role_id' => $roleId])->assertOk();
+
+    financeActAs($sari);
+    $this->getJson('/api/v1/pos/dashboard')->assertOk()
+        ->assertJsonPath('data.sales', null)
+        ->assertJsonPath('data.week_ago', null);
+    $this->postJson('/api/v1/pos/settings', ['big_hand_faan' => 40])->assertOk();
+    $this->postJson('/api/v1/pos/settings', ['venue_name' => 'Lain'])->assertStatus(403);
+});
+
+it('returns staff to the built-in role when their role is deleted', function (): void {
+    $owner = financeStaff('owner', 'Pemilik');
+    $joko = financeStaff('kasir', 'Joko');
+    financeActAs($owner);
+    $roleId = $this->postJson('/api/v1/pos/staff/roles', ['name' => 'Pelayan', 'base' => 'floor', 'perms' => ['meja' => 2]])->json('data.id');
+    $this->postJson('/api/v1/pos/staff', ['id' => $joko->id, 'role_id' => $roleId])->assertOk();
+    $this->postJson('/api/v1/pos/staff/roles', ['name' => 'kasir', 'base' => 'kasir', 'perms' => []])->assertStatus(409);
+
+    $this->postJson("/api/v1/pos/staff/roles/{$roleId}/delete")->assertOk();
+    $row = DB::table('staff')->where('id', $joko->id)->first();
+    expect($row->role_id)->toBeNull()->and($row->role)->toBe('floor');
 });

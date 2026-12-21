@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Services;
 
+use App\Auth\Access;
 use App\Auth\PinHasher;
 use App\Exceptions\DomainFail;
 use App\Support\AuditLogger;
@@ -25,12 +26,91 @@ class StaffAdmin
      */
     public function list(): array
     {
-        return DB::table('staff')->orderByDesc('active')->orderBy('id')->get(['id', 'name', 'username', 'role', 'phone', 'supervisor', 'active', DB::raw('password_hash IS NOT NULL AS has_password')])
+        return DB::table('staff')->orderByDesc('active')->orderBy('id')->get(['id', 'name', 'username', 'role', 'role_id', 'phone', 'supervisor', 'active', DB::raw('password_hash IS NOT NULL AS has_password')])
             ->map(fn (object $r): array => (array) $r)->all();
     }
 
     /**
-     * @param  array{id?: int|null, name?: string|null, username?: string|null, password?: string|null, role?: string|null, pin?: string|null, active?: bool|null, phone?: string|null, supervisor?: bool|null}  $x
+     * Peran buatan pemilik beserta izinnya dan jumlah staf yang memakainya.
+     *
+     * @return array{areas: array<string, string>, roles: list<array<string, mixed>>}
+     */
+    public function roles(): array
+    {
+        $used = DB::table('staff')->whereNotNull('role_id')->groupBy('role_id')->pluck(DB::raw('COUNT(*)'), 'role_id');
+        $roles = DB::table('staff_roles')->orderBy('name')->get()->map(fn (object $r): array => [
+            'id' => (int) $r->id, 'name' => $r->name, 'base' => $r->base,
+            'perms' => Access::clean((array) json_decode((string) $r->perms, true)), 'staff' => (int) ($used[$r->id] ?? 0),
+        ])->all();
+
+        return ['areas' => Access::AREAS, 'roles' => $roles];
+    }
+
+    /**
+     * @param  array{id?: int|null, name: string, base: string, perms: array<array-key, mixed>}  $x
+     */
+    public function saveRole(array $x, int $actingId): int
+    {
+        $name = trim($x['name']);
+        if (mb_strlen($name) < 2) {
+            throw new DomainFail('Isi nama peran.', 422, 'validasi');
+        }
+        if (in_array(mb_strtolower($name), ['pemilik', 'kasir', 'lantai', 'staf lantai'], true)) {
+            throw DomainFail::conflict('Nama itu dipakai peran bawaan. Pakai nama lain.');
+        }
+        $base = $x['base'] === 'floor' ? 'floor' : 'kasir';
+        $perms = json_encode(Access::clean($x['perms']));
+
+        return DB::transaction(function () use ($x, $name, $base, $perms, $actingId): int {
+            if (DB::table('staff_roles')->where('name', $name)->where('id', '!=', (int) ($x['id'] ?? 0))->exists()) {
+                throw DomainFail::conflict('Nama peran itu sudah dipakai.');
+            }
+            if (! empty($x['id'])) {
+                $updated = DB::table('staff_roles')->where('id', $x['id'])->update(['name' => $name, 'base' => $base, 'perms' => $perms, 'updated_at' => now()]);
+                if ($updated === 0 && ! DB::table('staff_roles')->where('id', $x['id'])->exists()) {
+                    throw DomainFail::notFound('Peran tidak ditemukan.');
+                }
+                // Dasar peran ikut ke stafnya: kasir boleh pegang uang, lantai tidak.
+                DB::table('staff')->where('role_id', $x['id'])->update(['role' => $base]);
+                $id = (int) $x['id'];
+            } else {
+                $id = (int) DB::table('staff_roles')->insertGetId(['name' => $name, 'base' => $base, 'perms' => $perms, 'created_at' => now(), 'updated_at' => now()]);
+            }
+            $this->audit->record('ubah_peran', $name, $actingId);
+
+            return $id;
+        });
+    }
+
+    /** Peran dihapus: stafnya kembali ke peran bawaan sesuai dasarnya. */
+    public function deleteRole(int $id, int $actingId): void
+    {
+        DB::transaction(function () use ($id, $actingId): void {
+            $role = DB::table('staff_roles')->where('id', $id)->lockForUpdate()->first() ?? throw DomainFail::notFound('Peran tidak ditemukan.');
+            DB::table('staff')->where('role_id', $id)->update(['role_id' => null, 'role' => $role->base]);
+            DB::table('staff_roles')->where('id', $id)->delete();
+            $this->audit->record('hapus_peran', (string) $role->name, $actingId);
+        });
+    }
+
+    /**
+     * Peran bawaan atau peran buatan yang dipilih untuk staf. Peran buatan menentukan dasar kasir atau lantai.
+     *
+     * @return array{0: string, 1: int|null}
+     */
+    private function pickRole(?string $role, mixed $roleId): array
+    {
+        if ($roleId !== null && $roleId !== '' && (int) $roleId > 0) {
+            $base = DB::table('staff_roles')->where('id', (int) $roleId)->value('base') ?? throw DomainFail::notFound('Peran tidak ditemukan.');
+
+            return [(string) $base, (int) $roleId];
+        }
+
+        return [in_array($role, ['owner', 'kasir', 'floor'], true) ? $role : 'kasir', null];
+    }
+
+    /**
+     * @param  array{id?: int|null, name?: string|null, username?: string|null, password?: string|null, role?: string|null, role_id?: int|null, pin?: string|null, active?: bool|null, phone?: string|null, supervisor?: bool|null}  $x
      */
     public function save(array $x, int $actingId): void
     {
@@ -49,7 +129,9 @@ class StaffAdmin
                 $this->assertNameFree($name, (int) $cur->id);
                 $username = $x['username'] ?? $cur->username;
                 $this->assertUsernameFree($username, (int) $cur->id);
-                $role = $x['role'] ?? $cur->role;
+                [$role, $roleId] = array_key_exists('role', $x) || array_key_exists('role_id', $x)
+                    ? $this->pickRole($x['role'] ?? null, $x['role_id'] ?? null)
+                    : [(string) $cur->role, $cur->role_id === null ? null : (int) $cur->role_id];
                 $isOwner = $role === 'owner';
                 if ($cur->role === 'owner' && ! $isOwner && (int) $cur->id === $actingId) {
                     throw DomainFail::conflict('Akun yang sedang dipakai tidak bisa melepas peran pemilik. Minta pemilik lain yang mengubahnya.');
@@ -60,7 +142,7 @@ class StaffAdmin
                     throw new DomainFail(($isOwner ? 'Pemilik' : 'Supervisor').' perlu PIN 6 angka untuk menyetujui.', 422, 'validasi');
                 }
                 DB::table('staff')->where('id', $cur->id)->update([
-                    'name' => $name, 'username' => $username, 'role' => $role, 'phone' => isset($x['phone']) && $x['phone'] !== '' ? Phone::normalize($x['phone']) : ($x['phone'] ?? $cur->phone),
+                    'name' => $name, 'username' => $username, 'role' => $role, 'role_id' => $roleId, 'phone' => isset($x['phone']) && $x['phone'] !== '' ? Phone::normalize($x['phone']) : ($x['phone'] ?? $cur->phone),
                     'supervisor' => $isOwner ? true : ($x['supervisor'] ?? (bool) $cur->supervisor), 'active' => ($x['active'] ?? true) !== false,
                 ]);
                 if ($pin !== null && $pin !== '') {
@@ -81,7 +163,7 @@ class StaffAdmin
                 throw new DomainFail('Isi username dan password.', 422, 'validasi');
             }
             $hasPin = $pin !== null && $pin !== '';
-            $role = in_array($x['role'] ?? '', ['owner', 'kasir', 'floor'], true) ? $x['role'] : 'kasir';
+            [$role, $roleId] = $this->pickRole($x['role'] ?? null, $x['role_id'] ?? null);
             $isOwner = $role === 'owner';
             if (! $hasPin && ($isOwner || ($x['supervisor'] ?? false))) {
                 throw new DomainFail(($isOwner ? 'Pemilik' : 'Supervisor').' perlu PIN 6 angka untuk menyetujui.', 422, 'validasi');
@@ -89,7 +171,7 @@ class StaffAdmin
             $this->assertNameFree($name, 0);
             $this->assertUsernameFree($x['username'], 0);
             DB::table('staff')->insert([
-                'name' => $name, 'username' => $x['username'], 'role' => $role,
+                'name' => $name, 'username' => $x['username'], 'role' => $role, 'role_id' => $roleId,
                 'phone' => ! empty($x['phone']) ? Phone::normalize($x['phone']) : '', 'supervisor' => $isOwner || (bool) ($x['supervisor'] ?? false),
                 // Tanpa PIN: isi acak, jadi tidak ada PIN yang cocok.
                 'pin_hash' => $this->hasher->make($hasPin ? $pin : Str::random(40)), 'password_hash' => $this->hasher->make($password), 'created_at' => now(),

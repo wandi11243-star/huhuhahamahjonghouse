@@ -107,7 +107,7 @@ export const GUIDE: GuideTopic[] = [
     id: 'bagi', group: 'Tiap hari', title: 'Bagi tagihan per orang', icon: 'i-lucide-split', roles: MONEY,
     intro: 'Untuk satu meja yang isinya tidak saling kenal, atau datang dan pulangnya berbeda.',
     steps: [
-      'Di tagihan, tekan Bagi menurut lama duduk.',
+      'Selagi meja berjalan, tekan Ada yang pulang duluan? Bayar bagiannya. Setelah waktu meja dihentikan, tekan Bagi menurut lama duduk.',
       'Periksa nama, jam Datang, dan jam Pulang. Orang yang scan QR terisi otomatis. Sisanya lewat Tambah orang.',
       'Kalau ada pesanan, pilih milik siapa atau biarkan Dibagi rata.',
       'Satu orang mau pulang duluan: tekan tombol bayar di namanya, lalu Terima pembayaran.',
@@ -124,7 +124,7 @@ export const GUIDE: GuideTopic[] = [
     steps: [
       'Buka Reservasi & antrian. Baris adalah meja, kolom adalah jam.',
       'Klik bagian kosong di meja dan jam yang diminta, atau tekan Reservasi baru.',
-      'Isi nama, nomor WhatsApp, lama main, dan jumlah orang, lalu tekan Simpan reservasi.',
+      'Isi nama, nomor WhatsApp, dan jumlah orang. Pilih lama main dalam jam, mulai dari 1 jam, lalu tekan Simpan reservasi.',
       'Kalau ada uang muka: klik bloknya, lalu Catat DP.',
       'Saat tamu datang: klik bloknya, tekan Tamu datang, pilih meja, lalu Mulai meja.',
     ],
@@ -271,7 +271,7 @@ export const GUIDE: GuideTopic[] = [
     intro: 'Tiap kotak disimpan sendiri dengan tombol di bawahnya.',
     steps: [
       'Jenis meja: tarif per jam untuk hari kerja, akhir pekan, dan hari libur.',
-      'Aturan hitung sewa: minimal sewa, pembulatan, dan toleransi lewat waktu.',
+      'Aturan hitung sewa bawaan: minimal 1 jam, lalu dihitung per menit. Main 40 menit ditagih 1 jam. Main 1 jam 29 menit ditagih 1 jam 29 menit.',
       'Paket meja: harga tetap untuk durasi tertentu. Pilih berlaku untuk meja apa.',
       'Happy hour: pilih hari, jam mulai dan selesai, lalu tarif murahnya.',
       'Hari libur: isi tanggal merah supaya tarif hari libur dipakai.',
@@ -310,6 +310,7 @@ export const GUIDE: GuideTopic[] = [
     id: 'staf', group: 'Atur venue', title: 'Akun staf', icon: 'i-lucide-user-cog', roles: OWNER, to: '/pos/staf',
     intro: 'Membuat akun, mengganti password, dan melihat riwayat shift.',
     steps: [
+      'Di panel Peran & hak akses, tekan Peran. Untuk tiap menu, pilih Tidak bisa, Lihat saja, atau Kelola.',
       'Tekan Staf, isi nama, username, password, dan pilih perannya.',
       'Centang Supervisor untuk yang boleh menyetujui diskon besar dan pembatalan, lalu isi PIN persetujuannya.',
       'Staf berhenti: tekan Ubah, hilangkan centang Aktif. Riwayatnya tetap tersimpan.',
@@ -321,7 +322,7 @@ export const GUIDE: GuideTopic[] = [
     steps: [
       'Tempat usaha: nama, alamat, logo, meja, QR, jam buka, dan pajak.',
       'Uang & kasir: QRIS, struk, harga, dan menu yang tampil.',
-      'Tamu & permainan: yang boleh dilakukan tamu, papan TV, aturan main, dan hadiah.',
+      'Tamu & permainan: yang boleh dilakukan tamu, papan TV, dan hadiah. Untuk memilih atau menyusun aturan, buka menu Aturan main.',
       'Staf & keamanan: akun staf dan riwayat siapa melakukan apa.',
       'Tombol Nyala atau Mati langsung tersimpan. Isian lain perlu tombol Simpan.',
     ],

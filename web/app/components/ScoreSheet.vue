@@ -48,12 +48,12 @@ defineExpose({ reset })
 <template>
   <div>
     <div class="overflow-x-auto rounded-2xl border-2 border-ink/80 bg-white text-ink">
-      <table class="num w-full min-w-[340px] border-collapse text-center text-sm">
+      <table class="num w-full min-w-[340px] border-collapse text-center text-sm [&_td]:px-1.5 [&_th]:px-1.5 sm:[&_td]:px-2 sm:[&_th]:px-2">
         <thead>
           <tr class="bg-[#f2f4f3]">
             <th
               rowspan="2"
-              class="w-10 border-r-2 border-b-2 border-ink/80 px-1 text-xs"
+              class="w-10 border-r-2 border-b-2 border-ink/80 text-xs"
             >
               Ronde
             </th>
@@ -61,7 +61,7 @@ defineExpose({ reset })
               v-for="s in seats"
               :key="s.seat"
               colspan="2"
-              class="border-r-2 border-b border-ink/80 px-1 py-1.5 last:border-r-0"
+              class="border-r-2 border-b border-ink/80 py-2 last:border-r-0"
             >
               <span class="block truncate font-bold">{{ s.name }}</span>
             </th>
@@ -159,7 +159,7 @@ defineExpose({ reset })
       <p class="text-xs text-tile/70">
         Ketuk + atau − untuk menang atau kalah, lalu isi angkanya. Totalnya harus nol.
       </p>
-      <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div
           v-for="(s, i) in seats"
           :key="s.seat"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { COMBO_INFO, HK_COMBO_INFO } from '~/utils/combo-info'
+import { COMBO_INFO, HK_COMBO_INFO, patternInfo } from '~/utils/combo-info'
+import { handExamples } from '~/utils/hand-examples'
 import { HK_SELF_DRAW, comboAllowed, combosFor, ruleDef } from '~/utils/mahjong'
 import type { Picks, RuleDef } from '~/utils/mahjong'
 
@@ -10,7 +11,7 @@ const jokers = defineModel<number>('jokers', { required: true })
 const isHk = computed(() => ruleDef(props.rule).combos === 'hk')
 // Nilai dan daftar ikut aturan (aturan buatan bisa mengubah nilai atau mematikan combo).
 const catalog = computed(() => combosFor(props.rule))
-const list = computed(() => (isHk.value ? HK_COMBO_INFO : COMBO_INFO)
+const list = computed(() => [...(isHk.value ? HK_COMBO_INFO : COMBO_INFO), ...patternInfo(ruleDef(props.rule).patterns)]
   .filter(c => catalog.value[c.id])
   .map(c => ({ ...c, v: catalog.value[c.id]!.v, vj: catalog.value[c.id]!.vj ?? c.vj })))
 const GROUPS = computed(() => [...new Set(list.value.map(c => c.group))])
@@ -93,7 +94,16 @@ const visible = (g: string) => list.value.filter(c => c.group === g && shown(c.i
             :aria-label="c.name"
             @change="toggle(c.id)"
           >
-          <span class="min-w-0 flex-1"><b class="text-sm">{{ c.name }}</b> <span class="text-xs text-ink/60">{{ c.han }}</span></span>
+          <span class="min-w-0 flex-1">
+            <b class="block text-sm">{{ c.name }}</b>
+            <span class="block text-xs text-ink/60">{{ c.en }} {{ c.han }}</span>
+            <TileRow
+              v-if="c.groups ?? handExamples[c.id]"
+              :groups="c.groups ?? handExamples[c.id]"
+              :size="24"
+              class="mt-2 max-w-full"
+            />
+          </span>
           <span class="num text-sm font-bold">+{{ c.vj && jokers > 0 ? c.vj : c.v }}{{ c.per ? `/${c.per}` : '' }}</span>
         </li>
       </ul>

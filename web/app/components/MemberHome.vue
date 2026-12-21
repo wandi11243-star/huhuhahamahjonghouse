@@ -2,7 +2,7 @@
 import type { Card } from '~/components/PlayerCard.vue'
 
 /** Beranda member: kartu, meja yang sedang dimainkan, dan game terakhir. */
-interface Home extends Card { active_table: string | null, history: { id: number, table_name: string | null, hands: number, wins: number, started_at: string, points: number }[] }
+interface Home extends Card { active_table: string | null }
 
 const { memberLogout } = useSession()
 const { logo, name: venue } = useVenue()
@@ -34,7 +34,9 @@ async function logout(): Promise<void> {
           Member {{ venue }}
         </p>
         <h1 class="relative font-display text-4xl leading-tight font-extrabold break-words">
-          {{ card.nickname }}
+          <NuxtLink :to="`/p/${encodeURIComponent(card.nickname)}`">
+            {{ card.nickname }}
+          </NuxtLink>
         </h1>
         <NuxtLink
           :to="card.active_table ? `/m/${card.active_table}` : '/scan'"
@@ -56,33 +58,6 @@ async function logout(): Promise<void> {
         class="mt-4"
       />
 
-      <section class="mt-6 panel p-4">
-        <h2 class="mb-1 text-lg font-bold">
-          Game terakhir
-        </h2>
-        <p
-          v-if="!card.history.length"
-          class="text-sm text-tile/75"
-        >
-          Belum ada game. Skor kamu muncul di sini setelah hand pertama dicatat.
-        </p>
-        <ul
-          v-else
-          class="divide-y divide-[var(--tema-line)]"
-        >
-          <li
-            v-for="h in card.history.slice(0, 8)"
-            :key="h.id"
-            class="flex justify-between py-2.5"
-          >
-            <span class="text-sm">{{ h.table_name || 'Acara' }}, {{ h.hands }} hand, {{ h.wins }} menang<br><span class="text-tile/65">{{ tanggal(h.started_at) }}</span></span>
-            <b
-              class="num text-lg"
-              :class="Number(h.points) > 0 ? 'text-jade' : 'text-tile/70'"
-            >{{ fmtPoin(Number(h.points)) }}</b>
-          </li>
-        </ul>
-      </section>
       <PlayerShortcuts class="mt-6" />
       <ThemePicker class="mt-6" />
       <button

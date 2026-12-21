@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { COMBO_INFO, HK_COMBO_INFO, RULE_INFO } from '~/utils/combo-info'
+import { EX, HK_EX } from '~/utils/hand-examples'
+import { COMBO_INFO, HK_COMBO_INFO, RULE_INFO, patternInfo } from '~/utils/combo-info'
 import type { ComboInfo } from '~/utils/combo-info'
 import { HK_TABLE_NAMES, PAY_DEFAULTS, combosFor, evaluateTiles, hkTable, ruleDef } from '~/utils/mahjong'
 import type { HandContext, RuleDef } from '~/utils/mahjong'
@@ -15,76 +16,6 @@ const cols2 = computed(() => (props.embed ? '' : 'md:grid-cols-2'))
 const cols3 = computed(() => (props.embed ? '' : 'lg:grid-cols-3'))
 
 const x = (t: string, n: number): string[] => Array.from({ length: n }, () => t)
-// Contoh tangan per kombinasi. Dihitung oleh mesin yang sama dengan meja, jadi totalnya pasti sesuai.
-const EX: Record<number, string[][]> = {
-  1: [['m1', 'm2', 'm3'], ['p4', 'p5', 'p6'], ['s6', 's7', 's8'], ['s3', 's4', 's5'], ['p5', 'p5']],
-  2: [x('m2', 3), x('p5', 3), x('s7', 3), x('m9', 3), ['p3', 'p3']],
-  3: [['p1', 'p2', 'p3'], ['p4', 'p5', 'p6'], x('p7', 3), x('dg', 3), ['wn', 'wn']],
-  4: [['m1', 'm2', 'm3'], ['m4', 'm5', 'm6'], ['m7', 'm8', 'm9'], x('p5', 3), ['s3', 's3']],
-  5: [x('p1', 3), x('s9', 3), x('dg', 3), x('wn', 3), ['ws', 'ws']],
-  6: [x('dg', 3), x('dr', 3), ['m1', 'm2', 'm3'], ['s3', 's4', 's5'], ['dw', 'dw']],
-  7: [['p1', 'p1'], ['p4', 'p4'], ['s3', 's3'], ['s5', 's5'], ['s7', 's7'], ['dr', 'dr'], ['we', 'we']],
-  8: [['s1', 's2', 's3'], ['s2', 's3', 's4'], x('s5', 3), ['s6', 's7', 's8'], ['s9', 's9']],
-  9: [x('dg', 3), x('dr', 3), x('dw', 3), ['m1', 'm2', 'm3'], ['s5', 's5']],
-  10: [x('dg', 3), x('dw', 3), x('we', 3), x('ws', 3), ['ww', 'ww']],
-  11: [x('p1', 3), x('s1', 3), x('s9', 3), x('m9', 3), ['m1', 'm1']],
-  12: [x('we', 3), x('ws', 3), x('wn', 3), ['m1', 'm2', 'm3'], ['ww', 'ww']],
-  13: [x('we', 3), x('ws', 3), x('ww', 3), x('wn', 3), ['s5', 's5']],
-  14: [['p1', 'p9', 's1', 's9', 'm1', 'm1', 'm9'], ['dg', 'dr', 'dw'], ['we', 'ws', 'ww', 'wn']],
-  15: [x('m1', 3), ['m2', 'm3', 'm4'], ['m5', 'm6', 'm7'], ['m8', 'm9', 'm9', 'm9'], ['m1']],
-  16: [x('m2', 4), x('p5', 4), x('wn', 4), x('dr', 4), ['s3', 's3']],
-  17: [['m2', 'm3', 'm4'], ['p5', 'p6', 'p7'], ['s6', 's7', 's8'], x('s1', 3), ['s9', 's9']],
-  20: [x('dr', 3), ['m2', 'm3', 'm4'], ['p5', 'p6', 'p7'], ['s3', 's4', 's5'], ['s9', 's9']],
-  21: [x('dw', 3), ['m2', 'm3', 'm4'], ['p5', 'p6', 'p7'], ['s3', 's4', 's5'], ['s9', 's9']],
-  22: [x('we', 3), ['m2', 'm3', 'm4'], ['p5', 'p6', 'p7'], ['s3', 's4', 's5'], ['s9', 's9']],
-  24: [['m2', 'm3', 'm4'], ['p5', 'p6', 'p7'], ['s6', 's7', 's8'], x('s1', 3), ['s8', 's8']],
-  25: [['m1', 'm2', 'm3'], ['p4', 'jk', 'p6'], ['s7', 's8', 's9'], x('p5', 3), ['s3', 's3']],
-  27: [['m1', 'm2', 'm3'], ['p4', 'p5', 'p6'], ['s7', 's8', 's9'], x('we', 3), ['jk', 'jk']],
-  28: [['m1', 'm2', 'm3'], ['p4', 'p5', 'p6'], ['s7', 's8', 's9'], x('jk', 3), ['s3', 's3']],
-  29: [x('jk', 4)],
-  30: [['f1']], 31: [['f2']], 32: [['f5', 'f6', 'f7', 'f8']], 33: [['f1', 'f2', 'f3', 'f4']], 34: [['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8']],
-}
-// Contoh tangan untuk kombinasi HK New 18. Kombinasi yang berupa kondisi menang (tarik sendiri, ganti kong, dan sejenisnya) tidak diberi contoh.
-const HK_EX: Record<number, string[][]> = {
-  101: [['m1', 'm2', 'm3'], ['m4', 'm5', 'm6'], ['p2', 'p3', 'p4'], ['s6', 's7', 's8'], ['p9', 'p9']],
-  102: [x('m2', 3), x('p5', 3), x('s7', 3), x('dr', 3), ['s3', 's3']],
-  103: [['p1', 'p2', 'p3'], ['p5', 'p6', 'p7'], x('p9', 3), x('dr', 3), ['we', 'we']],
-  104: [['s1', 's2', 's3'], ['s4', 's5', 's6'], ['s2', 's3', 's4'], x('s8', 3), ['s9', 's9']],
-  105: [['m1', 'm1'], ['m9', 'm9'], ['p1', 'p1'], ['s9', 's9'], ['we', 'we'], ['dr', 'dr'], ['dw', 'dw']],
-  106: [x('dr', 3), x('dg', 3), ['m1', 'm2', 'm3'], ['p4', 'p5', 'p6'], ['dw', 'dw']],
-  107: [x('dr', 3), x('dg', 3), x('dw', 3), ['s2', 's3', 's4'], ['p5', 'p5']],
-  108: [x('we', 3), x('ws', 3), x('ww', 3), ['m4', 'm5', 'm6'], ['wn', 'wn']],
-  109: [['m2', 'm2'], ['m5', 'm5'], ['p3', 'p3'], ['p8', 'p8'], ['s4', 's4'], ['s6', 's6'], ['dg', 'dg']],
-  110: [['s2', 's3', 's4'], x('s6', 3), x('s8', 3), x('dg', 3), ['s2', 's2']],
-  111: [x('dg', 3), x('s1', 3), x('s5', 3), x('s9', 3), ['s7', 's7']],
-  112: [x('dr', 3), x('m2', 3), x('m6', 3), x('m8', 3), ['m4', 'm4']],
-  113: [x('dw', 3), x('p1', 3), x('p4', 3), x('p7', 3), ['p9', 'p9']],
-  114: [x('we', 3), x('ws', 3), x('dr', 3), x('dg', 3), ['wn', 'wn']],
-  115: [x('m1', 3), x('m9', 3), x('p1', 3), x('s9', 3), ['p9', 'p9']],
-  116: [['m1', 'm1', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm9', 'm9'], ['m5']],
-  117: [x('we', 3), x('ws', 3), x('ww', 3), x('wn', 3), ['p2', 'p2']],
-  118: [x('m3', 4), x('p6', 4), x('s8', 4), x('dr', 4), ['we', 'we']],
-  119: [['m1', 'm9', 'p1', 'p9', 's1', 's9'], ['we', 'ws', 'ww', 'wn'], ['dr', 'dg', 'dw'], ['dr']],
-  120: [['m2', 'm3', 'm4'], ['m5', 'm6', 'm7'], ['p3', 'p4', 'p5'], x('s6', 3), ['s8', 's8']],
-  121: [['m1', 'm2', 'm3'], ['m7', 'm8', 'm9'], ['s2', 's3', 's4'], x('s6', 3), ['m5', 'm5']],
-  122: [['m1', 'm2', 'm3'], ['p4', 'p5', 'p6'], ['s7', 's8', 's9'], x('we', 3), ['p5', 'p5']],
-  125: [['m1', 'm2', 'm3'], ['p4', 'p5', 'p6'], ['s7', 's8', 's9'], x('we', 3), ['dr', 'dr']],
-  126: [['p3', 'p4', 'p5'], ['p3', 'p4', 'p5'], ['m6', 'm7', 'm8'], x('s2', 3), ['dw', 'dw']],
-  127: [x('s5', 3), ['s5', 's6', 's7'], ['m2', 'm3', 'm4'], ['p7', 'p8', 'p9'], ['we', 'we']],
-  128: [['m1', 'm2', 'm3'], ['m7', 'm8', 'm9'], ['p4', 'p5', 'p6'], x('s5', 3), ['dg', 'dg']],
-  129: [x('p1', 3), x('p9', 3), ['m4', 'm5', 'm6'], ['s2', 's3', 's4'], ['wn', 'wn']],
-  132: [x('s4', 3), x('s5', 3), x('s6', 3), ['m1', 'm2', 'm3'], ['p8', 'p8']],
-  133: [['p1', 'p2', 'p3'], ['p4', 'p5', 'p6'], ['p7', 'p8', 'p9'], x('m5', 3), ['s2', 's2']],
-  134: [['m3', 'm4', 'm5'], ['p3', 'p4', 'p5'], ['s3', 's4', 's5'], x('dr', 3), ['we', 'we']],
-  135: [x('m7', 3), x('p7', 3), x('s7', 3), ['m2', 'm3', 'm4'], ['dw', 'dw']],
-  136: [x('m2', 3), x('m3', 3), x('m4', 3), x('m5', 3), ['s8', 's8']],
-  137: [['m2', 'm3', 'm4'], ['m2', 'm3', 'm4'], ['p6', 'p7', 'p8'], ['p6', 'p7', 'p8'], ['s5', 's5']],
-  138: [['m1', 'm2', 'm3'], ['p7', 'p8', 'p9'], x('s9', 3), x('dr', 3), ['we', 'we']],
-  139: [['m1', 'm2', 'm3'], ['p7', 'p8', 'p9'], x('s1', 3), x('m9', 3), ['p1', 'p1']],
-  141: [x('dr', 3)], 142: [x('dg', 3)], 143: [x('dw', 3)], 144: [x('ws', 3)], 145: [x('we', 3)],
-  147: [['f6']], 148: [['f2']], 149: [['f5', 'f6', 'f7', 'f8']], 150: [['f1', 'f2', 'f3', 'f4']],
-  151: [['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7']], 152: [['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8']],
-}
 const TARKAM_EX = [x('dr', 3), x('dg', 3), ['m2', 'm3', 'm4'], x('we', 3), ['dw', 'dw']]
 const HK_NOTE: Record<number, string> = {
   144: 'Contoh untuk pemain di kursi Selatan.',
@@ -169,8 +100,11 @@ const cocok = (c: ComboInfo): boolean => {
 const combosIn = (info: ComboInfo[], g: string): ComboInfo[] => info
   .filter(c => c.group === g && catalog.value[c.id] && cocok(c))
   .map(c => ({ ...c, v: catalog.value[c.id]!.v, vj: catalog.value[c.id]!.vj ?? c.vj }))
-const groups = [...new Set(COMBO_INFO.map(c => c.group))]
-const hkGroups = [...new Set(HK_COMBO_INFO.map(c => c.group))]
+const extra = computed(() => patternInfo(def.value.patterns))
+const oramaInfo = computed(() => [...COMBO_INFO, ...extra.value])
+const hkInfo = computed(() => [...HK_COMBO_INFO, ...extra.value])
+const groups = computed(() => [...new Set(oramaInfo.value.map(c => c.group))])
+const hkGroups = computed(() => [...new Set(hkInfo.value.map(c => c.group))])
 const hkName = (id: number): string => HK_COMBO_INFO.find(c => c.id === id)?.name ?? String(id)
 const sample = (c: ComboInfo) => {
   const ex = EX[c.id]
@@ -414,13 +348,13 @@ const back = (): void => {
             </UInput>
           </div>
           <p
-            v-if="!groups.some(x => combosIn(COMBO_INFO, x).length)"
+            v-if="!groups.some(x => combosIn(oramaInfo, x).length)"
             class="mt-6 rounded-2xl bg-white p-4 text-center text-sm text-ink/70"
           >
             Tidak ada deret dengan nama "{{ cari }}".
           </p>
           <section
-            v-for="g in groups.filter(x => combosIn(COMBO_INFO, x).length)"
+            v-for="g in groups.filter(x => combosIn(oramaInfo, x).length)"
             :key="g"
             class="mt-8"
           >
@@ -432,12 +366,15 @@ const back = (): void => {
               :class="cols3"
             >
               <article
-                v-for="c in combosIn(COMBO_INFO, g)"
+                v-for="c in combosIn(oramaInfo, g)"
                 :key="c.id"
                 class="break-inside-avoid rounded-3xl border-2 border-line bg-white p-4"
               >
                 <div class="flex items-start gap-3">
-                  <span class="num grid size-8 shrink-0 place-items-center rounded-full bg-pos text-sm font-bold">{{ c.id }}</span>
+                  <span
+                    v-if="!c.groups"
+                    class="num grid size-8 shrink-0 place-items-center rounded-full bg-pos text-sm font-bold"
+                  >{{ c.id }}</span>
                   <div class="min-w-0 flex-1">
                     <h3 class="text-lg font-extrabold leading-tight">
                       {{ c.name }}
@@ -467,11 +404,11 @@ const back = (): void => {
                   Tidak digabung dengan no. {{ c.x.join(', ') }}
                 </p>
                 <div
-                  v-if="EX[c.id]"
+                  v-if="c.groups ?? EX[c.id]"
                   class="mt-3"
                 >
                   <TileRow
-                    :groups="EX[c.id]"
+                    :groups="c.groups ?? EX[c.id]"
                     :size="30"
                   />
                 </div>
@@ -568,13 +505,13 @@ const back = (): void => {
             </UInput>
           </div>
           <p
-            v-if="!hkGroups.some(x => combosIn(HK_COMBO_INFO, x).length)"
+            v-if="!hkGroups.some(x => combosIn(hkInfo, x).length)"
             class="mt-6 rounded-2xl bg-white p-4 text-center text-sm text-ink/70"
           >
             Tidak ada deret dengan nama "{{ cari }}".
           </p>
           <section
-            v-for="g in hkGroups.filter(x => combosIn(HK_COMBO_INFO, x).length)"
+            v-for="g in hkGroups.filter(x => combosIn(hkInfo, x).length)"
             :key="g"
             class="mt-8"
           >
@@ -586,7 +523,7 @@ const back = (): void => {
               :class="cols3"
             >
               <article
-                v-for="c in combosIn(HK_COMBO_INFO, g)"
+                v-for="c in combosIn(hkInfo, g)"
                 :key="c.id"
                 class="break-inside-avoid rounded-3xl border-2 border-line bg-white p-4"
               >
@@ -611,11 +548,11 @@ const back = (): void => {
                   Menggantikan {{ c.x.map(hkName).join(', ') }}
                 </p>
                 <div
-                  v-if="HK_EX[c.id]"
+                  v-if="c.groups ?? HK_EX[c.id]"
                   class="mt-3"
                 >
                   <TileRow
-                    :groups="HK_EX[c.id]"
+                    :groups="c.groups ?? HK_EX[c.id]"
                     :size="30"
                   />
                   <p

@@ -117,7 +117,7 @@ class GameState
                 return [
                     'id' => $h->id, 'number' => $h->number, 'kind' => $h->kind, 'status' => $h->status, 'faan' => $h->faan, 'winner' => $h->winner, 'from' => $h->from_seat,
                     'dealer' => $h->dealer, 'round_wind' => $h->round_wind, 'scores' => json_decode((string) $h->scores, true), 'occurred_at' => $h->occurred_at,
-                    'edited_at' => $h->edited_at, 'lines' => $d['lines'] ?? [], 'tiles' => $d['tiles'] ?? null, 'kong' => $d['kong'] ?? null, 'note' => $d['note'] ?? '',
+                    'edited_at' => $h->edited_at, 'lines' => $d['lines'] ?? [], 'tiles' => $d['tiles'] ?? null, 'joker_as' => $d['joker_as'] ?? null, 'kong' => $d['kong'] ?? null, 'note' => $d['note'] ?? '',
                     'title' => $this->title($h, $name, $d), 'by' => $h->by_member ?? $h->by_staff ?? '',
                     'mine' => $viewerMember !== null && (int) $h->recorded_by_member === $viewerMember,
                 ];

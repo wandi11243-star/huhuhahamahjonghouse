@@ -78,7 +78,7 @@ const { logo } = useVenue()
       <span class="size-9 rounded-full bg-felt-light grid place-items-center font-bold">{{ staff.name.slice(0, 1) }}</span>
       <span class="flex-1 min-w-0 text-sm">
         <b class="block truncate">{{ staff.name }}</b>
-        <span class="text-tile/70 text-xs">{{ ROLE_LABEL[staff.role] }}{{ staff.supervisor && staff.role !== 'owner' ? ', supervisor' : '' }}</span>
+        <span class="text-tile/70 text-xs">{{ staff.role_name || ROLE_LABEL[staff.role] }}{{ staff.supervisor && staff.role !== 'owner' ? ', supervisor' : '' }}</span>
       </span>
       <UButton
         icon="i-lucide-log-out"

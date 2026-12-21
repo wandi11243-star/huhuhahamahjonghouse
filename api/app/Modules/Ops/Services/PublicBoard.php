@@ -94,12 +94,12 @@ class PublicBoard
     /**
      * @return array<string, mixed>
      */
-    public function player(string $nickname): array
+    public function player(string $nickname, int $page = 1): array
     {
         $m = DB::table('members')->where('nickname', $nickname)->where('blocked', false)->first(['id', 'nickname', 'avatar', 'created_at'])
             ?? throw DomainFail::notFound('Pemain tidak ditemukan.');
 
-        return $this->standings->playerCard($m);
+        return $this->standings->playerCard($m, $page);
     }
 
     /**

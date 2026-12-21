@@ -162,12 +162,12 @@ class TableService
             $planned = 0;
             if ($mode === 'jam') {
                 $planned = (int) ($in['minutes'] ?? 0);
-                if ($planned < 30) {
-                    throw new DomainFail('Pilih lama main.', 422, 'validasi');
+                if ($planned < 60) {
+                    throw new DomainFail('Lama main minimal 1 jam.', 422, 'validasi');
                 }
             }
             if ($mode === 'paket') {
-                $planned = $pricing['package']['minutes'];
+                $planned = max(60, $pricing['package']['minutes']);
             }
 
             $at = now();

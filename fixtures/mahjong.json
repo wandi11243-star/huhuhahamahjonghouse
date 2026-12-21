@@ -1372,6 +1372,126 @@
    ],
    "jokers": 3,
    "flowers": 0
+  },
+  {
+   "name": "Joker dipilih jadi 5 bambu (bukan naga merah)",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "jk",
+    "s5",
+    "s5"
+   ],
+   "ctx": {
+    "jokerAs": [
+     "s5"
+    ]
+   },
+   "ok": true,
+   "faan": 1,
+   "ids": [
+    25
+   ],
+   "points": [
+    1
+   ],
+   "jokers": 1,
+   "flowers": 0
+  },
+  {
+   "name": "Joker dipilih jadi naga merah sama dengan otomatis",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "jk",
+    "s5",
+    "s5"
+   ],
+   "ctx": {
+    "jokerAs": [
+     "dr"
+    ]
+   },
+   "ok": true,
+   "faan": 3,
+   "ids": [
+    20,
+    25
+   ],
+   "points": [
+    2,
+    1
+   ],
+   "jokers": 1,
+   "flowers": 0
+  },
+  {
+   "name": "Joker dipilih jadi ubin yang tidak membentuk tangan",
+   "tiles": [
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "dr",
+    "dr",
+    "jk",
+    "s5",
+    "s5"
+   ],
+   "ctx": {
+    "jokerAs": [
+     "m1"
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "Joker tidak bisa jadi ubin kelima",
+   "tiles": [
+    "m1",
+    "m1",
+    "m1",
+    "m1",
+    "m2",
+    "m3",
+    "p4",
+    "p5",
+    "p6",
+    "s7",
+    "s8",
+    "s9",
+    "jk",
+    "s5"
+   ],
+   "ctx": {
+    "jokerAs": [
+     "m1"
+    ]
+   },
+   "ok": false
   }
  ],
  "handScores": [

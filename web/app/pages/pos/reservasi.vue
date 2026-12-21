@@ -196,6 +196,8 @@ async function run(fn: () => Promise<unknown>): Promise<boolean> {
 }
 
 // Reservasi
+/** Pilihan lama reservasi dalam jam. Minimal 1 jam, sama dengan sewa meja minimal. */
+const HOURS = Array.from({ length: 47 }, (_, i) => 1 + i / 2)
 const edit = ref<{ id?: number, name: string, phone: string, date: string, time: string, duration_min: number, pax: number, table_id: number | '', note: string, member_id: number | null } | null>(null)
 const pick = ref(false)
 function blank(): NonNullable<typeof edit.value> {
@@ -208,7 +210,7 @@ function openNew(at: Partial<NonNullable<typeof edit.value>> = {}): void {
 function openEdit(r: Reservation): void {
   err.value = ''
   const w = wib(parseServerTime(r.start_at))
-  edit.value = { id: r.id, name: r.name, phone: r.phone ?? '', date: w.date, time: w.time, duration_min: r.duration_min, pax: r.pax, table_id: r.table_id ?? '', note: r.note ?? '', member_id: r.member_id }
+  edit.value = { id: r.id, name: r.name, phone: r.phone ?? '', date: w.date, time: w.time, duration_min: Math.max(60, r.duration_min), pax: r.pax, table_id: r.table_id ?? '', note: r.note ?? '', member_id: r.member_id }
 }
 function takeMember(m: MemberRow): void {
   if (edit.value) {
@@ -730,12 +732,25 @@ const waitMin = (r: QueueRow): number => Math.max(0, Math.round((now.value - par
               class="field"
             >
           </KitField>
-          <KitField label="Lama (menit)">
-            <input
+          <KitField label="Lama main">
+            <select
               v-model.number="edit.duration_min"
-              class="field num"
-              inputmode="numeric"
+              class="field"
             >
+              <option
+                v-for="h in HOURS"
+                :key="h"
+                :value="h * 60"
+              >
+                {{ String(h).replace('.', ',') }} jam
+              </option>
+              <option
+                v-if="!HOURS.includes(edit.duration_min / 60)"
+                :value="edit.duration_min"
+              >
+                {{ durasi(edit.duration_min) }}
+              </option>
+            </select>
           </KitField>
           <KitField label="Jumlah orang">
             <input

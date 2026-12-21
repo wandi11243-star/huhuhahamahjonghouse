@@ -9,9 +9,16 @@ const find = ref(false)
 const { name: venueName } = useVenue()
 
 const off = computed(() => featureList(staffStatus.value?.features_off))
-const groups = computed(() => (staff.value ? navGroups(staff.value.role, badges.value, off.value) : []))
+const groups = computed(() => (staff.value ? navGroups(staff.value.role, badges.value, off.value, staff.value.perms ?? null) : []))
 const tabs = computed(() => bottomTabs(groups.value, staffStatus.value?.tabs))
 const current = computed(() => groups.value.flatMap(g => g.items).find(i => onItem(i, route.path)))
+
+/** Halaman ini hanya boleh dilihat oleh peran staf: tombol ubah akan ditolak server. */
+const { level } = useAccess()
+const viewOnly = computed(() => {
+  const area = areaOf(route.path)
+  return !!area && level(area) === 1
+})
 
 const help = computed(() => (staff.value ? guideOf(guideFor(staff.value.role, off.value), route.path) : undefined))
 
@@ -147,6 +154,17 @@ async function logout(): Promise<void> {
           v-if="current?.pages"
           :item="current"
         />
+        <p
+          v-if="viewOnly"
+          class="mb-4 flex items-center gap-2 rounded-2xl bg-pos px-4 py-3 text-sm font-semibold"
+          role="status"
+        >
+          <UIcon
+            name="i-lucide-eye"
+            class="size-4 shrink-0"
+          />
+          Peran Anda hanya bisa melihat halaman ini. Untuk mengubah, minta pemilik.
+        </p>
         <slot />
       </main>
     </div>

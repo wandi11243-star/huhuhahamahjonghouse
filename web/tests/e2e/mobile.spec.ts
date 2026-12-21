@@ -6,7 +6,7 @@ import { encode } from 'uqr'
 // Jalan setelah alur.spec.ts (butuh pemilik, shift terbuka, dan data meja).
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 const PUBLIC_PAGES = ['/', '/ranking', '/acara', '/aturan', '/hitung', '/scan', '/masuk']
-const POS_PAGES = ['', '/meja', '/pesanan', '/reservasi', '/game', '/member', '/acara', '/tutup', '/laporan', '/laporan?bagian=untung', '/laporan?bagian=arus', '/laporan?bagian=catat', '/laporan?bagian=akuntan', '/cek', '/harga', '/menu', '/tetangga', '/loyalty', '/staf', '/pengaturan', '/pengaturan?tab=profil', '/pengaturan?tab=meja', '/pengaturan?tab=bayar', '/pengaturan?tab=tamu', '/pengaturan?tab=skor', '/pengaturan?tab=struk', '/panduan']
+const POS_PAGES = ['', '/meja', '/pesanan', '/reservasi', '/game', '/member', '/acara', '/tutup', '/laporan', '/laporan?bagian=untung', '/laporan?bagian=arus', '/laporan?bagian=catat', '/laporan?bagian=akuntan', '/cek', '/harga', '/menu', '/tetangga', '/loyalty', '/staf', '/pengaturan', '/pengaturan?tab=profil', '/pengaturan?tab=meja', '/pengaturan?tab=bayar', '/pengaturan?tab=tamu', '/aturan', '/pengaturan?tab=struk', '/panduan']
 
 test.use(PHONE)
 

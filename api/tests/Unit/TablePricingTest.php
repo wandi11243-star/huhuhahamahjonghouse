@@ -39,6 +39,15 @@ it('rounds billed minutes by block and grace', function (): void {
         ->and(TablePricing::billedMinutes(51, $p))->toBe(60);
 });
 
+it('bills per minute after the one hour minimum', function (): void {
+    $p = ['block' => 1, 'grace' => 0, 'min_rent' => 60];
+
+    expect(TablePricing::billedMinutes(40, $p))->toBe(60)
+        ->and(TablePricing::billedMinutes(89, $p))->toBe(89)
+        ->and(TablePricing::billedMinutes(89.6, $p))->toBe(89)
+        ->and(TablePricing::billedMinutes(0.5, $p, false))->toBe(0);
+});
+
 it('accepts a pricing snapshot stored as JSON', function (): void {
     $start = CarbonImmutable::parse('2026-03-04 14:00', 'Asia/Jakarta');
     $result = TablePricing::charge(
@@ -48,4 +57,17 @@ it('accepts a pricing snapshot stored as JSON', function (): void {
     );
 
     expect($result['amount'])->toBe(30000);
+});
+
+it('reports whole elapsed minutes for fixed-time overage billed per minute', function (): void {
+    $pricing = array_replace(pricingFixture()['pricing'], ['block' => 1, 'grace' => 0, 'min_rent' => 60]);
+    $start = CarbonImmutable::parse('2026-03-04 14:00', 'Asia/Jakarta');
+    $result = TablePricing::charge(
+        ['mode' => 'jam', 'planned_min' => 60, 'pricing' => $pricing],
+        $start,
+        $start->addMinutes(89)->addSeconds(36),
+    );
+
+    expect($result['minutes'])->toBe(89)
+        ->and(array_sum(array_column($result['lines'], 'minutes')))->toBe(89);
 });

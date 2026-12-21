@@ -25,20 +25,20 @@ Route::prefix('public')->group(function (): void {
 });
 
 Route::prefix('pos')->middleware('staff')->group(function (): void {
-    Route::get('orders', [OrderController::class, 'index']);
-    Route::post('orders/status', [OrderController::class, 'status']);
-    Route::post('orders/confirm', [OrderController::class, 'confirm']);
+    Route::get('orders', [OrderController::class, 'index'])->middleware('area:pesanan');
+    Route::post('orders/status', [OrderController::class, 'status'])->middleware('area:pesanan');
+    Route::post('orders/confirm', [OrderController::class, 'confirm'])->middleware('area:pesanan');
     Route::post('calls/{call}/done', [OrderController::class, 'callDone'])->whereNumber('call');
 
-    Route::get('queue', [QueueController::class, 'index']);
-    Route::post('queue', [QueueController::class, 'store']);
-    Route::post('queue/{entry}/status', [QueueController::class, 'status'])->whereNumber('entry');
+    Route::get('queue', [QueueController::class, 'index'])->middleware('area:reservasi');
+    Route::post('queue', [QueueController::class, 'store'])->middleware('area:reservasi');
+    Route::post('queue/{entry}/status', [QueueController::class, 'status'])->whereNumber('entry')->middleware('area:reservasi');
 
     Route::get('shifts/me', [ShiftController::class, 'mine'])->middleware('cashier');
     Route::post('shifts/open', [ShiftController::class, 'open'])->middleware('cashier');
     Route::post('shifts/close', [ShiftController::class, 'close'])->middleware('cashier');
 
-    Route::middleware('owner')->group(function (): void {
+    Route::middleware('owner:laporan')->group(function (): void {
         Route::get('shifts', [ShiftController::class, 'index']);
     });
 });

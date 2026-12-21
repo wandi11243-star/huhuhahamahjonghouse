@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Services;
 
+use App\Auth\Access;
 use App\Exceptions\DomainFail;
 use App\Models\Staff;
 use App\Modules\Finance\Services\SalesReport;
@@ -41,8 +42,10 @@ class Dashboard
             'hari' => [$d0, $d0],
             default => $this->month($period, $d0),
         };
-        $sales = $staff->role === 'owner' || ($from === $d0 && $to === $d0) ? $this->sales->make($from, $to) : null;
-        $weekAgo = $period === 'hari' ? $this->sales->make(BusinessDay::addDays($d0, -7), BusinessDay::addDays($d0, -7), false)['totals'] : null;
+        $perms = Access::perms($staff);
+        $canSeeSales = $perms === null || ($staff->role === 'kasir' && $perms['laporan'] >= Access::VIEW);
+        $sales = $canSeeSales && ($staff->role === 'owner' || ($from === $d0 && $to === $d0)) ? $this->sales->make($from, $to) : null;
+        $weekAgo = $canSeeSales && $period === 'hari' ? $this->sales->make(BusinessDay::addDays($d0, -7), BusinessDay::addDays($d0, -7), false)['totals'] : null;
         [$rs] = BusinessDay::range($from, $cutoff);
         [, $re] = BusinessDay::range($to, $cutoff);
         $now = CarbonImmutable::now('UTC');

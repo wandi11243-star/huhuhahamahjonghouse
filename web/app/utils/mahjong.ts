@@ -54,6 +54,7 @@ export const sortTiles = (tiles: string[]): string[] => [...tiles].sort((a, b) =
 
 // ---------- daftar kombinasi ----------
 // v = nilai, vj = nilai bila ada joker, per = dihitung per unit, x = kombinasi yang digugurkan.
+export interface HandPattern { id: number, name: string, en: string | null, v: number, tiles: string[], honorPair: boolean }
 export interface Combo {
   id: number
   name: string
@@ -121,9 +122,9 @@ export const HK_COMBOS: Combo[] = [
   { id: 108, name: 'Empat Angin kecil', v: 10 },
   { id: 109, name: 'Tujuh pasang', v: 4, x: [124, 154] },
   { id: 110, name: 'Semua Hijau', v: 10, x: [103, 104] },
-  { id: 111, name: 'Naga Giok', v: 13, x: [103, 104, 142] },
-  { id: 112, name: 'Naga Rubi', v: 13, x: [103, 104, 141] },
-  { id: 113, name: 'Naga Mutiara', v: 13, x: [103, 104, 143] },
+  { id: 111, name: 'Naga Hijau', v: 13, x: [103, 104, 142] },
+  { id: 112, name: 'Naga Merah', v: 13, x: [103, 104, 141] },
+  { id: 113, name: 'Naga Putih', v: 13, x: [103, 104, 143] },
   { id: 114, name: 'Semua Angin & Naga', v: 10, x: [102] },
   { id: 115, name: 'Semua 1 & 9', v: 18, x: [102, 139] },
   { id: 116, name: 'Sembilan gerbang', v: 15, x: [124, 154] },
@@ -215,6 +216,7 @@ export interface RuleDef {
   start?: number
   mult: Record<string, number>
   dealerStays: 'never' | 'win' | 'win_or_draw'
+  patterns?: HandPattern[]
   values: Record<number, { v: number, vj?: number }>
   off: number[]
   custom?: boolean
@@ -291,6 +293,9 @@ export function combosFor(rule: string | RuleDef): Record<number, Combo> {
     }
     const val = d.values?.[Number(id)]
     out[Number(id)] = val ? { ...c, v: val.v, ...(c.vj !== undefined && val.vj !== undefined ? { vj: val.vj } : {}) } : c
+  }
+  for (const pattern of d.patterns ?? []) {
+    out[pattern.id] = { id: pattern.id, name: pattern.name, v: pattern.v }
   }
   return out
 }
@@ -495,6 +500,11 @@ export interface HandContext {
   noFlowers?: boolean
   /** Aturan yang nilai combonya dipakai (bawaan Poin 108). */
   rule?: string | RuleDef
+  /**
+   * Ubin yang dipilih pemain untuk joker, satu per joker. Joker yang tidak dipilih dibaca otomatis.
+   * Tangan tetap dihitung "dengan joker", jadi Tanpa Joker dan nilai tanpa joker tidak berlaku.
+   */
+  jokerAs?: string[]
 }
 export type HandResult
   = | { ok: false, reason: string, need?: number }
@@ -507,8 +517,11 @@ interface Split { sets: SetShape[], pair: PairShape }
 export function evaluateTiles(tiles: string[], ctx: HandContext = {}): HandResult {
   const flowers = tiles.filter(isFlower)
   const body = tiles.filter(t => !isFlower(t))
-  const jokers = body.filter(t => t === 'jk').length
-  const real = body.filter(t => t !== 'jk')
+  const allJokers = body.filter(t => t === 'jk').length
+  // Joker yang sudah dipilih jadi ubin tertentu dibaca sebagai ubin itu. Sisanya bebas dibaca otomatis.
+  const fixed = (ctx.jokerAs ?? []).filter(t => IDX[t] !== undefined).slice(0, allJokers)
+  const jokers = allJokers - fixed.length
+  const real = [...body.filter(t => t !== 'jk'), ...fixed]
   const counts: number[] = Array.from({ length: TYPES.length }, () => 0)
   for (const t of real) {
     const i = IDX[t]
@@ -518,9 +531,9 @@ export function evaluateTiles(tiles: string[], ctx: HandContext = {}): HandResul
     counts[i] = (counts[i] ?? 0) + 1
   }
   if (counts.some(n => n > 4)) {
-    return { ok: false, reason: 'Ada ubin yang lebih dari 4.' }
+    return { ok: false, reason: fixed.length ? 'Joker tidak bisa jadi ubin yang sudah ada 4.' : 'Ada ubin yang lebih dari 4.' }
   }
-  if (jokers > 4) {
+  if (allJokers > 4) {
     return { ok: false, reason: 'Joker paling banyak 4.' }
   }
   const quads = body.length - 14
@@ -532,19 +545,34 @@ export function evaluateTiles(tiles: string[], ctx: HandContext = {}): HandResul
   }
 
   const base = flowerCombos(flowers, ctx.seatWind ?? 0)
+  const patterns = ruleDef(ctx.rule).patterns ?? []
   const candidates: (ComboScore & { picks: Picks, form: string, jokerAs: string[] })[] = []
   const add = (picks: Picks, form: string, jokerAs: string[]): void => {
     const all = withWinType({ ...picks, ...base, 18: ctx.concealed ? 1 : 0 }, !!ctx.selfDrawn)
-    if (jokers > 0) {
-      all[25] = jokers
+    if (allJokers > 0) {
+      all[25] = allJokers
     }
     else {
       all[26] = 1
     }
-    if (ctx.noFlowers && !flowers.length && !body.some(isHonor)) {
+    if (ctx.noFlowers && !flowers.length && !real.some(isHonor)) {
       all[35] = 1
     }
-    candidates.push({ ...scoreCombos(all, { jokers, rule: ctx.rule }), picks: all, form, jokerAs })
+    if (patterns.length) {
+      const available = new Map<string, number>()
+      for (const t of [...real, ...jokerAs]) {
+        available.set(t, (available.get(t) ?? 0) + 1)
+      }
+      for (const pattern of patterns) {
+        const matches = pattern.honorPair
+          ? pattern.tiles.some(t => available.get(t) === 2)
+          : pattern.tiles.every((t, i) => (available.get(t) ?? 0) >= pattern.tiles.slice(0, i + 1).filter(x => x === t).length)
+        if (matches) {
+          all[pattern.id] = 1
+        }
+      }
+    }
+    candidates.push({ ...scoreCombos(all, { jokers: allJokers, rule: ctx.rule }), picks: all, form, jokerAs: sortTiles([...fixed, ...jokerAs]) })
   }
 
   const splits = decompose(counts, jokers, quads)
@@ -570,7 +598,7 @@ export function evaluateTiles(tiles: string[], ctx: HandContext = {}): HandResul
   if (!best) {
     return { ok: false, reason: 'Ubin ini belum membentuk tangan menang. Cek lagi ubinnya.' }
   }
-  return { ok: true, ...best, jokers, flowers: flowers.length }
+  return { ok: true, ...best, jokers: allJokers, flowers: flowers.length }
 }
 
 /** Ubin yang digantikan joker: isi lengkap tiap kelompok dikurangi ubin asli. Sisa 'jk' berarti joker berdiri sendiri (pasangan atau trio joker). */

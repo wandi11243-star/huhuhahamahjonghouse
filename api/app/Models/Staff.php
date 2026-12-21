@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
 /**
  * Tabel `staff`. Dibuat dari skema (lihat migration); waktu disimpan UTC.
  *
+ * @property int|null $role_id
  * @property string|null $username
  * @property string|null $password_hash
  * @property Carbon|null $locked_until
@@ -30,6 +31,7 @@ class Staff extends Authenticatable
         'name',
         'username',
         'role',
+        'role_id',
         'phone',
         'supervisor',
         'pin_hash',

@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { handExamples } from '~/utils/hand-examples'
 import { COMBO_INFO, HK_COMBO_INFO } from '~/utils/combo-info'
-import { HK_TABLES, HK_TABLE_NAMES, PAY_DEFAULTS, RULESETS, hkTable, type HkTable, type RuleDef } from '~/utils/mahjong'
+import { HK_TABLES, HK_TABLE_NAMES, PAY_DEFAULTS, RULESETS, hkTable, type HandPattern, type HkTable, type RuleDef } from '~/utils/mahjong'
 
 /**
  * Pemilik membuat aturan main sendiri dari template yang ada: daftar kombinasi, cara bayar, pengali,
@@ -29,6 +30,7 @@ interface Form {
   dealer_stays: RuleDef['dealerStays']
   values: Record<number, { v: number, vj?: number }>
   off: number[]
+  patterns: HandPattern[]
 }
 
 const TEMPLATES = ['orama108', 'hk18', 'hk18_biasa', 'hk18_full', 'tarkam_letra'] as const
@@ -68,6 +70,7 @@ let filling = false
 function fill(r: RuleDef, id: number | null, name: string): Form {
   const pay = r.pay === 'manual' ? 'orama' : r.pay
   return {
+    patterns: JSON.parse(JSON.stringify(r.patterns ?? [])),
     id, name, combos: r.combos, pay, table: r.table ?? 'half', points: [...hkTable(r)], start: r.start ?? 0,
     mult: { ...PAY_DEFAULTS[pay], ...r.mult },
     min_faan: r.minFaan, max_faan: r.maxFaan, hands: r.hands || 4,
@@ -147,6 +150,10 @@ async function save(): Promise<void> {
     return
   }
   err.value = ''
+  if (catalog.value.length && form.value.patterns.some(p => !p.name.trim() || !p.tiles.length || !Number.isInteger(p.v) || p.v < 1 || p.v > 500)) {
+    err.value = 'Isi nama, pilih ubin dan masukkan nilai 1 sampai 500 untuk tiap hand tambahan.'
+    return
+  }
   busy.value = true
   try {
     await post('/pos/rules', { ...form.value, id: form.value.id ?? undefined })
@@ -199,7 +206,7 @@ async function remove(r: RuleDef): Promise<void> {
     <div class="mb-4 rounded-xl border border-pos bg-white">
       <button
         type="button"
-        class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-semibold"
+        class="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2.5 text-left font-semibold"
         :aria-expanded="showGuide"
         @click="showGuide = !showGuide"
       >
@@ -211,12 +218,13 @@ async function remove(r: RuleDef): Promise<void> {
       </button>
       <ol
         v-if="showGuide"
-        class="list-decimal space-y-1.5 px-3 pb-3 pl-8 text-sm"
+        class="list-decimal space-y-2 pb-4 pl-9 pr-4 text-sm"
       >
         <li>Pilih <b>Mulai dari aturan</b> yang paling mirip, lalu tekan <b>Buat aturan baru</b>. Semua angkanya ikut tersalin sebagai contoh.</li>
         <li>Isi <b>Nama aturan</b>, misalnya "HK Rumah Huhuhaha".</li>
         <li>Ubah yang perlu saja: <b>tabel HK</b> atau <b>saldo awal</b>, <b>minimal dan maksimal</b> untuk menang, dan kapan <b>dealer</b> tetap.</li>
         <li>Tekan <b>Simpan aturan</b>. Aturan langsung bisa dipilih saat memulai meja.</li>
+        <li>Buka <b>Nilai tiap jenis hand</b>, lalu tekan <b>Tambah hand</b> untuk menyusun ubin atau <b>Pair Honor</b> untuk memilih pasangan angin dan naga. Isi nilainya dan simpan aturan.</li>
         <li>Atur <b>poin bunga</b> dan <b>nilai tiap jenis hand</b> di daftar bawah. Untuk HK, pilih <b>Tabel sendiri</b> supaya bisa mengisi poin tiap faan.</li>
         <li>Perlu lebih? Buka <b>Setelan lanjutan</b> untuk mengganti daftar kombinasi, cara bayar, pengali, kong, dan penalti.</li>
         <li>Aturan yang tidak dipakai lagi bisa <b>dihapus</b>. Game lama yang memakainya tetap tersimpan.</li>
@@ -232,7 +240,7 @@ async function remove(r: RuleDef): Promise<void> {
         :key="r.key"
         class="flex flex-wrap items-center justify-between gap-3 border-t border-pos py-3 first:border-0"
       >
-        <span class="min-w-0 flex-1">
+        <span class="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <b class="block">{{ r.name }}</b>
           <span class="block text-sm text-ink/70">{{ r.summary }}</span>
         </span>
@@ -536,6 +544,11 @@ async function remove(r: RuleDef): Promise<void> {
           <b>{{ sec.title }}</b>
           <span class="text-xs text-ink/70"> · {{ sec.items.filter(c => !form!.off.includes(c.id)).length }} dari {{ sec.items.length }} dihitung. {{ sec.note }}</span>
         </summary>
+        <HandPatternEditor
+          v-if="sec.key === 'hand'"
+          v-model="form.patterns"
+          :unit="unit"
+        />
         <ul class="divide-y divide-pos">
           <li
             v-for="c in sec.items"
@@ -543,10 +556,12 @@ async function remove(r: RuleDef): Promise<void> {
             class="flex flex-wrap items-center gap-2 px-3 py-2"
             :class="form.off.includes(c.id) ? 'opacity-50' : ''"
           >
-            <span class="min-w-0 flex-1 text-sm"><b>{{ c.name }}</b><span
+            <span class="min-w-0 basis-full break-words text-sm sm:flex-1"><b>{{ c.name }}</b><span
               v-if="c.per"
               class="text-ink/60"
-            > (per {{ typeof c.per === 'string' ? c.per : 'buah' }})</span></span>
+            > (per {{ typeof c.per === 'string' ? c.per : 'buah' }})</span>
+              <span class="block text-xs text-ink/65">{{ c.en }}</span>
+            </span>
             <label class="flex items-center gap-1 text-xs">
               <span>{{ c.vj !== undefined ? 'Tanpa joker' : 'Nilai' }}</span>
               <input
@@ -580,6 +595,12 @@ async function remove(r: RuleDef): Promise<void> {
               :on="!form.off.includes(c.id)"
               :label="`${c.name} dihitung`"
               @toggle="toggleCombo(c.id)"
+            />
+            <TileRow
+              v-if="handExamples[c.id]"
+              :groups="handExamples[c.id]"
+              :size="28"
+              class="w-full pb-1"
             />
           </li>
         </ul>

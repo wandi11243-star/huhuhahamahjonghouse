@@ -2,7 +2,7 @@
 import { jam, rupiah, tanggal, todayKey } from '~/utils/format'
 import type { ReceiptRow } from '~/components/PosReceipt.vue'
 
-definePageMeta({ layout: 'pos', middleware: 'staff', roles: ['owner', 'kasir'] })
+definePageMeta({ layout: 'pos', middleware: 'staff' })
 
 type Method = 'tunai' | 'qris' | 'transfer' | 'edc'
 interface Preview {
