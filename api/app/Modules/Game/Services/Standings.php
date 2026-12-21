@@ -259,8 +259,14 @@ class Standings
             'live' => $this->liveInfo(), 'history' => $games->all(),
             'form' => $games->take(5)->map(fn (object $g): string => (int) $g->wins > 0 ? 'M' : 'K')->all(),
             'win_rate' => (int) $life->hands > 0 ? (int) round($life->wins / $life->hands * 100) : 0,
-            'best_hands' => $top->map(fn (object $h): array => ['faan' => $h->faan, 'at' => $h->occurred_at,
-                'lines' => array_column((array) (json_decode((string) $h->detail, true)['lines'] ?? []), 'name')])->all(),
+            // Ubin tangan hanya ada bila hand dicatat lewat pilih ubin; lewat pilih kombinasi tiles = null.
+            'best_hands' => $top->map(function (object $h): array {
+                $detail = (array) json_decode((string) $h->detail, true);
+                $tiles = $detail['tiles'] ?? null;
+
+                return ['faan' => $h->faan, 'at' => $h->occurred_at, 'lines' => array_column((array) ($detail['lines'] ?? []), 'name'),
+                    'tiles' => is_array($tiles) && $tiles !== [] ? array_values(array_map('strval', $tiles)) : null];
+            })->all(),
             'play' => ['sessions' => (int) $play->n, 'total_min' => (int) round($play->total / 60), 'longest_min' => (int) round($play->longest / 60)],
             'week' => $mine($week), 'season' => $mine($seas), 'season_key' => $season['season'],
         ];

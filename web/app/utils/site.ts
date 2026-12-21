@@ -5,7 +5,8 @@
 export function adminHost(): string | null {
   const url = document.querySelector<HTMLMetaElement>('meta[name="hh-admin"]')?.content
   if (!url) {
-    return null
+    // Halaman lama dari cache aplikasi belum membawa meta. Alamat yang diawali "admin." tetap dianggap kasir.
+    return window.location.hostname.startsWith('admin.') ? window.location.host : null
   }
   try {
     return new URL(url).host

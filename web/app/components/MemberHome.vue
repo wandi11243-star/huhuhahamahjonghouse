@@ -4,24 +4,9 @@ import type { Card } from '~/components/PlayerCard.vue'
 /** Beranda member: kartu, meja yang sedang dimainkan, dan game terakhir. */
 interface Home extends Card { active_table: string | null, history: { id: number, table_name: string | null, hands: number, wins: number, started_at: string, points: number }[] }
 
-const { post } = useApi()
 const { memberLogout } = useSession()
 const { logo, name: venue } = useVenue()
-const toast = useToast()
-const { data: card, reload } = usePoll<Home>('/member/card', 15000)
-const picking = ref(false)
-const AVATARS = ['chun', 'hatsu', 'haku', 'east', 'south', 'west', 'north']
-
-async function setAvatar(a: string): Promise<void> {
-  try {
-    await post('/member/avatar', { avatar: a })
-    picking.value = false
-    await reload()
-  }
-  catch (e) {
-    toast.add({ title: (e as Error).message, color: 'error' })
-  }
-}
+const { data: card } = usePoll<Home>('/member/card', 15000)
 async function logout(): Promise<void> {
   await memberLogout()
   await navigateTo('/masuk')
@@ -31,7 +16,7 @@ async function logout(): Promise<void> {
 <template>
   <div class="pt-5">
     <template v-if="card">
-      <!-- Kartu member: warna tema, logo venue, ubin pemain, dan tombol besar ke meja. -->
+      <!-- Kartu member: warna tema, logo venue besar, dan tombol besar ke meja. -->
       <section
         class="bg-tema relative overflow-hidden rounded-3xl p-5 shadow-[0_10px_24px_rgb(var(--tema-rgb)/.30)]"
         aria-label="Kartu member"
@@ -40,23 +25,11 @@ async function logout(): Promise<void> {
           class="pointer-events-none absolute -right-6 -bottom-10 font-serif text-[10rem] leading-none font-bold text-white/8 select-none"
           aria-hidden="true"
         >東</span>
-        <div class="relative flex items-start justify-between gap-3">
-          <img
-            :src="logo"
-            alt=""
-            class="h-12 w-auto rounded-xl bg-white/95 p-1"
-          >
-          <button
-            aria-label="Ganti ubin"
-            class="active:translate-y-0.5"
-            @click="picking = !picking"
-          >
-            <TileAvatar
-              :id="card.avatar"
-              :size="64"
-            />
-          </button>
-        </div>
+        <img
+          :src="logo"
+          :alt="venue"
+          class="relative h-24 w-auto rounded-2xl bg-white/95 p-1.5"
+        >
         <p class="relative mt-3 truncate text-sm text-white/80">
           Member {{ venue }}
         </p>
@@ -76,28 +49,6 @@ async function logout(): Promise<void> {
           {{ card.active_table ? 'Meja kamu masih jalan.' : 'QR-nya ada di meja. Skor langsung tercatat.' }}
         </p>
       </section>
-
-      <div
-        v-if="picking"
-        class="mt-4 panel p-3"
-      >
-        <p class="mb-3 text-sm font-semibold">
-          Pilih ubin kamu
-        </p>
-        <div class="flex flex-wrap gap-3">
-          <button
-            v-for="a in AVATARS"
-            :key="a"
-            :aria-label="`Ubin ${a}`"
-            @click="setAvatar(a)"
-          >
-            <TileAvatar
-              :id="a"
-              :size="46"
-            />
-          </button>
-        </div>
-      </div>
 
       <PlayerCard
         :card="card"
