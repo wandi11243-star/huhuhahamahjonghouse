@@ -349,6 +349,8 @@ test('foto profil: unggah, tampil di profil dan TV, lalu dihapus kasir', async (
   await pos.getByRole('button', { name: /Panggung/ }).click()
   await expect(pos.getByRole('button', { name: /Panggung/ })).toHaveAttribute('aria-pressed', 'true')
   await shot(pos, 'kasir-tema-tv')
+  // Setelah PWA terpasang, /tv harus tetap papan TV dari server, bukan halaman 404 aplikasi.
+  await pos.evaluate(() => navigator.serviceWorker.ready)
   await pos.goto('/tv')
   await expect(pos.locator('.th-panggung')).toBeVisible()
   await pos.goto('/pos/member')
