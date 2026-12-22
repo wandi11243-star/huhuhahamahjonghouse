@@ -113,8 +113,18 @@ async function startTable(): Promise<void> {
 const callStaff = () => act(() => post('/play/call', { code, kind: 'staf' }))
 const cancelHand = (h: HandRow) => act(() => post(`/play/hand/${h.id}/cancel`))
 const draw = () => act(() => post('/play/hand', { code, kind: 'seri' }))
+// Konfirmasi digambar di halaman sendiri: window.confirm tidak muncul di banyak browser dalam aplikasi,
+// sehingga tombolnya terlihat tidak bisa ditekan.
+const confirmBox = ref<{ title: string, text: string, yes: string, done: (ok: boolean) => void } | null>(null)
+const ask = (title: string, text: string, yes: string): Promise<boolean> => new Promise((done) => {
+  confirmBox.value = { title, text, yes, done }
+})
+function answer(ok: boolean): void {
+  confirmBox.value?.done(ok)
+  confirmBox.value = null
+}
 async function leave(): Promise<void> {
-  if (window.confirm('Tinggalkan kursi ini? Skor kursi tetap ada dan kamu bisa duduk lagi.')) {
+  if (await ask('Tinggalkan kursi ini?', 'Skor kursi tetap ada dan kamu bisa duduk lagi.', 'Ya, tinggalkan')) {
     await act(() => post('/play/leave'))
   }
 }
@@ -122,12 +132,12 @@ async function leave(): Promise<void> {
 const canKick = computed(() => canRecord.value && !g.value?.event_id && !!g.value?.seats.some(s => s.you && s.dealer))
 async function kick(seat: number): Promise<void> {
   const name = g.value?.seats.find(s => s.seat === seat)?.name
-  if (window.confirm(`Keluarkan ${name} dari meja? Skor kursi tetap ada dan kursinya bisa diisi orang lain.`)) {
+  if (await ask(`Keluarkan ${name} dari meja?`, 'Skor kursi tetap ada dan kursinya bisa diisi orang lain.', 'Ya, keluarkan')) {
     await act(() => post('/play/kick', { code, seat }))
   }
 }
-async function end(ask = true): Promise<void> {
-  if ((!ask || window.confirm('Selesaikan game ini? Skor disimpan dan kursi dikosongkan.')) && await act(() => post('/play/end', { code }))) {
+async function end(confirmFirst = true): Promise<void> {
+  if ((!confirmFirst || await ask('Selesaikan game ini?', 'Skor disimpan dan kursi dikosongkan.', 'Ya, selesaikan')) && await act(() => post('/play/end', { code }))) {
     sheet.value = null
   }
 }
@@ -844,5 +854,30 @@ async function copyLink(): Promise<void> {
       @guest="saveGuest"
       @setup="saveSetup"
     />
+    <AppSheet
+      v-if="confirmBox"
+      :title="confirmBox.title"
+      :sub="confirmBox.text"
+      @close="answer(false)"
+    >
+      <template #footer>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            class="btn btn-soft"
+            @click="answer(false)"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            class="btn btn-main"
+            @click="answer(true)"
+          >
+            {{ confirmBox.yes }}
+          </button>
+        </div>
+      </template>
+    </AppSheet>
   </div>
 </template>

@@ -175,9 +175,6 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await p0.getByRole('button', { name: 'Pilih kombinasi' }).click()
     await p0.getByLabel('4 Trio', { exact: true }).check()
     await p0.getByLabel('Trio Naga Merah').check()
-    while (await p0.getByRole('button', { name: 'Lanjut' }).isVisible()) {
-      await p0.getByRole('button', { name: 'Lanjut' }).click()
-    }
     await expect(p0.getByText('Skor hand ini')).toBeVisible()
     await p0.getByRole('button', { name: /Simpan hand/ }).click()
     for (const p of players) {

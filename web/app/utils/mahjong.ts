@@ -970,21 +970,18 @@ export function tileFace(t: string): TileFace {
   return { top: t.charAt(1), suit: t.charAt(0), tone: t.charAt(0) === 'p' ? 'blue' : 'green' }
 }
 
-export interface HandQuestion { key: 'concealed' | 'noFlowers', yes: number, no: number }
+export interface HandQuestion { key: 'concealed', yes: number, no: number }
 
-/** Pertanyaan yang benar-benar mengubah skor: tangan tertutup atau tidak, ada bunga atau tidak. */
+/** Pertanyaan yang benar-benar mengubah skor: tangan tertutup atau tidak. Bunga dibaca dari ubin yang diketuk. */
 export function questionsFor(tiles: string[], ctx: HandContext): HandQuestion[] {
   const q: HandQuestion[] = []
   const ask = (key: HandQuestion['key']): void => {
-    const a = evaluateTiles(tiles, { ...ctx, [key]: true })
-    const b = evaluateTiles(tiles, { ...ctx, [key]: false })
+    const a = evaluateTiles(tiles, { noFlowers: true, ...ctx, [key]: true })
+    const b = evaluateTiles(tiles, { noFlowers: true, ...ctx, [key]: false })
     if (a.ok && b.ok && a.faan !== b.faan) {
       q.push({ key, yes: a.faan, no: b.faan })
     }
   }
   ask('concealed')
-  if (!tiles.some(isFlower)) {
-    ask('noFlowers')
-  }
   return q
 }

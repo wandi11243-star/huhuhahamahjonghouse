@@ -251,7 +251,6 @@ test('pemain pertama yang scan memulai meja sendiri', async ({ page }) => {
   const aksi = page.getByRole('navigation', { name: 'Aksi meja' })
   await expect(aksi.getByRole('button', { name: 'Lainnya' })).toHaveCount(0)
   await expect(aksi.getByRole('button', { name: 'Selesai main' })).toBeVisible()
-  page.on('dialog', d => void d.accept())
   await page.getByRole('button', { name: 'Isi tamu' }).first().click()
   await page.getByRole('dialog').getByRole('textbox').fill('Dodi')
   await page.getByRole('dialog').getByRole('button', { name: /Simpan|Tambah|Isi/ }).click()
@@ -259,8 +258,11 @@ test('pemain pertama yang scan memulai meja sendiri', async ({ page }) => {
   await noSideScroll(page)
   await shot(page, 'hp-meja-dealer')
   await page.getByRole('button', { name: 'Keluarkan Dodi dari meja' }).click()
+  await page.getByRole('button', { name: 'Ya, keluarkan' }).click()
   await expect(page.getByText('Dodi')).toHaveCount(0)
+  // Konfirmasinya di dalam halaman, jadi tetap jalan di browser yang tidak menampilkan window.confirm.
   await aksi.getByRole('button', { name: 'Tinggalkan kursi' }).click()
+  await page.getByRole('button', { name: 'Ya, tinggalkan' }).click()
   await expect(page.getByText('Kamu', { exact: true })).toHaveCount(0)
 })
 

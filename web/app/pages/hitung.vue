@@ -63,7 +63,7 @@ const answers = ref<Record<string, boolean>>({})
 
 const ctx = computed(() => ({ selfDrawn: selfDrawn.value, seatWind: seatWind.value, roundWind: 0 }))
 const result = computed(() => (tiles.value.length
-  ? evaluateTiles(tiles.value, { ...ctx.value, jokerAs: jokerAs.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers, rule: rule.value })
+  ? evaluateTiles(tiles.value, { ...ctx.value, jokerAs: jokerAs.value, concealed: !!answers.value.concealed, noFlowers: true, rule: rule.value })
   : null))
 const questions = computed(() => (result.value?.ok ? questionsFor(tiles.value, ctx.value) : []))
 const answered = computed(() => questions.value.every(q => answers.value[q.key] !== undefined))
@@ -99,7 +99,6 @@ watch(selfDrawn, (v) => {
 
 const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
   concealed: ['Ada pong, chi, atau kong yang sudah dibuka?', [['Belum, semua di tangan', true], ['Ada yang dibuka', false]]],
-  noFlowers: ['Pernah dapat bunga di hand ini?', [['Tidak pernah', true], ['Pernah', false]]],
 }
 
 function reset(): void {

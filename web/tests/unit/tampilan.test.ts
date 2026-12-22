@@ -24,12 +24,13 @@ describe('questionsFor', () => {
     const qs = questionsFor(hand, {})
     for (const q of qs) {
       expect(q.yes).not.toBe(q.no)
-      expect(q.yes).toBe(evaluateTiles(hand, { [q.key]: true }).faan)
-      expect(q.no).toBe(evaluateTiles(hand, { [q.key]: false }).faan)
+      expect(q.yes).toBe(evaluateTiles(hand, { noFlowers: true, [q.key]: true }).faan)
+      expect(q.no).toBe(evaluateTiles(hand, { noFlowers: true, [q.key]: false }).faan)
     }
   })
 
-  it('tidak menanyakan bunga kalau tangan sudah punya bunga', () => {
+  it('tidak pernah menanyakan bunga: dibaca dari ubin yang diketuk', () => {
+    expect(questionsFor(hand, {}).map(q => q.key)).not.toContain('noFlowers')
     const withFlower = [...hand.slice(0, 13), 'f1']
     expect(questionsFor(withFlower, {}).some(q => q.key === 'noFlowers')).toBe(false)
   })
