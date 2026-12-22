@@ -8,6 +8,7 @@ use App\Modules\Game\Services\RuleBook;
 use App\Modules\Venue\Services\SettingsService;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SettingsRequest extends FormRequest
 {
@@ -33,6 +34,8 @@ class SettingsRequest extends FormRequest
             'prize_2' => ['nullable', 'string', 'max:200'],
             'prize_3' => ['nullable', 'string', 'max:200'],
             'tv_seconds' => ['sometimes', 'required', 'integer', 'between:5,120'],
+            'tv_theme' => ['sometimes', 'required', Rule::in(SettingsService::TV_THEMES)],
+            'tv_rotate' => ['sometimes', 'required', 'in:0,1'],
             'pos_tabs' => ['sometimes', 'required', 'string', 'max:100', $this->posTabs(...)],
             'features_off' => ['sometimes', 'nullable', 'string', 'max:100', $this->features(...)],
             'rules_off' => ['sometimes', 'nullable', 'string', 'max:200', $this->rulesOff(...)],
@@ -45,7 +48,7 @@ class SettingsRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['tv_seconds.*' => 'Waktu ganti papan TV harus 5 sampai 120 detik.'];
+        return ['tv_seconds.*' => 'Waktu ganti papan TV harus 5 sampai 120 detik.', 'tv_theme.*' => 'Tema TV tidak dikenal.'];
     }
 
     /**

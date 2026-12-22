@@ -144,7 +144,7 @@ describe('HK New tables and Tarkam Letra balance', () => {
   })
 
   it('no longer offers the retired rules', () => {
-    expect(activeRules().map(r => r.key)).toEqual(['orama108', 'hk18', 'hk18_biasa', 'hk18_full', 'tarkam_letra'])
+    expect(activeRules().map(r => r.key)).toEqual(['orama108', 'hk18', 'hk18_biasa', 'hk18_full', 'tarkam_letra', 'chicken'])
   })
 })
 

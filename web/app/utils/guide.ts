@@ -63,7 +63,7 @@ export const GUIDE: GuideTopic[] = [
       'Untuk ganti orang, tekan tombol keluar di samping nama, di bawah menu.',
     ],
     notes: [
-      'Pemilik: semua menu. Kasir: meja, pembayaran, member, laporan. Staf lantai: meja, skor, dan antrian, tanpa menerima uang.',
+      'Pemilik: semua menu. Kasir: meja, pembayaran, member, laporan. Staf lantai: meja, skor, dan antrian, tanpa menerima uang. Pemilik bisa mengubah menu tiap peran di halaman Staf.',
       'Staf masuk lagi tiap 16 jam.',
       'Lupa password: pemilik menggantinya di Pengaturan & staf, bagian Staf.',
     ],

@@ -186,7 +186,7 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await p0.screenshot({ path: 'test-results/shots/meja-duduk.png', fullPage: true })
   })
 
-  await test.step('lembar skor: ronde diisi angka langsung, totalnya harus nol', async () => {
+  await test.step('lembar skor: ronde diisi angka langsung, tanpa harus seimbang', async () => {
     const p0 = players[0]!
     await p0.getByRole('tab', { name: 'Lembar skor' }).click()
     const save = p0.getByRole('button', { name: 'Simpan ronde' })
@@ -194,10 +194,7 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await inputs.nth(0).fill('60')
     await inputs.nth(1).fill('20')
     await inputs.nth(2).fill('20')
-    await expect(save).toBeDisabled()
-    await p0.getByRole('button', { name: 'Seimbangkan' }).click()
-    await expect(inputs.nth(3)).toHaveValue('20')
-    await expect(p0.getByText('Seimbang, siap disimpan.')).toBeVisible()
+    await expect(save).toBeEnabled()
     await save.click()
     await expect(p0.getByText('Ronde 3')).toBeVisible({ timeout: 15_000 })
     await p0.screenshot({ path: 'test-results/shots/lembar-skor.png', fullPage: true })

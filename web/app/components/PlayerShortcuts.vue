@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /** Pintasan ke halaman yang tidak punya tab sendiri di HP. */
 const LINKS = [
+  { to: '/belajar', title: 'Belajar mahjong', text: 'Dari nol sampai siap ikut turnamen', icon: 'i-lucide-graduation-cap' },
+  { to: '/kamus-ubin', title: 'Kamus Ubin', text: 'Arti dan cara membaca tiap ubin', icon: 'i-lucide-book-a' },
   { to: '/acara', title: 'Acara dan turnamen', text: 'Jadwal main bareng di venue', icon: 'i-lucide-calendar-days' },
   { to: '/hitung', title: 'Kalkulator dan aturan main', text: 'Hitung poin, baca aturan dan contoh ubinnya', icon: 'i-lucide-calculator' },
 ]

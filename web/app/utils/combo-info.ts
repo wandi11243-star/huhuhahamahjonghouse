@@ -1028,4 +1028,10 @@ export const RULE_INFO: RuleInfo[] = [
     short: 'Tarkam Letra · saldo 200',
     summary: 'Sistem saldo: tiap pemain mulai dengan 200 poin dan total meja selalu 800. Wasit mengisi poin tangan pemenang. Tarik sendiri: tiap pemain lain bayar 1× poin. Makan buangan: pembuang bayar 2×, dua lainnya 1×. Kong tertutup: tiap lawan bayar 2. Kong terbuka: tiap lawan bayar 1. Salah hu: pelaku -15, tiap lawan +5.',
   },
+  {
+    key: 'chicken',
+    name: 'Chicken Hand',
+    short: 'Chicken · poin tetap',
+    summary: 'Menang dengan bentuk apa saja, faan tidak dihitung. Menang sendiri: +6 dari tiap pemain lain. Makan buangan: pembuang -6, dua pemain lain -4.',
+  },
 ]

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Member\Http\Controllers;
 
+use App\Enums\Avatar;
 use App\Http\Controllers\Controller;
+use App\Models\Member;
 use App\Models\Staff;
 use App\Modules\Auth\Http\Requests\RegisterMemberRequest;
 use App\Modules\Member\Http\Requests\BuyHoursRequest;
@@ -16,6 +18,7 @@ use App\Modules\Member\Services\MemberRegistrar;
 use App\Modules\Member\Services\RewardService;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
+use App\Support\MemberPhoto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -59,6 +62,15 @@ class MemberController extends Controller
         $staff = $request->user('staff');
 
         return ApiResponse::ok($this->packs->buy($member, (int) $request->validated('pack_id'), (string) $request->validated('method'), $staff), status: 201);
+    }
+
+    /** Hapus foto profil member: avatarnya kembali ke ubin bawaan. */
+    public function removePhoto(int $member, MemberPhoto $photos, AuditLogger $audit): JsonResponse
+    {
+        $photos->change(Member::query()->findOrFail($member), Avatar::Chun->value);
+        $audit->record('hapus_foto_member', $member);
+
+        return ApiResponse::ok(['ok' => true]);
     }
 
     public function redeem(RedeemRequest $request, int $member): JsonResponse

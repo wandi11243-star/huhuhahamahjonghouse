@@ -31,19 +31,37 @@ class StaffAdmin
     }
 
     /**
-     * Peran buatan pemilik beserta izinnya dan jumlah staf yang memakainya.
+     * Peran buatan pemilik beserta izinnya dan jumlah staf yang memakainya, serta menu yang diubah di peran bawaan.
      *
-     * @return array{areas: array<string, string>, roles: list<array<string, mixed>>}
+     * @return array{areas: array<string, string>, roles: list<array<string, mixed>>, builtin: array<string, object>}
      */
     public function roles(): array
     {
         $used = DB::table('staff')->whereNotNull('role_id')->groupBy('role_id')->pluck(DB::raw('COUNT(*)'), 'role_id');
         $roles = DB::table('staff_roles')->orderBy('name')->get()->map(fn (object $r): array => [
             'id' => (int) $r->id, 'name' => $r->name, 'base' => $r->base,
-            'perms' => Access::clean((array) json_decode((string) $r->perms, true)), 'staff' => (int) ($used[$r->id] ?? 0),
+            'perms' => Access::clean((array) json_decode((string) $r->perms, true), (string) $r->base), 'staff' => (int) ($used[$r->id] ?? 0),
         ])->all();
 
-        return ['areas' => Access::AREAS, 'roles' => $roles];
+        return ['areas' => Access::AREAS, 'roles' => $roles, 'builtin' => ['kasir' => (object) Access::builtin('kasir'), 'floor' => (object) Access::builtin('floor')]];
+    }
+
+    /**
+     * Mengubah izin menu peran bawaan. Menu yang tidak disebut kembali mengikuti bawaan.
+     *
+     * @param  array<array-key, mixed>  $perms
+     */
+    public function saveBuiltin(string $role, array $perms, int $actingId): void
+    {
+        $changed = Access::changed($perms, $role);
+        DB::transaction(function () use ($role, $changed, $actingId): void {
+            if ($changed === []) {
+                DB::table('builtin_role_perms')->where('role', $role)->delete();
+            } else {
+                DB::table('builtin_role_perms')->updateOrInsert(['role' => $role], ['perms' => json_encode($changed), 'updated_at' => now()]);
+            }
+            $this->audit->record('ubah_peran', $role === 'floor' ? 'Staf lantai' : 'Kasir', $actingId);
+        });
     }
 
     /**
@@ -59,7 +77,7 @@ class StaffAdmin
             throw DomainFail::conflict('Nama itu dipakai peran bawaan. Pakai nama lain.');
         }
         $base = $x['base'] === 'floor' ? 'floor' : 'kasir';
-        $perms = json_encode(Access::clean($x['perms']));
+        $perms = json_encode(Access::clean($x['perms'], $base));
 
         return DB::transaction(function () use ($x, $name, $base, $perms, $actingId): int {
             if (DB::table('staff_roles')->where('name', $name)->where('id', '!=', (int) ($x['id'] ?? 0))->exists()) {

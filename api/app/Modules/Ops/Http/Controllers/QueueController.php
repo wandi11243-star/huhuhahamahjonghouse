@@ -10,8 +10,10 @@ use App\Modules\Ops\Http\Requests\QueueStatusRequest;
 use App\Modules\Ops\Services\PublicBoard;
 use App\Modules\Ops\Services\QueueService;
 use App\Support\ApiResponse;
+use App\Support\MemberPhoto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class QueueController extends Controller
 {
@@ -61,6 +63,15 @@ class QueueController extends Controller
         $query = $request->validate(['page' => ['sometimes', 'integer', 'between:1,1000000']]);
 
         return ApiResponse::ok($this->public->player($nickname, (int) ($query['page'] ?? 1)));
+    }
+
+    /** Foto profil member. Kodenya acak dan berganti tiap unggah, jadi boleh disimpan lama oleh browser. */
+    public function photo(string $code, MemberPhoto $photos): Response
+    {
+        $jpeg = $photos->read($code);
+        abort_if($jpeg === null, 404);
+
+        return response($jpeg, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=604800, immutable', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function tag(string $code): JsonResponse

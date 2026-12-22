@@ -66,7 +66,7 @@ const groups = computed<{ title: string, tone: string, cards: Card[] }[]>(() => 
       tone: 'bg-blue-dot text-white',
       cards: [
         topic('tamu', 'Yang boleh dilakukan tamu', 'Mulai meja dan pesan dari HP sendiri', 'i-lucide-smartphone', { now: `Mulai meja sendiri: ${Number(v.guest_start) === 1 ? 'boleh' : 'tidak'}` }),
-        topic('tv', 'Papan TV', 'Seberapa cepat tampilan TV berganti', 'i-lucide-tv', { now: `Berganti tiap ${v.tv_seconds ?? 15} detik` }),
+        topic('tv', 'Papan TV', 'Tema tampilan dan kecepatan berganti', 'i-lucide-tv', { now: `Berganti tiap ${v.tv_seconds ?? 15} detik` }),
         { to: '/pos/aturan', label: 'Aturan main', note: 'Aturan utama, aturan yang dipakai, dan aturan buatan sendiri', icon: 'i-lucide-dices', now: RULESETS[v.game_ruleset ?? '']?.name },
         topic('skor', 'Juara musim & pengecekan', 'Hadiah juara dan tanda kemenangan tidak wajar', 'i-lucide-trophy'),
         { to: '/pos/loyalty', label: 'Poin, hadiah & voucher', note: 'Bonus deposit, poin, dan tingkat member', icon: 'i-lucide-gift' },
@@ -529,6 +529,11 @@ async function downloadAll(): Promise<void> {
       </template>
 
       <template v-if="tab === 'tv'">
+        <PosTvThemes
+          :s="s"
+          class="lg:col-span-2"
+          @saved="reloadSettings"
+        />
         <PosSettingsForm
           title="Papan TV"
           icon="i-lucide-tv"

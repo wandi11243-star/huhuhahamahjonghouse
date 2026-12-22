@@ -237,6 +237,36 @@ class GameService
     }
 
     /**
+     * Dealer yang sedang bertugas mengeluarkan pemain atau tamu dari kursinya. Skor kursi itu tetap ada.
+     */
+    public function kick(string $code, int $memberId, int $seat): void
+    {
+        [, $live] = $this->seatedGame($code, $memberId);
+        DB::transaction(function () use ($live, $memberId, $seat): void {
+            $game = DB::table('games')->where('id', $live->id)->lockForUpdate()->first();
+            if ($game === null || $game->status !== 'main') {
+                throw DomainFail::conflict('Game ini sudah selesai.');
+            }
+            if ($game->event_id !== null) {
+                throw DomainFail::conflict('Ini meja acara. Minta staf untuk mengganti pemain.');
+            }
+            $hands = DB::table('hands')->where('game_id', $game->id)->orderBy('id')->get(['kind', 'status', 'winner', 'dealer']);
+            $dealer = $this->state->position($game, $hands)['dealer'];
+            $seats = DB::table('game_seats')->where('game_id', $game->id)->whereNull('left_at')->get()->keyBy('seat');
+            if ((int) ($seats->get($dealer)->member_id ?? 0) !== $memberId) {
+                throw DomainFail::forbidden('Hanya dealer yang bisa mengeluarkan pemain.');
+            }
+            if ($seat === $dealer) {
+                throw DomainFail::conflict('Untuk kursi sendiri, pakai Tinggalkan kursi.');
+            }
+            $target = $seats->get($seat) ?? throw DomainFail::conflict('Kursi itu sudah kosong.');
+            DB::table('game_seats')->where('id', $target->id)->update(['left_at' => now()]);
+            $name = $target->member_id !== null ? $this->nick((int) $target->member_id) : (string) $target->guest_name;
+            $this->log((int) $game->id, 'Dealer '.$this->nick($memberId)." mengeluarkan {$name} dari kursi ".($seat + 1), $memberId);
+        });
+    }
+
+    /**
      * Staf mengisi atau mengosongkan satu kursi.
      *
      * @return array<string, mixed>

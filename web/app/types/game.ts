@@ -41,6 +41,7 @@ export interface HandRow {
 export interface GameView {
   id: number
   status: string
+  event_id?: number | null
   ruleset: string
   rule: { key: string, name: string, short: string, min: number, faan: boolean, manual: boolean, def?: RuleDef }
   table: { name: string, code: string } | null

@@ -11,7 +11,7 @@ const { post } = useApi()
 const now = useNow(30000)
 const { data, reload } = usePoll<TablePage>(`/play/table/${encodeURIComponent(code)}`, 4000)
 const err = ref('')
-const sheet = ref<{ kind: 'hand' | 'kong' | 'penalty' | 'manual' | 'guest' | 'setup' | 'more', seat?: number } | null>(null)
+const sheet = ref<{ kind: 'hand' | 'kong' | 'penalty' | 'manual' | 'guest' | 'setup', seat?: number } | null>(null)
 const handRef = ref<{ fail: (m: string) => void } | null>(null)
 const smallRef = ref<{ fail: (e: unknown) => void } | null>(null)
 const open = ref<number | null>(null)
@@ -114,8 +114,16 @@ const callStaff = () => act(() => post('/play/call', { code, kind: 'staf' }))
 const cancelHand = (h: HandRow) => act(() => post(`/play/hand/${h.id}/cancel`))
 const draw = () => act(() => post('/play/hand', { code, kind: 'seri' }))
 async function leave(): Promise<void> {
-  if (await act(() => post('/play/leave'))) {
-    sheet.value = null
+  if (window.confirm('Tinggalkan kursi ini? Skor kursi tetap ada dan kamu bisa duduk lagi.')) {
+    await act(() => post('/play/leave'))
+  }
+}
+/** Dealer yang sedang bertugas bisa mengeluarkan pemain lain. Meja acara diatur staf. */
+const canKick = computed(() => canRecord.value && !g.value?.event_id && !!g.value?.seats.some(s => s.you && s.dealer))
+async function kick(seat: number): Promise<void> {
+  const name = g.value?.seats.find(s => s.seat === seat)?.name
+  if (window.confirm(`Keluarkan ${name} dari meja? Skor kursi tetap ada dan kursinya bisa diisi orang lain.`)) {
+    await act(() => post('/play/kick', { code, seat }))
   }
 }
 async function end(ask = true): Promise<void> {
@@ -377,7 +385,9 @@ async function copyLink(): Promise<void> {
                   :s="arranged.top"
                   :can-sit="!!data.me && !seated && data.running"
                   :can-guest="seated"
+                  :can-kick="canKick"
                   @sit="sit"
+                  @kick="kick"
                   @guest="seat => sheet = { kind: 'guest', seat }"
                 />
               </div>
@@ -387,7 +397,9 @@ async function copyLink(): Promise<void> {
                   :s="arranged.left"
                   :can-sit="!!data.me && !seated && data.running"
                   :can-guest="seated"
+                  :can-kick="canKick"
                   @sit="sit"
+                  @kick="kick"
                   @guest="seat => sheet = { kind: 'guest', seat }"
                 />
               </div>
@@ -425,7 +437,9 @@ async function copyLink(): Promise<void> {
                   :s="arranged.right"
                   :can-sit="!!data.me && !seated && data.running"
                   :can-guest="seated"
+                  :can-kick="canKick"
                   @sit="sit"
+                  @kick="kick"
                   @guest="seat => sheet = { kind: 'guest', seat }"
                 />
               </div>
@@ -435,7 +449,9 @@ async function copyLink(): Promise<void> {
                   :s="arranged.bottom"
                   :can-sit="!!data.me && !seated && data.running"
                   :can-guest="seated"
+                  :can-kick="canKick"
                   @sit="sit"
+                  @kick="kick"
                   @guest="seat => sheet = { kind: 'guest', seat }"
                 />
               </div>
@@ -486,13 +502,13 @@ async function copyLink(): Promise<void> {
 
         <nav
           v-if="data.running"
-          class="mt-4 grid grid-cols-2 gap-2.5"
+          class="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-2.5"
           aria-label="Aksi meja"
         >
           <NuxtLink
             v-if="!data.orders_held"
             :to="`/m/${code}/pesan`"
-            class="panel flex min-h-14 items-center justify-center gap-2 px-3 py-3 text-sm font-bold"
+            class="aksi-meja"
           >
             <UIcon
               name="i-lucide-utensils-crossed"
@@ -501,7 +517,7 @@ async function copyLink(): Promise<void> {
           </NuxtLink>
           <NuxtLink
             :to="`/m/${code}/pesan?tab=tagihan`"
-            class="panel flex min-h-14 items-center justify-center gap-2 px-3 py-3 text-sm font-bold"
+            class="aksi-meja"
           >
             <UIcon
               name="i-lucide-receipt-text"
@@ -509,7 +525,8 @@ async function copyLink(): Promise<void> {
             /> Tagihan
           </NuxtLink>
           <button
-            class="panel flex min-h-14 items-center justify-center gap-2 px-3 py-3 text-sm font-bold"
+            type="button"
+            class="aksi-meja"
             @click="callStaff"
           >
             <UIcon
@@ -517,15 +534,68 @@ async function copyLink(): Promise<void> {
               class="size-5"
             /> {{ staffCalled ? 'Dipanggil' : 'Panggil staf' }}
           </button>
-          <button
-            class="panel flex min-h-14 items-center justify-center gap-2 px-3 py-3 text-sm font-bold"
-            :class="{ 'col-span-2': data.orders_held }"
-            @click="sheet = { kind: 'more' }"
+          <NuxtLink
+            :to="`/hitung?tab=aturan&r=${g?.ruleset || ''}`"
+            class="aksi-meja"
           >
             <UIcon
-              name="i-lucide-more-horizontal"
+              name="i-lucide-book-open"
               class="size-5"
-            /> Lainnya
+            /> Aturan main
+          </NuxtLink>
+          <button
+            v-if="g && winCount > 0"
+            type="button"
+            class="aksi-meja"
+            @click="showSummary"
+          >
+            <UIcon
+              name="i-lucide-trophy"
+              class="size-5"
+            /> Hasil sementara
+          </button>
+          <button
+            v-if="canRecord && g && def.penalty > 0"
+            type="button"
+            class="aksi-meja"
+            @click="sheet = { kind: 'penalty' }"
+          >
+            <UIcon
+              name="i-lucide-triangle-alert"
+              class="size-5"
+            /> Catat penalti
+          </button>
+          <button
+            type="button"
+            class="aksi-meja"
+            @click="copyLink"
+          >
+            <UIcon
+              :name="copied ? 'i-lucide-check' : 'i-lucide-link'"
+              class="size-5"
+            /> {{ copied ? 'Tersalin' : 'Salin link' }}
+          </button>
+          <button
+            v-if="seated"
+            type="button"
+            class="aksi-meja aksi-merah"
+            @click="leave"
+          >
+            <UIcon
+              name="i-lucide-log-out"
+              class="size-5"
+            /> Tinggalkan kursi
+          </button>
+          <button
+            v-if="canRecord"
+            type="button"
+            class="aksi-meja aksi-merah"
+            @click="end()"
+          >
+            <UIcon
+              name="i-lucide-flag"
+              class="size-5"
+            /> Selesai main
           </button>
         </nav>
 
@@ -774,69 +844,5 @@ async function copyLink(): Promise<void> {
       @guest="saveGuest"
       @setup="saveSetup"
     />
-    <AppSheet
-      v-if="sheet?.kind === 'more'"
-      title="Lainnya"
-      @close="sheet = null"
-    >
-      <ul class="divide-y divide-pos">
-        <li>
-          <NuxtLink
-            :to="`/hitung?tab=aturan&r=${g?.ruleset || ''}`"
-            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
-          >
-            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-book-open" /></span><span class="flex-1">Aturan main</span>
-          </NuxtLink>
-        </li>
-        <li v-if="canRecord && g && def.penalty > 0">
-          <button
-            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
-            @click="sheet = { kind: 'penalty' }"
-          >
-            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-flag" /></span><span class="flex-1">Catat penalti</span>
-          </button>
-        </li>
-        <li v-if="canRecord && live.length === 0">
-          <button
-            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
-            @click="sheet = { kind: 'setup' }"
-          >
-            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-scan-line" /></span><span class="flex-1">Atur dealer pertama dan aturan</span>
-          </button>
-        </li>
-        <li>
-          <button
-            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
-            @click="copyLink"
-          >
-            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-link'" /></span><span class="flex-1">{{ copied ? 'Link meja tersalin' : 'Salin link meja ini' }}</span>
-          </button>
-        </li>
-        <li v-if="seated">
-          <button
-            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
-            @click="leave"
-          >
-            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-user-plus" /></span><span class="flex-1">Pindah atau tinggalkan kursi</span>
-          </button>
-        </li>
-        <li v-if="g && winCount > 0">
-          <button
-            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
-            @click="showSummary"
-          >
-            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-trophy" /></span><span class="flex-1">Lihat hasil sementara</span>
-          </button>
-        </li>
-        <li v-if="canRecord">
-          <button
-            class="flex w-full items-center gap-3 py-3.5 text-left font-semibold"
-            @click="end()"
-          >
-            <span class="grid size-10 place-items-center rounded-full bg-pos"><UIcon name="i-lucide-flag" /></span><span class="flex-1">Selesai main</span>
-          </button>
-        </li>
-      </ul>
-    </AppSheet>
   </div>
 </template>

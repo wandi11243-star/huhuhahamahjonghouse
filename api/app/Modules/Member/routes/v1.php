@@ -32,6 +32,9 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
             Route::post('points', [WalletController::class, 'points']);
             Route::post('voucher', [MemberController::class, 'voucher']);
         });
+
+        // Foto tidak pantas boleh dihapus siapa pun yang mengelola menu Member.
+        Route::post('photo/remove', [MemberController::class, 'removePhoto']);
     });
 
     Route::middleware('owner:loyalty')->group(function (): void {

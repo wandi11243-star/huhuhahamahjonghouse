@@ -13,11 +13,13 @@ use App\Models\Member;
 use App\Models\NfcTag;
 use App\Modules\Auth\Http\Requests\AvatarRequest;
 use App\Modules\Auth\Http\Requests\MemberLoginRequest;
+use App\Modules\Auth\Http\Requests\PhotoRequest;
 use App\Modules\Auth\Http\Requests\RegisterMemberRequest;
 use App\Modules\Auth\Http\Requests\TagLoginRequest;
 use App\Modules\Auth\Http\Resources\MemberResource;
 use App\Modules\Member\Services\MemberRegistrar;
 use App\Support\ApiResponse;
+use App\Support\MemberPhoto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -88,10 +90,20 @@ class MemberAuthController extends Controller
         return ApiResponse::ok(MemberResource::make($request->user('member'))->resolve());
     }
 
-    public function avatar(AvatarRequest $request): JsonResponse
+    public function avatar(AvatarRequest $request, MemberPhoto $photos): JsonResponse
     {
+        /** @var Member $member */
         $member = $request->user('member');
-        $member->update(['avatar' => $request->validated('avatar')]);
+        $photos->change($member, (string) $request->validated('avatar'));
+
+        return ApiResponse::ok(MemberResource::make($member)->resolve());
+    }
+
+    public function photo(PhotoRequest $request, MemberPhoto $photos): JsonResponse
+    {
+        /** @var Member $member */
+        $member = $request->user('member');
+        $photos->save($member, (string) $request->validated('photo'));
 
         return ApiResponse::ok(MemberResource::make($member)->resolve());
     }

@@ -13,7 +13,6 @@ const manual = ref(['', '', '', ''])
 const name = ref('')
 const dealer = ref(props.game?.first_dealer ?? 0)
 const rule = ref(props.game?.ruleset ?? 'orama108')
-const sum = computed(() => manual.value.reduce((a, x) => a + (Number(x) || 0), 0))
 const seatName = computed(() => props.game?.seats.find(s => s.seat === props.seat)?.name)
 /** Nilai kong dan penalti ikut aturan game (aturan buatan bisa mengubahnya). */
 const def = computed(() => ruleDef(props.game?.rule.def ?? props.game?.ruleset))
@@ -106,7 +105,7 @@ defineExpose({ fail })
   <AppSheet
     v-else-if="kind === 'manual' && game"
     title="Skor ronde"
-    sub="Isi skor tiap pemain. Totalnya harus nol."
+    sub="Isi skor tiap pemain. Pakai tanda minus untuk yang kalah."
     @close="emit('close')"
   >
     <p
@@ -124,23 +123,16 @@ defineExpose({ fail })
       ><span class="flex-1 font-semibold">{{ s.name }}</span>
         <UInput
           v-model="manual[i]"
-          inputmode="numeric"
           class="w-32 text-right"
           :aria-label="`Skor ${s.name}`"
         />
       </label>
     </div>
-    <p
-      class="mt-3 font-bold"
-      :class="sum ? 'text-red-dot' : 'text-jade'"
-    >
-      Total {{ sum }}
-    </p>
     <template #footer>
       <UButton
         block
         size="lg"
-        :disabled="sum !== 0 || manual.every(x => !x)"
+        :disabled="manual.every(x => !x)"
         @click="emit('hand', { kind: 'manual', scores: manual.map(x => Number(x) || 0) })"
       >
         Simpan ronde

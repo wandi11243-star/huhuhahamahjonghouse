@@ -30,7 +30,7 @@ class SettingsController extends Controller
         $request->validated();
         $input = $request->all();
         $staff = $request->user('staff');
-        if ($staff instanceof Staff && Access::level($staff, 'pengaturan') < Access::MANAGE) {
+        if ($staff instanceof Staff && Access::ownerLevel($staff, 'pengaturan') < Access::MANAGE) {
             if (array_diff(array_keys($input), self::RULE_KEYS) !== []) {
                 throw DomainFail::forbidden('Peran Anda hanya bisa mengubah aturan main.');
             }

@@ -63,6 +63,7 @@ it('keeps the list of public endpoints explicit, so a new open endpoint is a con
         'GET /api/v1/public/events/{x}',
         'GET /api/v1/public/home',
         'GET /api/v1/public/leaderboard',
+        'GET /api/v1/public/photo/1.jpg',
         'GET /api/v1/public/player/{x}',
         'GET /api/v1/public/queue',
         'GET /api/v1/public/rules',
@@ -243,4 +244,44 @@ it('returns staff to the built-in role when their role is deleted', function ():
     $this->postJson("/api/v1/pos/staff/roles/{$roleId}/delete")->assertOk();
     $row = DB::table('staff')->where('id', $joko->id)->first();
     expect($row->role_id)->toBeNull()->and($row->role)->toBe('floor');
+});
+
+it('lets the owner change menus of the built-in roles without opening anything else', function (): void {
+    $owner = financeStaff('owner', 'Pemilik');
+    $sari = financeStaff('kasir', 'Sari');
+    $joko = financeStaff('floor', 'Joko');
+
+    financeActAs($sari);
+    $this->postJson('/api/v1/pos/categories', ['categories' => []])->assertStatus(403);
+    $this->postJson('/api/v1/pos/staff/roles/builtin', ['role' => 'kasir', 'perms' => ['harga' => 2]])->assertStatus(403);
+
+    financeActAs($owner);
+    $this->postJson('/api/v1/pos/staff/roles/builtin', ['role' => 'owner', 'perms' => []])->assertStatus(422);
+    $this->postJson('/api/v1/pos/staff/roles/builtin', ['role' => 'kasir', 'perms' => ['harga' => 2, 'aturan' => 2, 'reservasi' => 0, 'asing' => 2]])->assertOk();
+    $this->postJson('/api/v1/pos/staff/roles/builtin', ['role' => 'floor', 'perms' => ['peringkat' => 1, 'laporan' => 2]])->assertOk();
+    expect($this->getJson('/api/v1/pos/staff/roles')->assertOk()->json('data.builtin'))
+        ->toEqual(['kasir' => ['reservasi' => 0, 'aturan' => 2, 'harga' => 2], 'floor' => ['peringkat' => 1]]);
+
+    financeActAs($sari);
+    $this->getJson('/api/v1/staff/status')->assertOk()->assertJsonPath('data.me.perms.harga', 2)->assertJsonPath('data.me.role_name', null);
+    expect($this->postJson('/api/v1/pos/categories', ['categories' => []])->status())->not->toBe(403);
+    $this->getJson('/api/v1/pos/reservations')->assertStatus(403);
+    // Menu yang tidak diubah tetap seperti bawaan: meja boleh, laporan pemilik dan pengaturan tidak.
+    $this->getJson('/api/v1/pos/tables')->assertOk();
+    $this->getJson('/api/v1/pos/finance/closes')->assertStatus(403);
+    $this->postJson('/api/v1/pos/settings', ['big_hand_faan' => 40])->assertOk();
+    $this->postJson('/api/v1/pos/settings', ['venue_name' => 'Lain'])->assertStatus(403);
+
+    financeActAs($joko);
+    $this->getJson('/api/v1/pos/ranks')->assertOk();
+    $this->postJson('/api/v1/pos/ranks/reset')->assertStatus(403);
+    $this->postJson('/api/v1/pos/categories', ['categories' => []])->assertStatus(403);
+
+    // Dikosongkan: kembali ke bawaan.
+    financeActAs($owner);
+    $this->postJson('/api/v1/pos/staff/roles/builtin', ['role' => 'kasir', 'perms' => []])->assertOk();
+    financeActAs($sari);
+    $this->getJson('/api/v1/staff/status')->assertJsonPath('data.me.perms', null);
+    $this->getJson('/api/v1/pos/reservations')->assertOk();
+    $this->postJson('/api/v1/pos/categories', ['categories' => []])->assertStatus(403);
 });

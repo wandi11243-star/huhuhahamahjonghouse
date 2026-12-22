@@ -7,6 +7,7 @@ namespace App\Modules\Admin\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Staff;
 use App\Modules\Admin\Http\Requests\BlockRequest;
+use App\Modules\Admin\Http\Requests\BuiltinRoleRequest;
 use App\Modules\Admin\Http\Requests\PinResetRequest;
 use App\Modules\Admin\Http\Requests\PricingRequest;
 use App\Modules\Admin\Http\Requests\StaffRequest;
@@ -63,6 +64,13 @@ class AdminController extends Controller
         $data = $request->validated();
 
         return ApiResponse::ok(['id' => $this->staff->saveRole($data, $this->me($request)->id)]);
+    }
+
+    public function builtinRoleSave(BuiltinRoleRequest $request): JsonResponse
+    {
+        $this->staff->saveBuiltin((string) $request->validated('role'), (array) $request->validated('perms'), $this->me($request)->id);
+
+        return ApiResponse::ok(['saved' => true]);
     }
 
     public function roleDelete(Request $request, int $role): JsonResponse

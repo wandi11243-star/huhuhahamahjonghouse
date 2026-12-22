@@ -6,7 +6,8 @@ interface Home extends Card { active_table: string | null }
 
 const { memberLogout } = useSession()
 const { logo, name: venue } = useVenue()
-const { data: card } = usePoll<Home>('/member/card', 15000)
+const editing = ref(false)
+const { data: card, reload } = usePoll<Home>('/member/card', 15000)
 async function logout(): Promise<void> {
   await memberLogout()
   await navigateTo('/masuk')
@@ -33,6 +34,20 @@ async function logout(): Promise<void> {
         <p class="relative mt-3 truncate text-sm text-white/80">
           Member {{ venue }}
         </p>
+        <button
+          type="button"
+          class="absolute top-5 right-5 flex flex-col items-center gap-2 text-xs font-bold text-white"
+          @click="editing = true"
+        >
+          <TileAvatar
+            :id="card.avatar"
+            :size="84"
+          />
+          <span class="flex items-center gap-1.5"><UIcon
+            name="i-lucide-camera"
+            class="size-4"
+          /> Ganti foto</span>
+        </button>
         <h1 class="relative font-display text-4xl leading-tight font-extrabold break-words">
           <NuxtLink :to="`/p/${encodeURIComponent(card.nickname)}`">
             {{ card.nickname }}
@@ -58,6 +73,12 @@ async function logout(): Promise<void> {
         class="mt-4"
       />
 
+      <PhotoEditor
+        v-if="editing"
+        :avatar="card.avatar"
+        @close="editing = false"
+        @saved="reload"
+      />
       <PlayerShortcuts class="mt-6" />
       <ThemePicker class="mt-6" />
       <button

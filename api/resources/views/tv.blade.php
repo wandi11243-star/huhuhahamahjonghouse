@@ -73,6 +73,69 @@ h1 { margin-top: .3rem; font-size: 4.6rem; line-height: 1.05; font-weight: 800; 
 .bar span.go { -webkit-animation-name: fill; animation-name: fill; -webkit-animation-timing-function: linear; animation-timing-function: linear; -webkit-animation-fill-mode: both; animation-fill-mode: both; }
 @-webkit-keyframes fill { from { width: 0; } to { width: 100%; } }
 @keyframes fill { from { width: 0; } to { width: 100%; } }
+.photo { display: inline-block; border-radius: 24%; background: #fffcf3; border: .18rem solid #fffcf3; }
+.leader .photo { border-width: .35rem; }
+
+/* Tema 2: panggung juara. Lampu sorot, podium, dan maskot. */
+.th-panggung { background: #8e1219; background-image: -webkit-radial-gradient(35% 15%, circle, #e8453c, #a81c20 40%, #4d0a10); background-image: radial-gradient(circle at 35% 15%, #e8453c, #a81c20 40%, #4d0a10); }
+.th-panggung.tone-1 { background: #0d6431; background-image: -webkit-radial-gradient(35% 15%, circle, #2fb364, #0f6b35 40%, #05341a); background-image: radial-gradient(circle at 35% 15%, #2fb364, #0f6b35 40%, #05341a); }
+.th-panggung.tone-2 { background: #1f3f8f; background-image: -webkit-radial-gradient(35% 15%, circle, #4f82e6, #1f4fa3 40%, #0d2250); background-image: radial-gradient(circle at 35% 15%, #4f82e6, #1f4fa3 40%, #0d2250); }
+.th-panggung.tone-3 { background: #a34a14; background-image: -webkit-radial-gradient(35% 15%, circle, #e08430, #a34a14 40%, #5a270a); background-image: radial-gradient(circle at 35% 15%, #e08430, #a34a14 40%, #5a270a); }
+.th-panggung main.row { margin: 1rem 0 1.4rem; }
+.stage { position: relative; overflow: hidden; }
+.stage h1 { font-size: 3.4rem; margin-top: 0; }
+.stage .kicker { font-size: 1.3rem; }
+.mascot { position: absolute; left: 0; bottom: 0; width: 12.5rem; height: auto; -webkit-animation: bounce 2.4s ease-in-out infinite; animation: bounce 2.4s ease-in-out infinite; }
+@-webkit-keyframes bounce { 0%, 100% { -webkit-transform: translateY(0); } 50% { -webkit-transform: translateY(-.7rem); } }
+@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.7rem); } }
+.podiums { position: absolute; left: 13rem; right: 0; bottom: 0; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: end; -webkit-align-items: flex-end; align-items: flex-end; }
+.pod { position: relative; width: 33.33%; padding: 0 .5rem; text-align: center; }
+.face { line-height: 1; }
+.pod .photo { border-width: .45rem; border-color: #ffd65a; border-radius: 50%; }
+.pod-2 .photo { border-color: #e4e8ee; }
+.pod-3 .photo { border-color: #e2a067; }
+.crown { display: block; width: 0; height: 0; margin: 0 auto .5rem; border-left: 1.8rem solid transparent; border-right: 1.8rem solid transparent; border-bottom: 1.4rem solid #ffd65a; }
+.podname { margin-top: .7rem; font-size: 1.8rem; line-height: 1.25; }
+.podscore { font-size: 2.3rem; line-height: 1.15; }
+.pod-1 .podname { font-size: 2.2rem; }
+.pod-1 .podscore { font-size: 3rem; }
+.block { margin-top: .6rem; border-radius: 1rem 1rem 0 0; font-size: 3.4rem; font-weight: 800; line-height: 1; padding-top: .7rem; color: #5b3a00; background: #ffd65a; height: 9rem; }
+.pod-2 .block { height: 6.4rem; background: #dfe4ea; color: #39424e; }
+.pod-3 .block { height: 4.8rem; background: #dd9b62; color: #4b2607; }
+.side { width: 36%; margin-left: 2rem; -webkit-box-pack: start; -webkit-justify-content: flex-start; justify-content: flex-start; }
+.side .detail { display: none; }
+.side .pname { font-size: 1.6rem; }
+.side .pscore { min-width: 0; font-size: 1.8rem; }
+.side li { max-height: 5.4rem; }
+.sidetitle { font-size: 1.5rem; padding: .3rem 1rem .8rem; }
+.stage-empty { -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+.stage-empty .empty { margin: auto; }
+.stage-empty .small, .th-neon .empty .small { color: inherit; opacity: .8; }
+
+/* Tema 3: malam neon. Gelap, garis menyala, batang skor. Warna menyala berganti tiap papan. */
+.th-neon { background: #07091a; background-image: none; color: #eaf6ff; }
+.th-neon .clock, .th-neon h1 { color: #4df3ff; text-shadow: 0 0 1.2rem rgba(77, 243, 255, .7); }
+.th-neon .kicker { color: #ff7fd0; opacity: 1; text-transform: uppercase; letter-spacing: .18em; font-size: 1.2rem; }
+.neonmain { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; margin: 1rem 0 1.4rem; }
+.neonmain h1 { margin: 0 0 .8rem; font-size: 3.6rem; }
+.neonmain .empty { margin: auto; }
+.neonlist { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; }
+.neonlist li { position: relative; max-height: 5rem; margin-bottom: .4rem; padding: 0 1.2rem; border-radius: .6rem; border: .12rem solid rgba(77, 243, 255, .35); background: rgba(255, 255, 255, .04); overflow: hidden; }
+.neonlist li > * { position: relative; margin-right: 1.2rem; }
+.neonlist li > *:last-child { margin-right: 0; }
+.neonlist li > .glow { position: absolute; left: 0; top: 0; bottom: 0; margin: 0; background: rgba(77, 243, 255, .2); border-right: .25rem solid #4df3ff; }
+.neonlist li.top { border-color: #ff5fc4; box-shadow: 0 0 1.4rem rgba(255, 95, 196, .55); }
+.neonlist li.top > .glow { background: rgba(255, 95, 196, .28); border-right-color: #ff5fc4; }
+.th-neon .rank, .th-neon .rank.podium { color: #ffe45c; }
+.th-neon .detail { color: rgba(234, 246, 255, .75); }
+.th-neon .pscore { color: #ffffff; min-width: 8rem; }
+.th-neon .play { background: #ffe45c; color: #07091a; }
+.th-neon .photo { border-color: #4df3ff; }
+.th-neon .news { background: transparent; border: .12rem solid rgba(255, 95, 196, .6); }
+.th-neon .bar span { background: #4df3ff; }
+.th-neon.tone-1 .clock, .th-neon.tone-1 h1 { color: #7dff8a; text-shadow: 0 0 1.2rem rgba(125, 255, 138, .7); }
+.th-neon.tone-2 .clock, .th-neon.tone-2 h1 { color: #ffb14a; text-shadow: 0 0 1.2rem rgba(255, 177, 74, .7); }
+.th-neon.tone-3 .clock, .th-neon.tone-3 h1 { color: #c99bff; text-shadow: 0 0 1.2rem rgba(201, 155, 255, .7); }
 .wait { margin: auto; font-size: 2rem; text-align: center; }
 </style>
 @endverbatim

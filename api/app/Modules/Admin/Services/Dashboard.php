@@ -42,8 +42,7 @@ class Dashboard
             'hari' => [$d0, $d0],
             default => $this->month($period, $d0),
         };
-        $perms = Access::perms($staff);
-        $canSeeSales = $perms === null || ($staff->role === 'kasir' && $perms['laporan'] >= Access::VIEW);
+        $canSeeSales = Access::level($staff, 'laporan') >= Access::VIEW && ($staff->role_id === null || $staff->role === 'kasir');
         $sales = $canSeeSales && ($staff->role === 'owner' || ($from === $d0 && $to === $d0)) ? $this->sales->make($from, $to) : null;
         $weekAgo = $canSeeSales && $period === 'hari' ? $this->sales->make(BusinessDay::addDays($d0, -7), BusinessDay::addDays($d0, -7), false)['totals'] : null;
         [$rs] = BusinessDay::range($from, $cutoff);

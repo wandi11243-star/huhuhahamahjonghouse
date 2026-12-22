@@ -98,7 +98,7 @@ function memberLogin(Member $m): void
 }
 
 /**
- * Aturan buatan dengan cara bayar Chicken Hand (Chicken bawaan sudah tidak bisa dipilih untuk game baru). Mengembalikan kuncinya.
+ * Aturan buatan dengan cara bayar Chicken Hand (angka tetap, terlepas dari aturan bawaan). Mengembalikan kuncinya.
  */
 function chickenRule(): string
 {

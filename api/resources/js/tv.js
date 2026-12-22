@@ -95,7 +95,16 @@ window.onerror = function (msg, src, line) {
     e.alt = '';
     return e;
   }
+  /* Foto profil member. Kalau gagal dimuat, diganti ubin supaya tidak ada kotak kosong di TV. */
+  function photo(id, size) {
+    var p = img('/api/v1/public/photo/' + id + '.jpg', 'photo fix');
+    p.style.width = size + 'px';
+    p.style.height = size + 'px';
+    p.onerror = function () { p.onerror = null; if (p.parentNode) { p.parentNode.replaceChild(avatar('chun', size), p); } };
+    return p;
+  }
   function avatar(id, size) {
+    if (/^f-[a-z0-9]{14}$/.test(String(id))) { return photo(id, size); }
     var t = TILES[id] || TILES.chun;
     var a = el('span', 'avatar fix', id === 'haku' ? null : t[0]);
     a.setAttribute('aria-hidden', 'true');
@@ -140,13 +149,89 @@ window.onerror = function (msg, src, line) {
     return out;
   }
 
+  function empty(src) {
+    return add(el('div', 'empty'), img(src), el('p', 'big bold', 'Papan masih kosong'), el('p', 'small', 'Pemenang pertama langsung jadi peringkat 1.'));
+  }
+  function rowOf(slide, r, i, size) {
+    var li = el('li', 'row grow' + (r.rank === 1 ? ' top' : i % 2 ? ' alt' : ''));
+    return add(li, el('b', 'rank fix disp' + (r.rank <= 3 ? ' podium' : ''), r.rank), avatar(r.avatar, Math.round(unit * size)), el('span', 'pname grow cut', r.nickname),
+      r.playing ? el('span', 'play fix', 'Main') : null, el('span', 'detail fix', detail(r)), el('b', 'pscore fix disp', score(slide, r)));
+  }
+  function heading(slide) {
+    return add(el('div', 'heading fix'), el('p', 'kicker', 'Peringkat ' + String(slide.label).toLowerCase()), el('h1', null, slide.title));
+  }
+
+  /* Tema 1, klasik: juara di kiri, papan putih di kanan. */
+  function klasik(slide) {
+    var leader = slide.rows[0];
+    var left = add(el('div', 'left fix'), el('p', 'kicker', 'Peringkat ' + String(slide.label).toLowerCase()), el('h1', null, slide.title));
+    if (leader) {
+      add(left, add(el('div', 'leader row'), avatar(leader.avatar, Math.round(unit * 8)), add(el('div', 'info grow'),
+        trophyLine(), el('p', 'name bold cut', leader.nickname), el('p', 'score bold gold disp', score(slide, leader)))));
+    }
+    var board = el('section', 'board grow');
+    board.setAttribute('aria-label', slide.title);
+    if (!slide.rows.length) {
+      add(board, empty(venue.logo));
+    } else {
+      var ol = el('ol');
+      for (var i = 0; i < slide.rows.length; i++) { add(ol, rowOf(slide, slide.rows[i], i, 2.1)); }
+      add(board, ol);
+    }
+    return add(el('main', 'row grow'), left, board);
+  }
+
+  /* Tema 2, panggung juara: podium 2-1-3 dengan foto besar dan maskot, sisanya di papan kanan. */
+  function panggung(slide) {
+    if (!slide.rows.length) { return add(el('main', 'row grow stage-empty'), empty('/maskot.svg')); }
+    var stage = el('div', 'stage grow');
+    var podium = el('div', 'podiums');
+    var order = [1, 0, 2];
+    for (var i = 0; i < order.length; i++) {
+      var place = order[i];
+      var r = slide.rows[place];
+      var col = el('div', 'pod pod-' + (place + 1));
+      if (r) {
+        add(col, place === 0 ? el('span', 'crown') : null, add(el('div', 'face'), avatar(r.avatar, Math.round(unit * (place === 0 ? 10.5 : 8)))),
+          el('p', 'podname bold cut', r.nickname), el('p', 'podscore bold disp', score(slide, r)));
+      }
+      add(podium, add(col, el('div', 'block disp', r ? r.rank : place + 1)));
+    }
+    add(stage, heading(slide), img('/maskot.svg', 'mascot'), podium);
+    var main = add(el('main', 'row grow'), stage);
+    if (slide.rows.length > 3) {
+      var ol = el('ol');
+      for (var k = 3; k < slide.rows.length; k++) { add(ol, rowOf(slide, slide.rows[k], k, 2.6)); }
+      add(main, add(el('section', 'board side fix'), el('p', 'sidetitle bold', 'Pengejar'), ol));
+    }
+    return main;
+  }
+
+  /* Tema 3, malam neon: papan skor gelap selebar layar, panjang batang mengikuti skor. */
+  function neon(slide) {
+    var main = add(el('main', 'neonmain grow'), heading(slide));
+    if (!slide.rows.length) { return add(main, empty('/maskot.svg')); }
+    var most = 1;
+    var i;
+    for (i = 0; i < slide.rows.length; i++) { most = Math.max(most, Number(slide.rows[i].points) || 0); }
+    var ol = el('ol', 'neonlist grow');
+    for (i = 0; i < slide.rows.length; i++) {
+      var li = rowOf(slide, slide.rows[i], i, slide.rows.length > 7 ? 2.2 : 2.8);
+      var glow = el('span', 'glow');
+      glow.style.width = Math.max(2, Math.round(100 * Math.max(0, Number(slide.rows[i].points) || 0) / most)) + '%';
+      li.insertBefore(glow, li.firstChild);
+      add(ol, li);
+    }
+    return add(main, ol);
+  }
+
   function render() {
     var list = slides();
     if (!data || !list.length) { return; }
     var at = step % list.length;
     var slide = list[at];
-    var leader = slide.rows[0];
-    root.className = 'tv tone-' + (at % 4);
+    var theme = data.theme === 'panggung' || data.theme === 'neon' ? data.theme : 'klasik';
+    root.className = 'tv th-' + theme + ' tone-' + (at % 4);
     root.innerHTML = '';
 
     var clockEl = el('p', 'clock bold disp', clock(Date.now()) + ' ');
@@ -154,28 +239,7 @@ window.onerror = function (msg, src, line) {
     add(clockEl, el('small', null, 'WIB'));
     add(root, add(el('header', 'row fix'), add(el('div', 'row'), img(venue.logo), el('p', 'venue bold', venue.name)), clockEl));
 
-    var left = add(el('div', 'left fix'), el('p', 'kicker', 'Peringkat ' + String(slide.label).toLowerCase()), el('h1', null, slide.title));
-    if (leader) {
-      add(left, add(el('div', 'leader row'), avatar(leader.avatar, Math.round(unit * 8)), add(el('div', 'info grow'),
-        trophyLine(), el('p', 'name bold cut', leader.nickname), el('p', 'score bold gold disp', score(slide, leader)))));
-    }
-
-    var board = el('section', 'board grow');
-    board.setAttribute('aria-label', slide.title);
-    if (!slide.rows.length) {
-      add(board, add(el('div', 'empty'), img(venue.logo), el('p', 'big bold', 'Papan masih kosong'), el('p', 'small', 'Pemenang pertama langsung jadi peringkat 1.')));
-    } else {
-      var ol = el('ol');
-      for (var i = 0; i < slide.rows.length; i++) {
-        var r = slide.rows[i];
-        var li = el('li', 'row grow' + (r.rank === 1 ? ' top' : i % 2 ? ' alt' : ''));
-        add(li, el('b', 'rank fix disp' + (r.rank <= 3 ? ' podium' : ''), r.rank), avatar(r.avatar, Math.round(unit * 2.1)), el('span', 'pname grow cut', r.nickname),
-          r.playing ? el('span', 'play fix', 'Main') : null, el('span', 'detail fix', detail(r)), el('b', 'pscore fix disp', score(slide, r)));
-        add(ol, li);
-      }
-      add(board, ol);
-    }
-    add(root, add(el('main', 'row grow'), left, board));
+    add(root, theme === 'panggung' ? panggung(slide) : theme === 'neon' ? neon(slide) : klasik(slide));
 
     var lines = news();
     var foot = el('div', 'foot row');
@@ -203,7 +267,7 @@ window.onerror = function (msg, src, line) {
     get('/public/tv', function (d, status) {
       if (d) {
         failures = 0;
-        var first = !data;
+        var first = !data || data.theme !== d.theme;
         data = d;
         var s = d.slide_seconds || 15;
         if (s !== seconds) { seconds = s; run(); }
