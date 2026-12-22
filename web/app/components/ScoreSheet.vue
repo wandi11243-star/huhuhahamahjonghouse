@@ -39,12 +39,20 @@ defineExpose({ reset })
 <template>
   <div>
     <div class="overflow-x-auto rounded-2xl border-2 border-ink/80 bg-white text-ink">
-      <table class="num w-full min-w-[340px] border-collapse text-center text-sm [&_td]:px-1.5 [&_th]:px-1.5 sm:[&_td]:px-2 sm:[&_th]:px-2">
+      <table class="num w-full min-w-[340px] table-fixed border-collapse text-center text-[13px] sm:text-sm [&_td]:px-0.5 [&_th]:px-1 sm:[&_td]:px-2 sm:[&_th]:px-2">
+        <!-- Lebar kolom dibagi rata supaya nama atau angka panjang tidak membuat kolom lain terjepit. -->
+        <colgroup>
+          <col class="w-16 sm:w-20">
+          <col
+            v-for="n in seats.length * 2"
+            :key="n"
+          >
+        </colgroup>
         <thead>
           <tr class="bg-[#f2f4f3]">
             <th
               rowspan="2"
-              class="w-10 border-r-2 border-b-2 border-ink/80 text-xs"
+              class="border-r-2 border-b-2 border-ink/80 text-xs"
             >
               Ronde
             </th>
@@ -54,7 +62,7 @@ defineExpose({ reset })
               colspan="2"
               class="border-r-2 border-b border-ink/80 py-2 last:border-r-0"
             >
-              <span class="block truncate font-bold">{{ s.name }}</span>
+              <span class="line-clamp-2 leading-tight font-bold break-words">{{ s.name }}</span>
             </th>
           </tr>
           <tr class="bg-[#f2f4f3]">
