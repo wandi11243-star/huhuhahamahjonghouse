@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { jam, rupiah, tanggal } from '~/utils/format'
-import { AREAS, DEFAULT_PERMS, LEVEL_LABEL } from '~/utils/access'
+import { AREAS, builtinChoices, DEFAULT_PERMS, LEVEL_LABEL, levelOf, MONEY_AREAS, PARTIAL_AREAS } from '~/utils/access'
 import type { Perms } from '~/utils/access'
 import { ROLE_LABEL } from '~/utils/nav'
 import type { StaffRole } from '~/types/api'
@@ -25,6 +25,32 @@ const msg = ref('')
 const list = ref<StaffRow[]>([])
 const roles = ref<RoleRow[]>([])
 const roleEdit = ref<RoleEdit | null>(null)
+/** Peran bawaan: hanya menu yang diubah pemilik yang tersimpan. */
+type Builtin = 'kasir' | 'floor'
+const builtin = ref<Record<Builtin, Perms>>({ kasir: {}, floor: {} })
+const builtinEdit = ref<{ role: Builtin, perms: Perms } | null>(null)
+const builtinPerms = (role: Builtin): Perms => Object.fromEntries(AREAS.map(([k]) => [k, levelOf(role, builtin.value[role], k)]))
+/** Menu yang bisa diatur untuk peran bawaan yang sedang dibuka, beserta pilihannya. */
+const builtinRows = computed(() => {
+  const role = builtinEdit.value?.role
+  return role
+    ? AREAS.map(([key, label, note]) => ({ key, label, note, choices: builtinChoices(role, key) })).filter(r => r.choices.length)
+    : []
+})
+const builtinValue = (area: string): number | null => builtinEdit.value?.perms[area] ?? null
+function setBuiltin(area: string, value: number | null): void {
+  if (builtinEdit.value) {
+    const rest = Object.fromEntries(Object.entries(builtinEdit.value.perms).filter(([k]) => k !== area))
+    builtinEdit.value.perms = value === null ? rest : { ...rest, [area]: value }
+  }
+}
+async function saveBuiltin(): Promise<void> {
+  const b = builtinEdit.value
+  if (b && await act(() => post('/pos/staff/roles/builtin', b), 'Hak akses disimpan')) {
+    builtinEdit.value = null
+    await load()
+  }
+}
 const roleName = (s: StaffRow): string => roles.value.find(r => r.id === s.role_id)?.name ?? ROLE_LABEL[s.role]
 /** Ringkas: menu yang bisa dikelola dan yang hanya dilihat. */
 function permSummary(perms: Perms): string {
@@ -85,7 +111,9 @@ async function act(fn: () => Promise<unknown>, ok = ''): Promise<boolean> {
 async function load(): Promise<void> {
   await act(async () => {
     list.value = await get<StaffRow[]>('/pos/staff')
-    roles.value = (await get<{ roles: RoleRow[] }>('/pos/staff/roles')).roles
+    const r = await get<{ roles: RoleRow[], builtin: Record<Builtin, Perms> }>('/pos/staff/roles')
+    roles.value = r.roles
+    builtin.value = r.builtin
     shifts.value = await get<ShiftRow[]>('/pos/shifts')
   })
   loaded.value = true
@@ -220,12 +248,33 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
           </button>
         </template>
         <p class="text-sm text-ink/70">
-          Buat peran sendiri, lalu atur tiap menu: tidak bisa, lihat saja, atau kelola. Pilih perannya di akun staf.
+          Tekan satu peran untuk mengatur menu yang bisa dibuka. Butuh peran lain? Buat sendiri, lalu pilih di akun staf.
         </p>
         <ul class="mt-3 space-y-2">
           <li class="rounded-xl bg-pos px-3 py-2.5 text-sm">
-            <b>Pemilik, Kasir, Staf lantai</b> <KitPill>bawaan</KitPill>
-            <span class="mt-0.5 block text-xs text-ink/60">Tidak bisa diubah. Kasir dan staf lantai tidak bisa membuka harga, pengaturan, dan peringkat.</span>
+            <b>Pemilik</b> <KitPill>bawaan</KitPill>
+            <span class="mt-0.5 block text-xs text-ink/60">Selalu bisa membuka semua menu.</span>
+          </li>
+          <li
+            v-for="b in (['kasir', 'floor'] as const)"
+            :key="b"
+          >
+            <button
+              type="button"
+              class="w-full rounded-xl border-2 border-line px-3 py-2.5 text-left text-sm hover:border-felt"
+              @click="builtinEdit = { role: b, perms: { ...builtin[b] } }"
+            >
+              <span class="flex flex-wrap items-center gap-2">
+                <b>{{ ROLE_LABEL[b] }}</b>
+                <KitPill>bawaan</KitPill>
+                <KitPill :tone="b === 'kasir' ? 'gold' : undefined">{{ b === 'kasir' ? 'boleh pegang uang' : 'tanpa uang' }}</KitPill>
+                <span
+                  v-if="Object.keys(builtin[b]).length"
+                  class="text-xs text-ink/60"
+                >{{ Object.keys(builtin[b]).length }} menu diubah</span>
+              </span>
+              <span class="mt-1 block text-xs text-ink/70">{{ permSummary(builtinPerms(b)) }}</span>
+            </button>
           </li>
           <li
             v-for="r in roles"
@@ -404,6 +453,73 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
     </KitModal>
 
     <KitModal
+      v-if="builtinEdit"
+      :title="`Hak akses ${ROLE_LABEL[builtinEdit.role]}`"
+      @close="builtinEdit = null"
+    >
+      <KitErr :msg="err" />
+      <div class="space-y-4">
+        <p class="text-sm text-ink/70">
+          Berlaku untuk semua staf dengan peran {{ ROLE_LABEL[builtinEdit.role] }}. Menu yang tidak bisa dibuka hilang dari menu samping mereka.
+        </p>
+        <ul class="divide-y divide-pos rounded-xl border-2 border-pos">
+          <li
+            v-for="r in builtinRows"
+            :key="r.key"
+            class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5"
+          >
+            <span class="min-w-40 flex-1">
+              <b class="block text-sm">{{ r.label }}</b>
+              <span class="text-xs text-ink/60">{{ r.choices.length > 3 ? PARTIAL_AREAS[r.key] : r.note }}</span>
+            </span>
+            <span
+              class="grid gap-1 bg-pos p-1"
+              :class="r.choices.length > 3 ? 'grid-cols-2 rounded-3xl' : 'grid-cols-3 rounded-full'"
+              role="radiogroup"
+              :aria-label="`Akses ${r.label}`"
+            >
+              <button
+                v-for="[value, label] in r.choices"
+                :key="label"
+                type="button"
+                role="radio"
+                :aria-checked="builtinValue(r.key) === value"
+                class="min-h-9 rounded-full px-3 text-xs font-bold whitespace-nowrap"
+                :class="builtinValue(r.key) !== value ? 'text-ink/70' : label === 'Tidak bisa' ? 'bg-ink text-white' : label === 'Lihat saja' ? 'bg-blue-dot text-white' : 'bg-felt text-tile'"
+                @click="setBuiltin(r.key, value)"
+              >
+                {{ label }}
+              </button>
+            </span>
+          </li>
+        </ul>
+        <p
+          v-if="builtinEdit.role === 'floor'"
+          class="text-xs text-ink/60"
+        >
+          Tutup kasir dan Laporan tidak ada di sini karena staf lantai tidak memegang uang. Untuk itu pakai peran Kasir, atau buat peran yang boleh pegang uang.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="btn btn-main flex-1"
+            @click="saveBuiltin"
+          >
+            Simpan hak akses
+          </button>
+          <button
+            v-if="Object.keys(builtinEdit.perms).length"
+            type="button"
+            class="btn btn-soft"
+            @click="builtinEdit.perms = {}"
+          >
+            Kembalikan bawaan
+          </button>
+        </div>
+      </div>
+    </KitModal>
+
+    <KitModal
       v-if="roleEdit"
       :title="roleEdit.id ? `Ubah peran ${roleEdit.name}` : 'Peran baru'"
       @close="roleEdit = null"
@@ -441,7 +557,7 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
           </p>
           <ul class="divide-y divide-pos rounded-xl border-2 border-pos">
             <li
-              v-for="[k, l, n] in AREAS"
+              v-for="[k, l, n] in AREAS.filter(([key]) => roleEdit?.base !== 'floor' || !MONEY_AREAS.includes(key))"
               :key="k"
               class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5"
             >

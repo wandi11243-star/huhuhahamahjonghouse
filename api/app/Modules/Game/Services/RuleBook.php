@@ -26,10 +26,10 @@ final class RuleBook
     public const TABLE_NAMES = ['half' => '½ pedas', 'full' => 'full pedas', 'plain' => 'biasa', 'custom' => 'buatan sendiri'];
 
     /**
-     * Aturan bawaan yang sudah tidak bisa dipilih untuk game baru (permintaan pemilik, Desember 2026).
+     * Aturan bawaan yang sudah tidak bisa dipilih untuk game baru (permintaan pemilik, Desember 2026). Chicken Hand diaktifkan lagi atas permintaan pemilik.
      * Tetap bisa dibaca supaya game lama tetap tampil dengan skor yang benar.
      */
-    public const RETIRED = ['orama108_pemula', 'chicken', 'manual'];
+    public const RETIRED = ['orama108_pemula', 'manual'];
 
     /**
      * @var array<string, array{name: string, short: string, summary: string}>
@@ -65,7 +65,7 @@ final class RuleBook
         ],
         'manual' => [
             'name' => 'Skor bebas', 'short' => 'Skor diisi tiap pemain',
-            'summary' => 'Tiap ronde semua pemain mengisi skornya sendiri dan totalnya harus nol. Untuk aturan rumah yang tidak ada di daftar.',
+            'summary' => 'Tiap ronde semua pemain mengisi skornya sendiri, angkanya bebas. Untuk aturan rumah yang tidak ada di daftar.',
         ],
     ];
 

@@ -21,6 +21,7 @@ Route::prefix('public')->group(function (): void {
     Route::get('venue', [QueueController::class, 'venue']);
     Route::get('tv', [QueueController::class, 'tv']);
     Route::get('player/{nickname}', [QueueController::class, 'player']);
+    Route::get('photo/{code}.jpg', [QueueController::class, 'photo'])->where('code', 'f-[a-z0-9]{14}');
     Route::get('tag/{code}', [QueueController::class, 'tag']);
 });
 

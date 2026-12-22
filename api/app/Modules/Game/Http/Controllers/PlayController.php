@@ -11,6 +11,7 @@ use App\Modules\Game\Http\Requests\CodeRequest;
 use App\Modules\Game\Http\Requests\GuestRequest;
 use App\Modules\Game\Http\Requests\HandRequest;
 use App\Modules\Game\Http\Requests\JoinRequest;
+use App\Modules\Game\Http\Requests\KickRequest;
 use App\Modules\Game\Http\Requests\SetupRequest;
 use App\Modules\Game\Services\GameService;
 use App\Modules\Game\Services\GameState;
@@ -70,6 +71,13 @@ class PlayController extends Controller
         $this->games->leave($this->me($request));
 
         return ApiResponse::ok(['left' => true]);
+    }
+
+    public function kick(KickRequest $request): JsonResponse
+    {
+        $this->games->kick((string) $request->validated('code'), $this->me($request), (int) $request->validated('seat'));
+
+        return ApiResponse::ok(['kicked' => true]);
     }
 
     public function setup(SetupRequest $request): JsonResponse

@@ -33,7 +33,7 @@ interface Form {
   patterns: HandPattern[]
 }
 
-const TEMPLATES = ['orama108', 'hk18', 'hk18_biasa', 'hk18_full', 'tarkam_letra'] as const
+const TEMPLATES = ['orama108', 'hk18', 'hk18_biasa', 'hk18_full', 'tarkam_letra', 'chicken'] as const
 const COMBO_OPTIONS = [['orama', 'Poin 108 (bisa ketuk ubin)'], ['hk', 'HK New 18'], ['entry', 'Isi poin langsung (wasit mengisi poin pemenang)'], ['none', 'Tanpa kombinasi (poin tetap)']] as const
 const PAY_OPTIONS = [
   ['orama', 'Poin 108: pemenang dapat kelipatan poin, skor hanya bertambah'],

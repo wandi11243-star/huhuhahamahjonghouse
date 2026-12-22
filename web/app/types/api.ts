@@ -7,7 +7,7 @@ export interface StaffMe {
   name: string
   role: StaffRole
   supervisor: boolean
-  /** Izin per menu dari peran buatan pemilik (0 tidak bisa, 1 lihat, 2 kelola). null: pemilik atau peran bawaan. */
+  /** Izin per menu (0 tidak bisa, 1 lihat, 2 kelola). Peran bawaan: hanya menu yang diubah pemilik. null: tanpa perubahan. */
   perms?: Record<string, number> | null
   /** Nama peran buatan, bila ada. */
   role_name?: string | null

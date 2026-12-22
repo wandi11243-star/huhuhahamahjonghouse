@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { durasi, fmtPoin, jam, rupiah, tanggal } from '~/utils/format'
+import { isPhoto } from '~/utils/photo'
 import type { ReceiptRow } from '~/components/PosReceipt.vue'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
@@ -42,7 +43,7 @@ const err = ref('')
 const m = ref<Detail | null>(null)
 const rewards = ref<Reward[]>([])
 const tab = ref<'deposit' | 'jam' | 'poin' | 'voucher' | 'tagihan'>('deposit')
-const { ownerCan } = useAccess()
+const { can, ownerCan } = useAccess()
 const isOwner = computed(() => ownerCan('member'))
 const money = computed(() => staff.value?.role !== 'floor')
 const KIND: Record<string, string> = { topup: 'Isi deposit', bonus: 'Bonus', bayar: 'Bayar', refund: 'Pengembalian', batal: 'Batal tagihan' }
@@ -174,6 +175,20 @@ const receiptRows = computed<ReceiptRow[]>(() => {
 const printReceipt = (): void => {
   setTimeout(() => window.print(), 50)
 }
+async function removePhoto(): Promise<void> {
+  if (!window.confirm('Hapus foto profil member ini? Avatarnya kembali ke ubin.')) {
+    return
+  }
+  err.value = ''
+  try {
+    await post(`/pos/members/${id}/photo/remove`)
+    done.value = 'Foto profil dihapus.'
+    await load()
+  }
+  catch (e) {
+    err.value = (e as Error).message
+  }
+}
 const sign = (n: number): string => (n > 0 ? '+' : '') + n
 /** Penghubung isian rupiah (angka atau kosong) ke angka biasa. */
 const asNum = (v: number | ''): number => (v === '' ? 0 : v)
@@ -195,6 +210,12 @@ const asMoney = (v: number): number | '' => (v ? v : '')
             v-if="m.blocked"
             tone="red"
           >diblokir</KitPill>
+          <button
+            v-if="isPhoto(m.avatar) && can('member', 2)"
+            type="button"
+            class="btn btn-xs btn-danger"
+            @click="removePhoto"
+          >Hapus foto</button>
         </span>
       </template>
       <template #right>

@@ -27,7 +27,7 @@ class StaffResource extends JsonResource
             'name' => $this->name,
             'role' => $this->role,
             'supervisor' => $this->supervisor,
-            // Izin per menu dari peran buatan pemilik. null: pemilik atau peran bawaan.
+            // Izin per menu. Peran bawaan: hanya menu yang diubah pemilik. null: pemilik, atau peran bawaan tanpa perubahan.
             'perms' => Access::perms($this->resource),
             'role_name' => $this->role_id === null ? null : DB::table('staff_roles')->where('id', $this->role_id)->value('name'),
         ];

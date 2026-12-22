@@ -57,7 +57,7 @@ class PublicBoard
         $boards = $this->standings->boards();
 
         return $boards + [
-            'slides' => $this->slides($boards), 'slide_seconds' => (int) $this->settings->get('tv_seconds', 15),
+            'slides' => $this->slides($boards), 'theme' => $this->settings->tvTheme(), 'slide_seconds' => (int) $this->settings->get('tv_seconds', 15),
             'venue' => $this->settings->get('venue_name', ''), 'tagline' => $this->settings->get('venue_tagline', ''), 'now' => now()->toIso8601String(),
             'season_key' => Season::key(now()), 'live' => $live->all(), 'live_info' => $this->standings->liveInfo(), 'champion' => $champion, 'next_event' => $next,
             'tables' => DB::table('venue_tables')->where('active', true)->count(),

@@ -25,19 +25,44 @@ export const LEVEL_LABEL = ['Tidak bisa', 'Lihat saja', 'Kelola'] as const
 
 const all = (n: number): Perms => Object.fromEntries(AREAS.map(([k]) => [k, n]))
 
-/** Izin peran bawaan, sama dengan menu sebelum ada peran buatan. Batas uang tetap dari dasar peran. */
+/** Menu uang tidak bisa diberikan ke peran tanpa uang; server menolaknya. Sama dengan Access::MONEY_AREAS di API. */
+export const MONEY_AREAS = ['tutup', 'laporan']
+
+/** Izin peran bawaan selama pemilik belum mengubahnya. Batas uang tetap dari dasar peran. */
 export const DEFAULT_PERMS: Record<StaffRole, Perms> = {
   owner: all(2),
   kasir: { ...all(0), meja: 2, pesanan: 2, reservasi: 2, game: 2, member: 2, tutup: 2, laporan: 2, aturan: 1 },
   floor: { ...all(0), meja: 2, pesanan: 2, reservasi: 2, game: 2, member: 2, aturan: 1 },
 }
 
-/** Tingkat akses staf ke satu menu. perms dari peran buatan; kosong berarti peran bawaan. */
+/**
+ * Menu yang bawaannya hanya terbuka sebagian: bagian khusus pemilik baru terbuka kalau izinnya diberikan.
+ * Isinya: apa yang ditambah di luar bawaan.
+ */
+export const PARTIAL_AREAS: Record<string, string> = {
+  game: 'Kelola penuh: juga membuat dan mengatur acara',
+  member: 'Kelola penuh: juga blokir, refund deposit, dan koreksi poin',
+  laporan: 'Lihat saja dan Kelola penuh membuka semua laporan, termasuk untung rugi',
+}
+
+/** Pilihan izin satu menu untuk peran bawaan. null: ikut bawaan. Kosong: menu ini tidak bisa diberikan. */
+export function builtinChoices(role: 'kasir' | 'floor', area: string): [number | null, string][] {
+  if (role === 'floor' && MONEY_AREAS.includes(area)) {
+    return []
+  }
+  const base = DEFAULT_PERMS[role][area] ?? 0
+  if (PARTIAL_AREAS[area] && base) {
+    return [[0, 'Tidak bisa'], [1, 'Lihat saja'], [null, 'Bawaan'], [2, 'Kelola penuh']]
+  }
+  return LEVEL_LABEL.map((label, lv) => [lv === base ? null : lv, label])
+}
+
+/** Tingkat akses staf ke satu menu. Peran buatan mengisi semua menu; peran bawaan hanya menu yang diubah pemilik. */
 export function levelOf(role: StaffRole, perms: Perms | null | undefined, area: string): number {
   if (role === 'owner') {
     return 2
   }
-  return (perms ?? DEFAULT_PERMS[role])[area] ?? 0
+  return perms?.[area] ?? DEFAULT_PERMS[role][area] ?? 0
 }
 
 /** Menu untuk halaman kasir, dipakai untuk menahan halaman yang tidak boleh dibuka dan menandai mode lihat saja. */

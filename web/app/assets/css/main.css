@@ -124,6 +124,18 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 /* Kotak ikon di daftar menu: latar lembut warna tema, ikon warna tema. */
 .ikon-tema { display: grid; place-items: center; flex-shrink: 0; width: 2.75rem; height: 2.75rem; border-radius: .9rem; background: var(--tema-soft); color: var(--tema); }
 
+/* Tombol aksi di layar meja pemain: berwarna lembut dari tema supaya tidak menyatu dengan latar putih. */
+.aksi-meja {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .375rem;
+  min-height: 4.5rem; padding: .625rem .375rem; border-radius: 1rem;
+  font-size: .8125rem; font-weight: 700; line-height: 1.15; text-align: center;
+  background: color-mix(in srgb, var(--tema) 16%, #fff); color: var(--tema-deep);
+  border: 1.5px solid color-mix(in srgb, var(--tema) 38%, #fff);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--tema) 38%, #fff);
+}
+.aksi-meja:active { transform: translateY(2px); box-shadow: none; }
+.aksi-merah { background: #fde4e1; color: #9b1c14; border-color: #f0b4ae; box-shadow: 0 2px 0 #f0b4ae; }
+
 /* Kartu berbentuk ubin mahjong dengan punggung merah. */
 .tile {
   background: var(--color-tile);

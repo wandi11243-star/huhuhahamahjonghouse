@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import { isPhoto, photoUrl } from '~/utils/photo'
+
 const props = withDefaults(defineProps<{ id?: string, size?: number }>(), { id: 'chun', size: 36 })
 
-// Avatar pemain berupa ubin mahjong, bukan foto, supaya papan TV rapi dan privasi terjaga.
+// Avatar pemain: ubin mahjong, atau foto profil bila member mengunggahnya. Foto yang gagal dimuat kembali jadi ubin.
+const broken = ref('')
+const photo = computed(() => (isPhoto(props.id) && broken.value !== props.id ? photoUrl(props.id) : ''))
 const TILES: Record<string, [string, string]> = {
   chun: ['中', 'text-red-dot'], hatsu: ['發', 'text-jade'], haku: ['', ''],
   east: ['東', 'text-ink'], south: ['南', 'text-ink'], west: ['西', 'text-ink'], north: ['北', 'text-ink'],
@@ -19,7 +23,18 @@ const style = computed(() => ({
 </script>
 
 <template>
+  <img
+    v-if="photo"
+    :src="photo"
+    alt=""
+    class="shrink-0 bg-tile object-cover"
+    :width="size"
+    :height="size"
+    :style="{ width: `${size}px`, height: `${size}px`, borderRadius: `${size * 0.24}px`, boxShadow: `0 0 0 ${Math.max(1.5, size * 0.03)}px #138A3F` }"
+    @error="broken = id"
+  >
   <span
+    v-else
     aria-hidden="true"
     class="inline-flex shrink-0 items-center justify-center bg-tile font-serif font-bold"
     :class="color"

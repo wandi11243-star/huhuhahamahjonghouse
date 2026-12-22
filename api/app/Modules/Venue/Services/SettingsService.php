@@ -6,6 +6,7 @@ namespace App\Modules\Venue\Services;
 
 use App\Modules\Game\Services\RuleBook;
 use App\Support\BusinessDay;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
 
@@ -38,7 +39,7 @@ class SettingsService
         'points_per_rp' => '10000', 'points_on_partner' => '0', 'points_visit' => '2', 'points_per_hour' => '1', 'points_per_game' => '0',
         'tier_window_days' => '90', 'tier_silver_spend' => '1000000', 'tier_gold_spend' => '3000000',
         'tier_silver_disc' => '5', 'tier_gold_disc' => '10',
-        'guest_start' => '1', 'guest_order' => '1', 'kitchen_late_min' => '15', 'queue_public' => '0', 'reserve_dp' => '50000', 'tv_seconds' => '15',
+        'guest_start' => '1', 'guest_order' => '1', 'kitchen_late_min' => '15', 'queue_public' => '0', 'reserve_dp' => '50000', 'tv_seconds' => '15', 'tv_theme' => 'klasik', 'tv_rotate' => '0',
         'pos_tabs' => 'meja,pesanan,member',
         'features_off' => 'pesanan,menu,tetangga,cek',
         'rules_off' => '',
@@ -47,6 +48,9 @@ class SettingsService
 
     /** Menu yang boleh ditaruh di tab bawah kasir (tampilan HP dan tablet). */
     public const POS_TABS = ['beranda', 'meja', 'pesanan', 'reservasi', 'game', 'member', 'acara', 'tutup', 'laporan', 'staf'];
+
+    /** Tema papan TV. Kuncinya sama dengan THEMES di web/app/pages/pos/pengaturan.vue dan resources/js/tv.js. */
+    public const TV_THEMES = ['klasik', 'panggung', 'neon'];
 
     /** Fitur yang bisa ditahan (disembunyikan) pemilik. Kuncinya sama dengan FEATURES di web/app/utils/nav.ts. */
     public const FEATURES = ['pesanan', 'menu', 'tetangga', 'cek'];
@@ -59,13 +63,13 @@ class SettingsService
         'deposit_max', 'deposit_min_topup', 'deposit_bonus_from', 'deposit_bonus_pct',
         'points_per_rp', 'points_on_partner', 'points_visit', 'points_per_hour', 'points_per_game',
         'tier_window_days', 'tier_silver_spend', 'tier_gold_spend', 'tier_silver_disc', 'tier_gold_disc',
-        'guest_start', 'guest_order', 'kitchen_late_min', 'queue_public', 'reserve_dp', 'tv_seconds',
+        'guest_start', 'guest_order', 'kitchen_late_min', 'queue_public', 'reserve_dp', 'tv_seconds', 'tv_rotate',
     ];
 
     /** Kunci yang bernilai teks dan boleh diubah pemilik. */
     public const TEXT = [
         'venue_name', 'venue_tagline', 'venue_address', 'venue_logo', 'venue_whatsapp', 'receipt_footer',
-        'prize_1', 'prize_2', 'prize_3', 'qris_image', 'game_ruleset', 'pos_tabs', 'features_off', 'rules_off', 'rule_dealer',
+        'prize_1', 'prize_2', 'prize_3', 'qris_image', 'game_ruleset', 'pos_tabs', 'features_off', 'rules_off', 'rule_dealer', 'tv_theme',
     ];
 
     /** @var array<string, int|float|string>|null */
@@ -153,6 +157,21 @@ class SettingsService
     public function guestCanOrder(): bool
     {
         return (bool) $this->get('guest_order', 0) && ! $this->held('pesanan');
+    }
+
+    /**
+     * Tema papan TV yang dipakai sekarang. Bila ganti otomatis menyala, tema bergilir tiap hari usaha.
+     */
+    public function tvTheme(): string
+    {
+        if ((int) $this->get('tv_rotate', 0) === 1) {
+            $day = (int) CarbonImmutable::parse($this->today(), 'UTC')->startOfDay()->timestamp / 86400;
+
+            return self::TV_THEMES[(int) $day % count(self::TV_THEMES)];
+        }
+        $theme = (string) $this->get('tv_theme', 'klasik');
+
+        return in_array($theme, self::TV_THEMES, true) ? $theme : 'klasik';
     }
 
     /**

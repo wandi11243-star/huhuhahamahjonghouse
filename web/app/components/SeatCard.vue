@@ -2,8 +2,8 @@
 import { WIND_NAMES } from '~/utils/mahjong'
 import type { Seat } from '~/types/game'
 
-defineProps<{ s: Seat, canSit?: boolean, canGuest?: boolean }>()
-defineEmits<{ sit: [seat: number], guest: [seat: number] }>()
+defineProps<{ s: Seat, canSit?: boolean, canGuest?: boolean, canKick?: boolean }>()
+defineEmits<{ sit: [seat: number], guest: [seat: number], kick: [seat: number] }>()
 
 const HAN = ['東', '南', '西', '北']
 const BAR = ['bg-jade', 'bg-[#1F4FA3]', 'bg-red-dot', 'bg-[#6d4aa8]']
@@ -56,6 +56,19 @@ const fmt = (n: number): string => (n > 0 ? '+' : '') + (n || 0).toLocaleString(
         aria-hidden="true"
       >T</span>
       <b class="min-w-0 flex-1 truncate">{{ s.name }}</b>
+      <button
+        v-if="canKick && !s.you"
+        type="button"
+        class="-my-1.5 -mr-1.5 grid size-9 shrink-0 place-items-center rounded-full bg-red-dot/10 text-red-dot"
+        :aria-label="`Keluarkan ${s.name} dari meja`"
+        title="Keluarkan dari meja"
+        @click="$emit('kick', s.seat)"
+      >
+        <UIcon
+          name="i-lucide-user-x"
+          class="size-4.5"
+        />
+      </button>
     </div>
     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
       <span class="font-serif text-base font-bold leading-none">{{ HAN[s.wind] }}</span><span>{{ WIND_NAMES[s.wind] }}</span>

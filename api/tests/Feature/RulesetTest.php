@@ -27,20 +27,20 @@ function seatedGame(string $ruleset): int
     return $gameId;
 }
 
-it('offers only Orama, the three HK New tables and Tarkam Letra, and still shows games played with a retired rule', function (): void {
+it('offers only Orama, the three HK New tables Tarkam Letra and Chicken Hand, and still shows games played with a retired rule', function (): void {
     $keys = array_column($this->getJson('/api/v1/public/rules')->assertOk()->json('data.rules'), 'key');
-    expect($keys)->toBe(['orama108', 'hk18', 'hk18_biasa', 'hk18_full', 'tarkam_letra']);
+    expect($keys)->toBe(['orama108', 'hk18', 'hk18_biasa', 'hk18_full', 'tarkam_letra', 'chicken']);
 
     financeActAs(financeStaff('kasir', 'Sari'));
     $tableId = (int) DB::table('venue_tables')->where('active', true)->orderBy('id')->value('id');
     $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
     $gameId = $this->postJson("/api/v1/pos/tables/{$tableId}/game")->assertOk()->json('data.id');
-    foreach (['orama108_pemula', 'chicken', 'manual'] as $old) {
+    foreach (['orama108_pemula', 'manual'] as $old) {
         $this->postJson("/api/v1/pos/games/{$gameId}/setup", ['ruleset' => $old])->assertStatus(422);
     }
 
-    $old = DB::table('games')->insertGetId(['ruleset' => 'chicken', 'status' => 'selesai', 'started_at' => now(), 'ended_at' => now()]);
-    expect($this->getJson("/api/v1/pos/games/{$old}")->assertOk()->json('data.rule.name'))->toBe('Chicken Hand');
+    $old = DB::table('games')->insertGetId(['ruleset' => 'manual', 'status' => 'selesai', 'started_at' => now(), 'ended_at' => now()]);
+    expect($this->getJson("/api/v1/pos/games/{$old}")->assertOk()->json('data.rule.name'))->toBe('Skor bebas');
 });
 
 it('pays HK New by the biasa, half spicy and full spicy tables', function (): void {

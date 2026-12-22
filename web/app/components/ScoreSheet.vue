@@ -3,7 +3,7 @@ import type { GameView, HandInput, HandRow } from '~/types/game'
 
 /**
  * Lembar skor ala kertas catatan: satu baris per ronde, tiap pemain punya kolom + dan −, lalu Subtotal dan Total.
- * Hand yang dicatat lewat "Siapa yang menang?" ikut tampil. Baris baru diisi angka langsung (skor ronde), totalnya harus nol.
+ * Hand yang dicatat lewat "Siapa yang menang?" ikut tampil. Baris baru diisi angka langsung, bebas tanpa harus seimbang.
  */
 const props = defineProps<{ game: GameView, hands: HandRow[], canRecord: boolean, busy?: boolean }>()
 const emit = defineEmits<{ hand: [input: HandInput] }>()
@@ -18,21 +18,12 @@ const num = (n: number): string => n.toLocaleString('id-ID')
 
 /** Isian ronde baru: tiap pemain angka + atau −. */
 const entry = ref(['', '', '', ''])
-const sign = ref<Array<1 | -1>>([1, -1, -1, -1])
+const sign = ref<Array<1 | -1>>([1, 1, 1, 1])
 const value = (i: number): number => (Number(entry.value[i]) || 0) * sign.value[i]!
-const sum = computed(() => [0, 1, 2, 3].reduce((a, i) => a + value(i), 0))
 const filled = computed(() => entry.value.some(x => x !== ''))
 
 function flip(i: number): void {
   sign.value[i] = sign.value[i] === 1 ? -1 : 1
-}
-/** Isi otomatis pemain terakhir yang masih kosong supaya totalnya nol. */
-function balance(): void {
-  const empty = entry.value.findIndex(x => x === '')
-  const i = empty === -1 ? 3 : empty
-  const rest = [0, 1, 2, 3].filter(k => k !== i).reduce((a, k) => a + value(k), 0)
-  entry.value[i] = String(Math.abs(rest))
-  sign.value[i] = rest > 0 ? -1 : 1
 }
 function save(): void {
   emit('hand', { kind: 'manual', scores: [0, 1, 2, 3].map(value) })
@@ -40,7 +31,7 @@ function save(): void {
 /** Dipanggil halaman setelah ronde tersimpan. */
 function reset(): void {
   entry.value = ['', '', '', '']
-  sign.value = [1, -1, -1, -1]
+  sign.value = [1, 1, 1, 1]
 }
 defineExpose({ reset })
 </script>
@@ -48,12 +39,20 @@ defineExpose({ reset })
 <template>
   <div>
     <div class="overflow-x-auto rounded-2xl border-2 border-ink/80 bg-white text-ink">
-      <table class="num w-full min-w-[340px] border-collapse text-center text-sm [&_td]:px-1.5 [&_th]:px-1.5 sm:[&_td]:px-2 sm:[&_th]:px-2">
+      <table class="num w-full min-w-[340px] table-fixed border-collapse text-center text-[13px] sm:text-sm [&_td]:px-0.5 [&_th]:px-1 sm:[&_td]:px-2 sm:[&_th]:px-2">
+        <!-- Lebar kolom dibagi rata supaya nama atau angka panjang tidak membuat kolom lain terjepit. -->
+        <colgroup>
+          <col class="w-16 sm:w-20">
+          <col
+            v-for="n in seats.length * 2"
+            :key="n"
+          >
+        </colgroup>
         <thead>
           <tr class="bg-[#f2f4f3]">
             <th
               rowspan="2"
-              class="w-10 border-r-2 border-b-2 border-ink/80 text-xs"
+              class="border-r-2 border-b-2 border-ink/80 text-xs"
             >
               Ronde
             </th>
@@ -63,7 +62,7 @@ defineExpose({ reset })
               colspan="2"
               class="border-r-2 border-b border-ink/80 py-2 last:border-r-0"
             >
-              <span class="block truncate font-bold">{{ s.name }}</span>
+              <span class="line-clamp-2 leading-tight font-bold break-words">{{ s.name }}</span>
             </th>
           </tr>
           <tr class="bg-[#f2f4f3]">
@@ -157,7 +156,7 @@ defineExpose({ reset })
         Ronde {{ rows.length + 1 }}
       </p>
       <p class="text-xs text-tile/70">
-        Ketuk + atau − untuk menang atau kalah, lalu isi angkanya. Totalnya harus nol.
+        Ketuk + atau − untuk menang atau kalah, lalu isi angkanya. Yang dibiarkan kosong dihitung 0.
       </p>
       <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div
@@ -189,26 +188,11 @@ defineExpose({ reset })
           </div>
         </div>
       </div>
-      <div class="mt-3 flex flex-wrap items-center gap-2">
-        <p
-          class="num flex-1 text-sm font-semibold"
-          :class="sum === 0 ? 'text-jade' : 'text-red-dot'"
-          role="status"
-        >
-          {{ sum === 0 ? 'Seimbang, siap disimpan.' : `Belum seimbang: selisih ${sum > 0 ? '+' : ''}${num(sum)}` }}
-        </p>
-        <button
-          v-if="sum !== 0 && filled"
-          type="button"
-          class="btn btn-sm btn-line"
-          @click="balance"
-        >
-          Seimbangkan
-        </button>
+      <div class="mt-3 flex justify-end">
         <button
           type="submit"
           class="btn btn-gold min-h-12"
-          :disabled="busy || sum !== 0 || !filled"
+          :disabled="busy || !filled"
         >
           Simpan ronde
         </button>

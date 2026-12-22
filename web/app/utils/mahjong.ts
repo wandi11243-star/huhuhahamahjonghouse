@@ -247,7 +247,7 @@ const base = (key: string, name: string, x: Partial<RuleDef>): RuleDef => ({
 
 /**
  * Semua aturan yang dikenal layar ini. Reaktif: aturan buatan masuk setelah /public/rules dimuat.
- * Pemula, Chicken, dan Skor bebas sudah tidak bisa dipilih (RuleBook::RETIRED), tapi tetap ada supaya game lama terbaca.
+ * Pemula dan Skor bebas sudah tidak bisa dipilih (RuleBook::RETIRED), tapi tetap ada supaya game lama terbaca.
  */
 export const RULESETS: Record<string, RuleDef> = reactive({
   orama108: base('orama108', 'Poin 108 PB ORAMA', { minFaan: 5, kong: { terbuka: 3, tertutup: 6 }, penalty: 5, dealerStays: 'win' }),
@@ -261,7 +261,7 @@ export const RULESETS: Record<string, RuleDef> = reactive({
 })
 
 /** Aturan bawaan yang tidak bisa dipilih lagi untuk game baru (lihat RuleBook::RETIRED). */
-export const RETIRED_RULES = ['orama108_pemula', 'chicken', 'manual']
+export const RETIRED_RULES = ['orama108_pemula', 'manual']
 
 /** Aturan bawaan yang masih bisa dipilih, sebelum daftar dari server dimuat. */
 export const activeRules = (): RuleDef[] => Object.values(RULESETS).filter(r => !RETIRED_RULES.includes(r.key))

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { builtinChoices } from '~/utils/access'
 import { bottomTabs, featureList, heldPath, navGroups, navPages, onItem, playerMenu, playerTabs } from '~/utils/nav'
 import type { Badges } from '~/types/api'
 
@@ -41,6 +42,21 @@ describe('navGroups', () => {
     expect(l).not.toContain('Staf')
     expect(l).not.toContain('Aturan main')
     expect(groups[1]?.title).toBe('Pengaturan')
+  })
+
+  it('peran bawaan: hanya menu yang diubah pemilik yang berbeda', () => {
+    const l = navPages(navGroups('kasir', null, [], { harga: 1, reservasi: 0 })).map(i => i.label)
+    expect(l).toContain('Harga & paket')
+    expect(l).toContain('Meja & kasir')
+    expect(l).toContain('Tutup kasir')
+    expect(l).not.toContain('Reservasi & antrian')
+    expect(l).not.toContain('Pengaturan')
+  })
+
+  it('pilihan izin peran bawaan', () => {
+    expect(builtinChoices('floor', 'laporan')).toEqual([])
+    expect(builtinChoices('kasir', 'harga')).toEqual([[null, 'Tidak bisa'], [1, 'Lihat saja'], [2, 'Kelola']])
+    expect(builtinChoices('kasir', 'laporan').map(([v]) => v)).toEqual([0, 1, null, 2])
   })
 
   it('menjumlahkan angka lencana', () => {

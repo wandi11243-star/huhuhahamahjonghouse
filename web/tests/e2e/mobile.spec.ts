@@ -5,8 +5,8 @@ import { encode } from 'uqr'
 // Tampilan HP: beranda tamu, tab bawah, kalkulator, dan tab bawah kasir.
 // Jalan setelah alur.spec.ts (butuh pemilik, shift terbuka, dan data meja).
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
-const PUBLIC_PAGES = ['/', '/ranking', '/acara', '/aturan', '/hitung', '/scan', '/masuk']
-const POS_PAGES = ['', '/meja', '/pesanan', '/reservasi', '/game', '/member', '/acara', '/tutup', '/laporan', '/laporan?bagian=untung', '/laporan?bagian=arus', '/laporan?bagian=catat', '/laporan?bagian=akuntan', '/cek', '/harga', '/menu', '/tetangga', '/loyalty', '/staf', '/pengaturan', '/pengaturan?tab=profil', '/pengaturan?tab=meja', '/pengaturan?tab=bayar', '/pengaturan?tab=tamu', '/aturan', '/pengaturan?tab=struk', '/panduan']
+const PUBLIC_PAGES = ['/', '/ranking', '/acara', '/aturan', '/hitung', '/scan', '/masuk', '/belajar', '/belajar/mengenal-ubin', '/belajar/hk-new-18', '/belajar/jenis-varian', '/kamus-ubin', '/kamus-ubin/5-bulat', '/kamus-ubin/joker']
+const POS_PAGES = ['', '/meja', '/pesanan', '/reservasi', '/game', '/member', '/acara', '/tutup', '/laporan', '/laporan?bagian=untung', '/laporan?bagian=arus', '/laporan?bagian=catat', '/laporan?bagian=akuntan', '/cek', '/harga', '/menu', '/tetangga', '/loyalty', '/staf', '/pengaturan', '/pengaturan?tab=profil', '/pengaturan?tab=meja', '/pengaturan?tab=bayar', '/pengaturan?tab=tamu', '/pengaturan?tab=tv', '/aturan', '/pengaturan?tab=struk', '/panduan']
 
 test.use(PHONE)
 
@@ -59,7 +59,7 @@ async function insideBoxes(page: Page): Promise<void> {
     while (walk.nextNode()) {
       const node = walk.currentNode
       const el = node.parentElement
-      if (!el || !node.textContent?.trim() || el.closest('svg,select,script,style,.sr-only,[aria-hidden=true]')) {
+      if (!el || !node.textContent?.trim() || el.closest('svg,select,script,style,.sr-only,[aria-hidden=true],details:not([open]) > :not(summary)')) {
         continue
       }
       const range = document.createRange()
@@ -246,6 +246,120 @@ test('pemain pertama yang scan memulai meja sendiri', async ({ page }) => {
   await expect(page.getByText('Kamu', { exact: true })).toBeVisible()
   await noSideScroll(page)
   await shot(page, 'hp-meja-dimulai')
+
+  // Semua aksi langsung terlihat, dan dealer bisa mengeluarkan pemain lain.
+  const aksi = page.getByRole('navigation', { name: 'Aksi meja' })
+  await expect(aksi.getByRole('button', { name: 'Lainnya' })).toHaveCount(0)
+  await expect(aksi.getByRole('button', { name: 'Selesai main' })).toBeVisible()
+  page.on('dialog', d => void d.accept())
+  await page.getByRole('button', { name: 'Isi tamu' }).first().click()
+  await page.getByRole('dialog').getByRole('textbox').fill('Dodi')
+  await page.getByRole('dialog').getByRole('button', { name: /Simpan|Tambah|Isi/ }).click()
+  await expect(page.getByRole('button', { name: 'Keluarkan Dodi dari meja' })).toBeVisible()
+  await noSideScroll(page)
+  await shot(page, 'hp-meja-dealer')
+  await page.getByRole('button', { name: 'Keluarkan Dodi dari meja' }).click()
+  await expect(page.getByText('Dodi')).toHaveCount(0)
+  await aksi.getByRole('button', { name: 'Tinggalkan kursi' }).click()
+  await expect(page.getByText('Kamu', { exact: true })).toHaveCount(0)
+})
+
+test('pemilik mengubah menu peran bawaan', async ({ page }) => {
+  await loginOwner(page)
+  await page.goto('/pos/staf')
+  await page.getByRole('button', { name: /^Kasir bawaan/ }).click()
+  const modal = page.getByRole('dialog', { name: 'Hak akses Kasir' })
+  await shot(page, 'hp-hak-akses')
+  await modal.getByRole('radiogroup', { name: 'Akses Peringkat' }).getByRole('radio', { name: 'Lihat saja' }).click()
+  await modal.getByRole('button', { name: 'Simpan hak akses' }).click()
+  await expect(modal).toBeHidden()
+  await expect(page.getByRole('button', { name: /^Kasir bawaan/ })).toContainText('1 menu diubah')
+  await noSideScroll(page)
+  await shot(page, 'hp-staf')
+  await page.getByRole('button', { name: /^Kasir bawaan/ }).click()
+  await modal.getByRole('button', { name: 'Kembalikan bawaan' }).click()
+  await modal.getByRole('button', { name: 'Simpan hak akses' }).click()
+  await expect(page.getByRole('button', { name: /^Kasir bawaan/ })).not.toContainText('menu diubah')
+})
+
+test('belajar mahjong dan kamus ubin tanpa masuk', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: /Belajar mahjong/ }).click()
+  await expect(page.getByText('0 dari 24 sudah dibaca')).toBeVisible()
+  await page.getByLabel('Cari pelajaran').fill('furiten')
+  await page.getByRole('link', { name: /Pengenalan Riichi/ }).click()
+  await expect(page.getByRole('heading', { name: 'Pengenalan Riichi', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Boleh', exact: true }).first().click()
+  await expect(page.getByText('Belum tepat.')).toBeVisible()
+  await page.getByRole('button', { name: 'Tandai sudah dibaca' }).click()
+  await page.getByRole('link', { name: /Berikutnya/ }).click()
+  await expect(page.getByRole('heading', { name: 'Memilih buangan', exact: true })).toBeVisible()
+  await page.goto('/belajar')
+  await expect(page.getByText('1 dari 24 sudah dibaca')).toBeVisible()
+
+  await page.goto('/kamus-ubin')
+  await page.getByLabel('Cari ubin').fill('red dragon')
+  await page.getByRole('link', { name: 'Naga Merah' }).click()
+  await expect(page).toHaveURL(/\/kamus-ubin\/naga-merah$/)
+  await expect(page.getByText('zhōng')).toBeVisible()
+  await expect(page.getByText('Pong Naga Merah').first()).toBeVisible()
+  await noSideScroll(page)
+  await shot(page, 'hp-kamus-naga')
+})
+
+test('foto profil: unggah, tampil di profil dan TV, lalu dihapus kasir', async ({ page, browser }) => {
+  await page.goto('/masuk?mode=daftar')
+  await page.getByLabel('Nama lengkap').fill('Rara Lengkap')
+  await page.getByLabel('Nama panggilan di ranking').fill('Rara')
+  await page.getByLabel('Nomor HP').fill('081234567300')
+  await page.getByLabel('PIN 6 angka').fill('765432')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Daftar', exact: true }).click()
+  await page.getByRole('button', { name: 'Ganti foto' }).click()
+  const url = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 600
+    c.height = 900
+    const g = c.getContext('2d')!
+    g.fillStyle = '#7fb7e6'
+    g.fillRect(0, 0, 600, 900)
+    g.fillStyle = '#f2c9a0'
+    g.arc(300, 450, 200, 0, 7)
+    g.fill()
+    return c.toDataURL('image/png')
+  })
+  const sheet = page.getByRole('dialog', { name: 'Foto profil' })
+  await sheet.getByLabel('Pilih foto dari galeri').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1]!, 'base64') })
+  await sheet.getByLabel('Perbesar').fill('1.5')
+  await shot(page, 'hp-foto-potong')
+  await sheet.getByRole('button', { name: 'Pakai foto ini' }).click()
+  await expect(sheet).toBeHidden()
+  const loaded = async (p: Page): Promise<void> => {
+    await expect.poll(() => p.locator('img[src*="/public/photo/f-"]').first().evaluate(e => (e as HTMLImageElement).naturalWidth)).toBe(480)
+  }
+  await loaded(page)
+  await shot(page, 'hp-foto-beranda')
+  await page.goto('/p/Rara')
+  await loaded(page)
+
+  const pos = await (await browser.newContext({ viewport: { width: 1280, height: 860 } })).newPage()
+  pos.on('dialog', d => void d.accept())
+  await loginOwner(pos)
+  await pos.goto('/pos/pengaturan?tab=tv')
+  await pos.getByRole('button', { name: /Panggung/ }).click()
+  await expect(pos.getByRole('button', { name: /Panggung/ })).toHaveAttribute('aria-pressed', 'true')
+  await shot(pos, 'kasir-tema-tv')
+  // Setelah PWA terpasang, /tv harus tetap papan TV dari server, bukan halaman 404 aplikasi.
+  await pos.evaluate(() => navigator.serviceWorker.ready)
+  await pos.goto('/tv')
+  await expect(pos.locator('.th-panggung')).toBeVisible()
+  await pos.goto('/pos/member')
+  await pos.getByRole('link', { name: /Rara/ }).first().click()
+  await pos.getByRole('button', { name: 'Hapus foto' }).click()
+  await expect(pos.getByRole('button', { name: 'Hapus foto' })).toHaveCount(0)
+  await page.goto('/p/Rara')
+  await expect(page.getByRole('heading', { name: /Rara/ })).toBeVisible()
+  await expect(page.locator('img[src*="/public/photo/f-"]')).toHaveCount(0)
 })
 
 test('halaman pemain tidak melebar di semua ukuran layar', async ({ browser }) => {
@@ -255,7 +369,7 @@ test('halaman pemain tidak melebar di semua ukuran layar', async ({ browser }) =
     for (const path of PUBLIC_PAGES) {
       await page.goto(path)
       await noSideScroll(page)
-      await shot(page, `tamu${path.replace('/', '-')}-${width}`)
+      await shot(page, `tamu${path.replaceAll('/', '-')}-${width}`)
     }
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Main malam ini?' })).toBeVisible()
@@ -355,7 +469,7 @@ test('kasir di HP: tab bawah, tombol Bayar tidak tertutup, dan menu bisa diatur'
     await expect(bottom(page).getByRole('link')).toHaveText([/Meja/, /Game/])
     await page.goto('/m/m3-t8d3')
     const actions = page.getByRole('navigation', { name: 'Aksi meja' })
-    await expect(actions.getByRole('link')).toHaveText([/Tagihan/])
+    await expect(actions.getByRole('link')).toHaveText([/Tagihan/, /Aturan main/])
     await shot(page, 'hp-meja-tanpa-pesan')
     await page.goto('/m/m3-t8d3/pesan')
     await expect(page.getByRole('heading', { name: 'Tagihan meja' })).toBeVisible()

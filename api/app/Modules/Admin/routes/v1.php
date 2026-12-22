@@ -20,6 +20,7 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
         Route::post('staff', [AdminController::class, 'staffSave']);
         Route::get('staff/roles', [AdminController::class, 'roles']);
         Route::post('staff/roles', [AdminController::class, 'roleSave']);
+        Route::post('staff/roles/builtin', [AdminController::class, 'builtinRoleSave']);
         Route::post('staff/roles/{role}/delete', [AdminController::class, 'roleDelete'])->whereNumber('role');
     });
     Route::post('pricing', [AdminController::class, 'savePricing'])->middleware('owner:harga');

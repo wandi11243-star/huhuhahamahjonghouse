@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Hak akses per menu untuk peran buatan pemilik. Tingkatnya: 0 tidak bisa, 1 lihat saja, 2 kelola.
  *
- * Pemilik selalu kelola semua. Staf dengan peran bawaan (kasir atau lantai, tanpa peran buatan) tidak dibatasi di sini;
- * batasannya tetap dari middleware kasir dan pemilik seperti sebelumnya. Akun staf hanya bisa diatur pemilik.
+ * Pemilik selalu kelola semua. Peran bawaan (kasir atau lantai) hanya dibatasi di menu yang diubah pemilik; menu
+ * lain tetap memakai batas dari middleware kasir dan pemilik. Akun staf hanya bisa diatur pemilik.
  */
 final class Access
 {
@@ -39,39 +39,87 @@ final class Access
         'pengaturan' => 'Pengaturan',
     ];
 
+    /** Menu uang: hanya untuk peran yang boleh pegang uang, karena server menolak staf lantai di sana. */
+    public const MONEY_AREAS = ['tutup', 'laporan'];
+
     /**
-     * Izin peran buatan staf ini, atau null bila pemilik atau peran bawaan.
+     * Izin staf ini. Peran buatan: lengkap semua menu. Peran bawaan: hanya menu yang diubah pemilik.
+     * null bila pemilik atau peran bawaan yang tidak diubah.
      *
      * @return array<string, int>|null
      */
     public static function perms(Staff $staff): ?array
     {
-        if ($staff->role === StaffRole::Owner->value || $staff->role_id === null) {
+        if ($staff->role === StaffRole::Owner->value) {
             return null;
+        }
+        if ($staff->role_id === null) {
+            $changed = self::builtin((string) $staff->role);
+
+            return $changed === [] ? null : $changed;
         }
         $raw = DB::table('staff_roles')->where('id', (int) $staff->role_id)->value('perms');
 
-        return self::clean($raw === null ? [] : (array) json_decode((string) $raw, true));
+        return self::clean($raw === null ? [] : (array) json_decode((string) $raw, true), (string) $staff->role);
     }
 
     public static function level(Staff $staff, string $area): int
     {
         $perms = self::perms($staff);
 
-        return $perms === null ? self::MANAGE : ($perms[$area] ?? self::NONE);
+        return $perms[$area] ?? ($staff->role_id === null || $perms === null ? self::MANAGE : self::NONE);
     }
 
     /**
-     * Izin dari luar dirapikan: hanya kunci menu yang dikenal, nilai 0 sampai 2.
+     * Tingkat untuk hal yang aslinya khusus pemilik: staf lain hanya boleh bila izinnya diberikan dengan jelas.
+     */
+    public static function ownerLevel(Staff $staff, string $area): int
+    {
+        if ($staff->role === StaffRole::Owner->value) {
+            return self::MANAGE;
+        }
+
+        return self::perms($staff)[$area] ?? self::NONE;
+    }
+
+    /**
+     * Menu yang diubah pemilik untuk satu peran bawaan.
+     *
+     * @return array<string, int>
+     */
+    public static function builtin(string $role): array
+    {
+        $raw = DB::table('builtin_role_perms')->where('role', $role)->value('perms');
+
+        return $raw === null ? [] : self::changed((array) json_decode((string) $raw, true), $role);
+    }
+
+    /**
+     * Seperti clean(), tetapi menu yang tidak disebut tetap tidak ada (mengikuti bawaan).
      *
      * @param  array<array-key, mixed>  $raw
      * @return array<string, int>
      */
-    public static function clean(array $raw): array
+    public static function changed(array $raw, string $role): array
+    {
+        $out = array_intersect_key(self::clean($raw, $role), $raw);
+
+        return $role === StaffRole::Floor->value ? array_diff_key($out, array_flip(self::MONEY_AREAS)) : $out;
+    }
+
+    /**
+     * Izin dari luar dirapikan: hanya kunci menu yang dikenal, nilai 0 sampai 2.
+     * Peran tanpa uang tidak mendapat menu uang.
+     *
+     * @param  array<array-key, mixed>  $raw
+     * @return array<string, int>
+     */
+    public static function clean(array $raw, string $base = 'kasir'): array
     {
         $out = [];
         foreach (array_keys(self::AREAS) as $key) {
-            $out[$key] = max(self::NONE, min(self::MANAGE, (int) ($raw[$key] ?? 0)));
+            $blocked = $base === StaffRole::Floor->value && in_array($key, self::MONEY_AREAS, true);
+            $out[$key] = $blocked ? self::NONE : max(self::NONE, min(self::MANAGE, (int) ($raw[$key] ?? 0)));
         }
 
         return $out;

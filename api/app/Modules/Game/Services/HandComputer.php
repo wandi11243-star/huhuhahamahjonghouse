@@ -72,12 +72,9 @@ class HandComputer
      */
     private function manual(array $input): array
     {
-        // Lembar skor: boleh di semua aturan. Pemain mengisi skor tiap ronde sendiri, totalnya harus nol.
+        // Lembar skor: boleh di semua aturan. Angka tiap pemain diisi bebas, total ronde tidak harus nol.
         $scores = array_map('intval', array_slice(array_values((array) ($input['scores'] ?? [])), 0, 4));
         $scores = array_pad($scores, 4, 0);
-        if (array_sum($scores) !== 0) {
-            throw new DomainFail('Total skor harus nol. Sekarang '.array_sum($scores).'.', 422, 'validasi');
-        }
         foreach ($scores as $v) {
             if (abs($v) > 100000) {
                 throw new DomainFail('Skor satu ronde terlalu besar.', 422, 'validasi');

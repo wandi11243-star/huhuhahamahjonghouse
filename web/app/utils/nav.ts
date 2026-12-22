@@ -177,6 +177,8 @@ const PLAYER = {
   events: { to: '/acara', label: 'Acara', icon: 'i-lucide-calendar-days' },
   card: { to: '/kartu', label: 'Kartu', icon: 'i-lucide-credit-card' },
   count: { to: '/hitung', label: 'Kalkulator', icon: 'i-lucide-calculator' },
+  learn: { to: '/belajar', label: 'Belajar', icon: 'i-lucide-graduation-cap' },
+  tiles: { to: '/kamus-ubin', label: 'Kamus Ubin', icon: 'i-lucide-book-a' },
   scan: { to: '/scan', label: 'Scan meja', icon: 'i-lucide-qr-code' },
 } satisfies Record<string, NavItem>
 
@@ -190,6 +192,6 @@ export function playerTabs(member: boolean): NavItem[] {
 /** Menu samping di tablet dan desktop: ruangnya cukup untuk semua halaman. */
 export function playerMenu(member: boolean): NavItem[] {
   return member
-    ? [PLAYER.home, PLAYER.scan, PLAYER.table, PLAYER.ranking, PLAYER.events, PLAYER.card, PLAYER.count]
-    : [PLAYER.home, PLAYER.scan, PLAYER.ranking, PLAYER.events, PLAYER.count]
+    ? [PLAYER.home, PLAYER.scan, PLAYER.table, PLAYER.ranking, PLAYER.events, PLAYER.card, PLAYER.count, PLAYER.learn, PLAYER.tiles]
+    : [PLAYER.home, PLAYER.scan, PLAYER.ranking, PLAYER.events, PLAYER.count, PLAYER.learn, PLAYER.tiles]
 }

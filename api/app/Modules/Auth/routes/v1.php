@@ -15,6 +15,7 @@ Route::prefix('member')->group(function (): void {
     Route::middleware('member')->group(function (): void {
         Route::get('me', [MemberAuthController::class, 'me']);
         Route::post('avatar', [MemberAuthController::class, 'avatar']);
+        Route::post('photo', [MemberAuthController::class, 'photo'])->middleware('throttle:20,10,member-photo');
     });
 });
 
