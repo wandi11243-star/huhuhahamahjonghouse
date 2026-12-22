@@ -106,11 +106,7 @@ it('builds a bill with options, partner food, manual items and stops the timer',
         ->and($view['other_amount'])->toBe(5000)
         ->and($view['table_amount'])->toBeGreaterThanOrEqual(30000)
         ->and($view['total'])->toBe($view['table_amount'] + 48000 + 40000 + 5000)
-        ->and($view['live'])->toBeNull()
-        ->and((bool) DB::table('venue_tables')->where('id', tid(1))->value('needs_clean'))->toBeTrue();
-
-    $this->postJson('/api/v1/pos/tables/'.tid(1).'/clean')->assertOk();
-    expect((bool) DB::table('venue_tables')->where('id', tid(1))->value('needs_clean'))->toBeFalse();
+        ->and($view['live'])->toBeNull();
 });
 
 it('merges identical items into one line and adds option prices', function (): void {

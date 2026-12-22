@@ -42,13 +42,6 @@ class TableController extends Controller
         return ApiResponse::ok(['ok' => true]);
     }
 
-    public function clean(int $table): JsonResponse
-    {
-        $this->tables->clean($table);
-
-        return ApiResponse::ok(['ok' => true]);
-    }
-
     public function move(MoveTableRequest $request, int $table): JsonResponse
     {
         $this->tables->move($table, (int) $request->validated('to'));
