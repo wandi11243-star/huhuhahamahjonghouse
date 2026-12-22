@@ -12,7 +12,6 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
     Route::get('tables', [TableController::class, 'board']);
     Route::middleware('area:meja')->group(function (): void {
         Route::post('tables/{table}/start', [TableController::class, 'start'])->whereNumber('table');
-        Route::post('tables/{table}/clean', [TableController::class, 'clean'])->whereNumber('table');
         Route::post('tables/{table}/move', [TableController::class, 'move'])->whereNumber('table');
         Route::post('sessions/{session}/extend', [TableController::class, 'extend'])->whereNumber('session');
         Route::post('sessions/{session}/stop', [TableController::class, 'stop'])->whereNumber('session');

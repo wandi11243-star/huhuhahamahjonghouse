@@ -7,7 +7,7 @@ definePageMeta({ layout: 'pos', middleware: 'staff' })
 
 interface QueueRow { id: number, name: string, phone: string | null, pax: number, status: string, type_id: number | null, type_name: string | null, table_name: string | null, created_at: string }
 interface Queue { rows: QueueRow[], free: number, next_free: number | null, ends: number[] }
-interface TableRow { id: number, name: string, type_id: number | null, type_name: string | null, session_id: number | null, needs_clean: boolean | number, bill_id: number | null, started_at: string | null, mode: string | null, planned_min: number | null, label: string | null, guest_name: string | null, member: string | null }
+interface TableRow { id: number, name: string, type_id: number | null, type_name: string | null, session_id: number | null, bill_id: number | null, started_at: string | null, mode: string | null, planned_min: number | null, label: string | null, guest_name: string | null, member: string | null }
 interface MemberRow { id: number, nickname: string, name: string, phone: string }
 
 const route = useRoute()
@@ -66,7 +66,7 @@ const types = computed(() => {
   }
   return [...seen].map(([id, name]) => ({ id, name }))
 })
-const free = computed(() => tables.value.filter(t => !t.session_id && !t.needs_clean))
+const free = computed(() => tables.value.filter(t => !t.session_id))
 
 function addDay(key: string, n: number): string {
   const d = new Date(`${key}T00:00:00Z`)

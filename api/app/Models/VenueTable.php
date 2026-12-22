@@ -21,7 +21,6 @@ class VenueTable extends Model
         'code',
         'type_id',
         'active',
-        'needs_clean',
         'pos_x',
         'pos_y',
         'sort',
@@ -34,7 +33,6 @@ class VenueTable extends Model
     {
         return [
             'active' => 'boolean',
-            'needs_clean' => 'boolean',
         ];
     }
 }

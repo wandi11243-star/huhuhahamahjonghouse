@@ -30,7 +30,6 @@ Bentuk respons berubah: `{"data": ...}` untuk sukses dan `{"error": {"code","mes
 | GET | `/pos/tables` | `/api/v1/pos/tables` | staf | Pos/Table board |
 | POST | `/pos/tables/{}/start` | `/api/v1/pos/tables/{table}/start` | staf | Pos/Table start |
 | POST | `/pos/sessions/{}/extend` | `/api/v1/pos/sessions/{session}/extend` | staf | Pos/Table extend |
-| POST | `/pos/tables/{}/clean` | `/api/v1/pos/tables/{table}/clean` | staf | Pos/Table clean |
 | POST | `/pos/tables/{}/move` | `/api/v1/pos/tables/{table}/move` | staf | Pos/Table move |
 | POST | `/pos/sessions/{}/stop` | `/api/v1/pos/sessions/{session}/stop` | staf | Pos/Table stop |
 | GET | `/pos/tables/admin` | `/api/v1/pos/tables/admin` | owner | Pos/Table adminList |

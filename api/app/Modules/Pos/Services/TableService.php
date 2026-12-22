@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Meja dan sesi sewa: daftar meja hidup, buka, perpanjang, pindah, bersihkan, hentikan timer, dan pengaturan meja.
+ * Meja dan sesi sewa: daftar meja hidup, buka, perpanjang, pindah, hentikan timer, dan pengaturan meja.
  */
 class TableService
 {
@@ -40,7 +40,7 @@ class TableService
             ->leftJoin('bills as b', 'b.session_id', '=', 'ts.id')->leftJoin('members as m', 'm.id', '=', 'b.member_id')
             ->where('t.active', true)->orderBy('t.sort')->orderBy('t.id')
             ->get([
-                't.id', 't.name', 't.code', 't.needs_clean', 't.type_id', 't.pos_x', 't.pos_y', 'ty.name as type_name', 'ty.color as type_color',
+                't.id', 't.name', 't.code', 't.type_id', 't.pos_x', 't.pos_y', 'ty.name as type_name', 'ty.color as type_color',
                 'ts.id as session_id', 'ts.started_at', 'ts.label', 'ts.mode', 'ts.planned_min', 'ts.pricing', 'ts.package_id', 'ts.started_by',
                 'b.id as bill_id', 'b.self_amount', 'b.other_amount', 'b.partner_amount', 'b.guest_name', 'm.nickname as member',
             ]);
@@ -181,7 +181,6 @@ class TableService
                 'session_id' => $sessionId, 'member_id' => $in['member_id'] ?? null, 'label' => $label,
                 'guest_name' => mb_substr((string) ($in['guest_name'] ?? ''), 0, 40), 'opened_at' => $at, 'staff_id' => $staff?->id,
             ]);
-            DB::table('venue_tables')->where('id', $tableId)->update(['needs_clean' => false]);
             if (! empty($in['reservation_id'])) {
                 // Meja di reservasi ikut meja yang benar-benar dipakai. Tautan ke tagihan membuat DP-nya bisa dipakai saat bayar.
                 $came = DB::table('reservations')->where('id', $in['reservation_id'])->where('status', 'aktif')
@@ -206,11 +205,6 @@ class TableService
             throw DomainFail::conflict('Meja jam terbuka tidak perlu diperpanjang.');
         }
         DB::table('table_sessions')->where('id', $sessionId)->increment('planned_min', $minutes);
-    }
-
-    public function clean(int $tableId): void
-    {
-        DB::table('venue_tables')->where('id', $tableId)->update(['needs_clean' => false]);
     }
 
     public function move(int $from, int $to): void
@@ -260,7 +254,6 @@ class TableService
                 'table_type' => $pricing['type_name'] ?? null, 'table_hh' => ($charge['hh_amount'] ?? 0) > 0,
                 'table_lines' => json_encode($charge['lines']),
             ]);
-            DB::table('venue_tables')->where('id', $ts->table_id)->update(['needs_clean' => true]);
             $billId = (int) DB::table('bills')->where('session_id', $sessionId)->value('id');
             $this->calculator->recalc($billId);
 

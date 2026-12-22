@@ -50,7 +50,6 @@ export const GUIDE: GuideTopic[] = [
       'Tamu datang: cek reservasi dulu. Kalau semua meja penuh, masukkan ke antrian.',
       'Mulai meja di Meja & kasir. Tamu scan QR di meja untuk mencatat skor.',
       'Tamu selesai: hentikan waktu, terima pembayaran, cetak struk.',
-      'Bersihkan meja, lalu tekan Sudah bersih supaya meja bisa dipakai lagi.',
       'Tutup kasir setelah semua meja selesai dan semua tagihan lunas.',
     ],
     notes: ['Permainan lewat tengah malam tetap masuk hari yang sama. Hari baru dimulai pada jam pergantian hari di Pengaturan, bawaannya jam 04.00.'],

@@ -34,7 +34,9 @@ function adminHistory(base: string | undefined): RouterHistory {
     replace: (to, data) => inner.replace(toExternal(to), data),
     go: (delta, triggerListeners) => inner.go(delta, triggerListeners),
     listen: cb => inner.listen((to, from, info) => cb(toInternal(to), toInternal(from), info)),
-    createHref: location => inner.createHref(toExternal(location)),
+    // href tetap memakai /pos: NuxtLink memakai href sebagai tujuan saat diklik, dan tanpa /pos dianggap
+    // halaman pemain lalu dilempar ke beranda. Alamat di bilah browser tetap tanpa /pos (push/replace).
+    createHref: location => inner.createHref(location),
     destroy: () => inner.destroy(),
   }
 }

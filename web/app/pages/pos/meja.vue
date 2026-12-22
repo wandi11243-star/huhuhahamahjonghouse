@@ -13,7 +13,6 @@ interface Table {
   code: string
   type_id: number
   type_name: string
-  needs_clean: boolean | number
   pos_x: number | null
   pos_y: number | null
   session_id: number | null
@@ -129,10 +128,6 @@ const doneCall = (c: Call) => act(async () => {
 const moveHere = (m: Table) => act(async () => {
   await post(`/pos/tables/${moving.value!.id}/move`, { to: m.id })
   moving.value = null
-  await reload()
-})
-const clean = (m: Table) => act(async () => {
-  await post(`/pos/tables/${m.id}/clean`)
   await reload()
 })
 
@@ -474,13 +469,7 @@ function card(m: Table) {
               </span>
             </div>
             <p class="text-sm flex-1 mt-2">
-              <span
-                v-if="m.needs_clean"
-                class="font-semibold text-red-dot"
-              >Perlu dibersihkan</span>
-              <template v-else>
-                Kosong
-              </template>
+              Kosong
             </p>
             <p
               v-if="m.reservation"
@@ -501,17 +490,6 @@ function card(m: Table) {
                 name="i-lucide-move-right"
                 class="size-4"
               /> Pindah ke sini
-            </button>
-            <button
-              v-else-if="m.needs_clean"
-              type="button"
-              class="btn btn-gold w-full px-2"
-              @click="clean(m)"
-            >
-              <UIcon
-                name="i-lucide-sparkles"
-                class="size-4"
-              /> Sudah bersih
             </button>
             <button
               v-else
