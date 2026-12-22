@@ -3,15 +3,13 @@ import { PAY_DEFAULTS, capFaan, effectivePicks, evaluateTiles, handScores, insta
 import type { ComboScore, Picks } from '~/utils/mahjong'
 import type { GameView, HandInput } from '~/types/game'
 
-// Catat hand: pemenang, cara menang, ubin atau kombinasi, pertanyaan yang mengubah skor, hasil.
+// Catat hand satu halaman: pemenang, cara menang, ubin atau kombinasi, pertanyaan yang mengubah skor, hasil, simpan.
 // Dipakai di HP pemain dan panel staf. Server tetap menghitung ulang semuanya.
 const props = defineProps<{ game: GameView }>()
 const emit = defineEmits<{ close: [], save: [input: HandInput] }>()
 
 const seats = computed(() => props.game.seats)
 const rule = computed(() => props.game.rule)
-/** false = halaman isian, true = layar konfirmasi sebelum simpan. */
-const confirming = ref(false)
 const winner = ref<number | null>(null)
 const selfDrawn = ref<boolean | null>(null)
 const from = ref<number | null>(null)
@@ -38,7 +36,7 @@ const err = ref('')
 
 const w = computed(() => seats.value.find(s => s.seat === winner.value))
 const ctx = computed(() => ({ selfDrawn: !!selfDrawn.value, seatWind: w.value?.wind ?? 0, roundWind: props.game.position.round_wind }))
-const tileResult = computed(() => (tiles.value.length ? evaluateTiles(tiles.value, { ...ctx.value, jokerAs: jokerAs.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers, rule: def.value }) : null))
+const tileResult = computed(() => (tiles.value.length ? evaluateTiles(tiles.value, { ...ctx.value, jokerAs: jokerAs.value, concealed: !!answers.value.concealed, noFlowers: true, rule: def.value }) : null))
 const questions = computed(() => (tileResult.value?.ok ? questionsFor(tiles.value, ctx.value) : []))
 const comboResult = computed(() => scoreCombos(
   effectivePicks(def.value, picks.value, !!selfDrawn.value, winner.value === dealer.value),
@@ -75,15 +73,15 @@ const input = computed<HandInput>(() => ({
     : instant.value
       ? { mode: 'instant', instant: instant.value }
       : mode.value === 'tiles'
-        ? { mode: 'tiles', tiles: tiles.value, jokerAs: jokerAs.value, concealed: !!answers.value.concealed, noFlowers: !!answers.value.noFlowers }
+        ? { mode: 'tiles', tiles: tiles.value, jokerAs: jokerAs.value, concealed: !!answers.value.concealed, noFlowers: true }
         : { mode: 'combos', picks: picks.value, jokers: jokers.value },
 }))
 
 const askable = computed(() => mode.value === 'tiles' && !instant.value && questions.value.length > 0)
 /** Pemenang dan cara menang sudah lengkap. */
 const whoReady = computed(() => winner.value !== null && selfDrawn.value !== null && (selfDrawn.value || from.value !== null))
-/** Semua isian lengkap, boleh lanjut ke konfirmasi. */
-const canNext = computed(() => {
+/** Semua isian lengkap: skor ditampilkan dan hand bisa disimpan. */
+const ready = computed(() => {
   if (!whoReady.value) {
     return false
   }
@@ -116,7 +114,6 @@ defineExpose({ fail })
 
 const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
   concealed: ['Ada pong, chi, atau kong yang sudah dibuka di meja?', [['Belum ada, semua masih di tangan', true], ['Ada yang sudah dibuka', false]]],
-  noFlowers: ['Pernah dapat bunga di hand ini?', [['Tidak pernah', true], ['Pernah', false]]],
 }
 </script>
 
@@ -126,18 +123,7 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
     :sub="`${game.table?.name || 'Meja'} · Putaran ${game.position.wind_name} · hand ${game.position.number}`"
     @close="emit('close')"
   >
-    <button
-      v-if="confirming"
-      class="mb-3 flex items-center gap-1 text-sm font-semibold"
-      @click="confirming = false"
-    >
-      <UIcon name="i-lucide-arrow-left" /> Ubah isian
-    </button>
-
-    <div
-      v-if="!confirming"
-      class="space-y-5"
-    >
+    <div class="space-y-5">
       <div class="space-y-4">
         <div>
           <h3 class="mb-2 text-lg font-bold">
@@ -339,91 +325,51 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
           </div>
         </div>
       </div>
-    </div>
 
-    <div
-      v-if="confirming"
-      class="space-y-4"
-    >
-      <p class="text-sm font-semibold">
-        Cek lagi sebelum disimpan:
-      </p>
-      <div class="rounded-2xl bg-felt p-4 text-tile">
-        <p class="text-sm opacity-80">
-          {{ w?.name }} {{ selfDrawn ? 'tarik sendiri' : `makan buangan ${seats.find(s => s.seat === from)?.name}` }}
-        </p>
+      <template v-if="ready && scores">
         <p
-          v-if="rule.faan"
-          class="num font-display text-5xl font-extrabold"
+          v-if="tooLow"
+          role="alert"
+          class="rounded-xl bg-red-dot px-3 py-2 text-sm font-semibold text-white"
         >
-          {{ scored }}<span class="text-xl"> {{ unit }}</span>
+          Minimal {{ rule.min }} {{ unit }} untuk menang. Kalau ini salah hu, catat sebagai penalti dari menu Lainnya.
         </p>
-        <div
-          v-if="mode === 'tiles' && !instant && tiles.length"
-          class="mt-2"
-        >
-          <TileRow
-            :tiles="tiles"
-            :size="26"
-          />
-        </div>
-      </div>
-      <p
-        v-if="tooLow"
-        role="alert"
-        class="rounded-xl bg-red-dot px-3 py-2 text-sm font-semibold text-white"
-      >
-        Minimal {{ rule.min }} {{ unit }} untuk menang. Kalau ini salah hu, catat sebagai penalti dari menu Lainnya.
-      </p>
-      <div v-if="result?.lines?.length">
-        <h3 class="mb-1 font-bold">
-          Hitungan
-        </h3>
-        <ul class="space-y-1 text-sm">
-          <li
-            v-for="l in result.lines"
-            :key="l.id"
-            class="flex justify-between gap-2"
-          >
-            <span>{{ l.name }}<template v-if="l.n > 1">
-              ×{{ l.n }}
-            </template></span><b class="num">{{ l.points }}</b>
-          </li>
-        </ul>
-      </div>
-      <div v-if="scores">
-        <h3 class="mb-1 font-bold">
-          Skor hand ini
-        </h3>
-        <div class="grid grid-cols-4 gap-1.5">
-          <div
-            v-for="s in seats"
-            :key="s.seat"
-            class="rounded-xl p-2 text-center"
-            :class="(scores[s.seat] ?? 0) > 0 ? 'bg-jade/15' : (scores[s.seat] ?? 0) < 0 ? 'bg-red-dot/10' : 'bg-pos'"
-          >
-            <span class="block truncate text-xs">{{ s.name }}</span><b class="num">{{ (scores[s.seat] ?? 0) > 0 ? '+' : '' }}{{ scores[s.seat] }}</b>
+        <div v-else>
+          <h3 class="mb-1 font-bold">
+            Skor hand ini<template v-if="rule.faan">
+              : {{ scored }} {{ unit }}
+            </template>
+          </h3>
+          <div class="grid grid-cols-4 gap-1.5">
+            <div
+              v-for="s in seats"
+              :key="s.seat"
+              class="rounded-xl p-2 text-center"
+              :class="(scores[s.seat] ?? 0) > 0 ? 'bg-jade/15' : (scores[s.seat] ?? 0) < 0 ? 'bg-red-dot/10' : 'bg-pos'"
+            >
+              <span class="block truncate text-xs">{{ s.name }}</span><b class="num">{{ (scores[s.seat] ?? 0) > 0 ? '+' : '' }}{{ scores[s.seat] }}</b>
+            </div>
           </div>
+          <p
+            v-if="def.pay === 'orama'"
+            class="mt-2 text-xs text-ink/60"
+          >
+            {{ selfDrawn ? `Menang sendiri: pemenang ${mult.self}× poin, pemain lain 0.` : `Makan buangan: pemenang ${mult.win}×, pembuang 0, dua pemain lain ${mult.other}×.` }}
+          </p>
+          <p
+            v-else-if="def.pay === 'hk'"
+            class="mt-2 text-xs text-ink/60"
+          >
+            {{ selfDrawn ? 'Tarik sendiri: tiap pemain lain bayar 1×.' : `Makan buangan: pembuang ${mult.from}×, dua lainnya 1×.` }} Dealer selalu bayar dan terima {{ mult.dealer }}×.
+          </p>
+          <p
+            v-else-if="def.pay === 'saldo'"
+            class="mt-2 text-xs text-ink/60"
+          >
+            {{ selfDrawn ? `Tarik sendiri: tiap pemain lain bayar ${mult.self}× poin.` : `Makan buangan: pembuang ${mult.from}×, dua lainnya ${mult.other}×.` }}
+          </p>
         </div>
-        <p
-          v-if="def.pay === 'orama'"
-          class="mt-2 text-xs text-ink/60"
-        >
-          {{ selfDrawn ? `Menang sendiri: pemenang ${mult.self}× poin, pemain lain 0.` : `Makan buangan: pemenang ${mult.win}×, pembuang 0, dua pemain lain ${mult.other}×.` }}
-        </p>
-        <p
-          v-else-if="def.pay === 'hk'"
-          class="mt-2 text-xs text-ink/60"
-        >
-          {{ selfDrawn ? 'Tarik sendiri: tiap pemain lain bayar 1×.' : `Makan buangan: pembuang ${mult.from}×, dua lainnya 1×.` }} Dealer selalu bayar dan terima {{ mult.dealer }}×.
-        </p>
-        <p
-          v-else-if="def.pay === 'saldo'"
-          class="mt-2 text-xs text-ink/60"
-        >
-          {{ selfDrawn ? `Tarik sendiri: tiap pemain lain bayar ${mult.self}× poin.` : `Makan buangan: pembuang ${mult.from}×, dua lainnya ${mult.other}×.` }}
-        </p>
-      </div>
+      </template>
     </div>
 
     <template #footer>
@@ -436,20 +382,10 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
           {{ err }}
         </p>
         <UButton
-          v-if="!confirming"
-          block
-          size="xl"
-          :disabled="!canNext"
-          @click="confirming = true"
-        >
-          Lanjut
-        </UButton>
-        <UButton
-          v-else
           block
           size="xl"
           icon="i-lucide-check"
-          :disabled="busy || !result || tooLow"
+          :disabled="busy || !ready || !result || tooLow"
           @click="save"
         >
           Simpan hand
