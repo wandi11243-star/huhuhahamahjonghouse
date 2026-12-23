@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DRAGONS, FLOWERS, SUITS, WINDS, sortTiles, tileLabel } from '~/utils/mahjong'
+import { DRAGONS, FLOWERS, SUITS, WINDS, arrangeTiles, sortTiles, tileLabel } from '~/utils/mahjong'
 
 const tiles = defineModel<string[]>({ required: true })
 /** Ubin pilihan untuk tiap joker, urut joker pertama dan seterusnya. Kosong berarti dibaca otomatis. */
@@ -44,14 +44,23 @@ function setJoker(i: number, t: string): void {
   palette.value?.close()
 }
 /**
- * Ubin pilihan dikelompokkan 3-3-3-3-2 supaya mudah dicocokkan dengan set di meja.
- * Kuartet (lebih dari 14 ubin) menambah kelompok 3 di depan, bunga dipisah di belakang.
+ * Tangan yang sudah lengkap ditampilkan menurut susunan aslinya: pasangan, deret, trio, kuartet.
+ * Kalau belum terbaca sebagai tangan menang, ubin dikelompokkan 3-3-3-3-2 supaya mudah dicocokkan.
+ * Bunga selalu dipisah di belakang.
  */
 const groups = computed(() => {
   const items = tiles.value.map((t, i) => ({ t, i }))
   const main = items.filter(x => !(FLOWERS as readonly string[]).includes(x.t))
   const flowers = items.filter(x => (FLOWERS as readonly string[]).includes(x.t))
   const out: { t: string, i: number }[][] = []
+  const arranged = arrangeTiles(tiles.value, jokerAs.value)
+  if (arranged) {
+    out.push(...arranged.map(g => g.map(i => ({ t: tiles.value[i] ?? '', i }))))
+    if (flowers.length) {
+      out.push(flowers)
+    }
+    return out
+  }
   const pairAt = main.length >= 14 ? main.length - 2 : Number.POSITIVE_INFINITY
   let k = 0
   while (k < main.length) {
