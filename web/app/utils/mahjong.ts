@@ -860,6 +860,78 @@ function decompose(counts: number[], jokers: number, quads: number): Split[] {
   return out
 }
 
+/**
+ * Susun ubin tangan jadi kelompok yang sebenarnya (pasangan, deret, trio, kuartet) untuk ditampilkan.
+ * Isi tiap kelompok adalah nomor urut ubin di `tiles`; joker mengisi lubang di kelompoknya.
+ * Kelompok diurutkan menurut ubin pertamanya, jadi pasangan 1 Karakter tampil paling depan.
+ * Null bila ubin belum lengkap atau belum membentuk tangan menang.
+ */
+export function arrangeTiles(tiles: string[], jokerAs: string[] = []): number[][] | null {
+  const items = tiles.map((t, i) => ({ t, i })).filter(x => !isFlower(x.t))
+  const allJokers = items.filter(x => x.t === 'jk').length
+  const quads = items.length - 14
+  if (quads < 0 || quads > 4 || allJokers > 4) {
+    return null
+  }
+  const fixed = jokerAs.filter(t => IDX[t] !== undefined).slice(0, allJokers)
+  const real = [...items.filter(x => x.t !== 'jk').map(x => x.t), ...fixed]
+  const counts: number[] = Array.from({ length: TYPES.length }, () => 0)
+  for (const t of real) {
+    counts[idxOf(t)] = (counts[idxOf(t)] ?? 0) + 1
+  }
+  if (counts.some(n => n > 4)) {
+    return null
+  }
+  const jokers = allJokers - fixed.length
+  let shapes: string[][] | null = null
+  const splits = decompose(counts, jokers, quads)
+  // Pilih susunan dengan joker paling sedikit di kelompok campuran, supaya ubin asli tetap berkumpul.
+  const split = [...splits].sort((a, b) => a.sets.filter(s => s.type === 'jk').length - b.sets.filter(s => s.type === 'jk').length)[0]
+  if (split) {
+    shapes = [[split.pair.type, split.pair.type]]
+    for (const s of split.sets) {
+      const i = idxOf(s.type)
+      shapes.push(s.kind === 'chi' ? [TYPES[i] ?? '', TYPES[i + 1] ?? '', TYPES[i + 2] ?? ''] : Array<string>(s.kind === 'kong' ? 4 : 3).fill(s.type))
+    }
+  }
+  else if (quads === 0 && sevenPairs(counts, jokers)) {
+    shapes = []
+    const odd: string[] = []
+    TYPES.forEach((t, i) => {
+      const n = counts[i] ?? 0
+      for (let k = 0; k + 1 < n; k += 2) {
+        shapes!.push([t, t])
+      }
+      if (n % 2) {
+        odd.push(t)
+      }
+    })
+    for (const t of odd) {
+      shapes.push([t, t])
+    }
+    while (shapes.length < 7) {
+      shapes.push(['jk', 'jk'])
+    }
+  }
+  if (!shapes) {
+    return null
+  }
+  // Isi tiap tempat dengan ubin asli yang cocok; kalau tidak ada, pakai joker.
+  const pool = [...items]
+  const take = (t: string): number => {
+    let k = t === 'jk' ? -1 : pool.findIndex(x => x.t === t)
+    if (k < 0) {
+      k = pool.findIndex(x => x.t === 'jk')
+    }
+    return k < 0 ? -1 : pool.splice(k, 1)[0]!.i
+  }
+  const groups = shapes.map(shape => ({ first: Math.min(...shape.map(t => (t === 'jk' ? 999 : idxOf(t)))), tiles: shape.map(take) }))
+  if (pool.length || groups.some(g => g.tiles.includes(-1))) {
+    return null
+  }
+  return groups.sort((a, b) => a.first - b.first).map(g => g.tiles)
+}
+
 function structurePicks(d: Split, real: string[], counts: number[], jokers: number, ctx: HandContext): Picks {
   const { sets, pair } = d
   const picks: Picks = {}
