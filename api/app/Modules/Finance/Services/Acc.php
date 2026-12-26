@@ -47,6 +47,8 @@ final class Acc
 
     public const MDR = '6-800';
 
+    public const BEBAN_LAIN = '6-900';
+
     public const SELISIH_KAS = '6-950';
 
     /**

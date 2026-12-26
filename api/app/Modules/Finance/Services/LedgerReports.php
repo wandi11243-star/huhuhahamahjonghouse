@@ -6,6 +6,7 @@ namespace App\Modules\Finance\Services;
 
 use App\Exceptions\DomainFail;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Laporan dari buku besar: laba rugi, neraca, buku besar per akun, daftar jurnal, arus kas.
@@ -76,6 +77,7 @@ class LedgerReports
 
         return [
             'from' => $from, 'to' => $to, 'revenue' => $revenue, 'cogs' => $cogs, 'opex' => $opex,
+            'other_expenses' => $this->otherExpenses($from, $to),
             'total_revenue' => $r, 'total_cogs' => $c, 'gross' => $r - $c, 'total_opex' => $o, 'net' => $r - $c - $o,
         ];
     }
@@ -186,5 +188,28 @@ class LedgerReports
             ->sum(DB::raw('l.debit - l.credit'));
 
         return ['from' => $from, 'to' => $to, 'opening' => $opening, 'rows' => $rows];
+    }
+
+    /**
+     * Rincian beban lain-lain per nama biaya, dari yang terbesar.
+     *
+     * @return list<array{name: string, balance: int}>
+     */
+    private function otherExpenses(string $from, string $to): array
+    {
+        $rows = DB::table('journal_lines as l')->join('journals as j', 'j.id', '=', 'l.journal_id')
+            ->where('l.account', Acc::BEBAN_LAIN)->whereBetween('j.business_day', [$from, $to])
+            ->groupBy('j.memo')->selectRaw('j.memo, SUM(l.debit - l.credit) as balance')->get();
+
+        $items = [];
+        foreach ($rows as $row) {
+            $name = Str::before(Str::after((string) $row->memo, CashBook::TYPES['biaya'].': '), CashBook::NAME_SEPARATOR);
+            $key = mb_strtolower($name);
+            $items[$key] ??= ['name' => $name, 'balance' => 0];
+            $items[$key]['balance'] += (int) $row->balance;
+        }
+        usort($items, fn (array $a, array $b): int => $b['balance'] <=> $a['balance']);
+
+        return array_values(array_filter($items, fn (array $item): bool => $item['balance'] !== 0));
     }
 }

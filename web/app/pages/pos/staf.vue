@@ -350,7 +350,7 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
         </KitField>
         <KitField
           :label="edit.id ? 'Password baru (kosongkan kalau tidak diganti)' : 'Password'"
-          hint="Minimal 8 karakter."
+          hint="Minimal 6 karakter."
         >
           <input
             v-model="edit.password"
@@ -444,7 +444,7 @@ const shiftDiff = (s: ShiftRow) => (s.closed_at && s.counted_cash !== null ? Num
         <button
           type="button"
           class="btn btn-main w-full"
-          :disabled="edit.name.length < 2 || edit.username.length < 3 || (!edit.id && edit.password.length < 8) || needsPin"
+          :disabled="edit.name.length < 2 || edit.username.length < 3 || (!edit.id && edit.password.length < 6) || needsPin"
           @click="save"
         >
           Simpan

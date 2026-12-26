@@ -284,7 +284,8 @@ async function saveSplit(state: SplitState | null): Promise<void> {
   if (bill.value) {
     bill.value.split = state
   }
-  const job = post(`/pos/bills/${id.value}/split`, { split: state }).then(() => {}, (e: Error) => {
+  // Berurutan: simpanan lama yang terlambat sampai tidak boleh menimpa yang baru.
+  const job = splitSaving.then(() => post(`/pos/bills/${id.value}/split`, { split: state })).then(() => {}, (e: Error) => {
     err.value = e.message
   })
   splitSaving = job
@@ -300,9 +301,14 @@ function payShare(r: SplitPay): void {
 }
 /** Naik setelah uang dikembalikan, supaya jendela bagi tagihan memuat ulang jam pulangnya. */
 const splitKey = ref(0)
+/** Selama uang dikembalikan, jendela bagi tagihan dikunci: isinya masih memakai jam pulang lama. */
+const refunding = ref(false)
 async function refundShare(paymentId: number): Promise<void> {
   const share = paidShares.value.find(p => p.id === paymentId)
-  const ok = await callSup(`/prepay/${paymentId}/cancel`, {}, 'Pembayaran dikembalikan.')
+  refunding.value = true
+  const ok = await callSup(`/prepay/${paymentId}/cancel`, {}, 'Pembayaran dikembalikan.').finally(() => {
+    refunding.value = false
+  })
   const state = bill.value?.split
   if (ok && share && state) {
     // Jendelanya dimuat ulang sebelum simpanan selesai. Kalau ditunggu, tombol yang ditekan di sela itu menyimpan jam pulang lama.
@@ -998,6 +1004,7 @@ const print = (): void => {
         v-if="modal === 'split'"
         :key="splitKey"
         :state="bill.split"
+        :locked="refunding"
         :paid="paidShares"
         :sitters="bill.sitters"
         :member-name="bill.member?.nickname ?? null"

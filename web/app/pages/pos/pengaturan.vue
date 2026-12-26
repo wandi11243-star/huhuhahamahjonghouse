@@ -2,7 +2,7 @@
 import defaultLogo from '~/assets/logo.webp'
 import { jam, seasonLabel, tanggal } from '~/utils/format'
 import { RULESETS } from '~/utils/mahjong'
-import { downloadPng, qrCardUrl, qrFileName, tableUrl } from '~/utils/qr-card'
+import { downloadQrCard, tableUrl } from '~/utils/qr-card'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
@@ -178,11 +178,15 @@ const venueInfo = useVenue()
 const downloading = ref(false)
 async function downloadAll(): Promise<void> {
   downloading.value = true
+  err.value = ''
   try {
     for (const t of board.value?.tables ?? []) {
-      downloadPng(await qrCardUrl({ table: t.name, url: tableUrl(t.code), venue: venueInfo.name.value, logo: venueInfo.logo.value }), qrFileName(t.name))
+      await downloadQrCard({ table: t.name, url: tableUrl(t.code), venue: venueInfo.name.value, logo: venueInfo.logo.value })
       await new Promise(r => setTimeout(r, 400))
     }
+  }
+  catch (e) {
+    err.value = (e as Error).message
   }
   finally {
     downloading.value = false
@@ -575,7 +579,7 @@ async function downloadAll(): Promise<void> {
               :name="downloading ? 'i-lucide-loader-circle' : 'i-lucide-download'"
               class="size-4"
               :class="{ 'animate-spin': downloading }"
-            /> {{ downloading ? 'Mengunduh…' : 'Unduh semua QR' }}
+            /> {{ downloading ? 'Mengunduh…' : 'Unduh semua QR HD' }}
           </button>
           <button
             class="btn btn-soft"

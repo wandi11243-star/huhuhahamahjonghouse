@@ -18,6 +18,8 @@ const TILE = '#fffcf3'
 const INK = '#2a1512'
 const LIGHT = '#ffffff'
 const CINNABAR = '#d11f2a'
+/** Unduhan 3x lebih rapat: 4500 × 3000, tajam sampai 38 × 25 cm di 300 dpi, dan masih di bawah batas kanvas iPhone (16,7 juta piksel). */
+const HD = 3
 
 /** Alamat meja dari kodenya, memakai situs yang sedang dibuka. */
 export const tableUrl = (code: string): string => `${publicOrigin()}/m/${code}`
@@ -69,19 +71,21 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
 }
 
 /**
- * Kartu QR meja berbingkai Huhuhaha dalam bentuk mendatar (PNG 1500 × 1000), siap dicetak atau diunduh:
+ * Kartu QR meja berbingkai Huhuhaha dalam bentuk mendatar (1500 × 1000 dikali `scale`), siap dicetak atau diunduh:
  * QR besar di kiri, logo, nama meja, dan cara pakai di kanan. Digambar di browser, jadi tidak perlu server.
  */
-export async function drawQrCard(input: QrCardInput): Promise<HTMLCanvasElement> {
+export async function drawQrCard(input: QrCardInput, scale = 1): Promise<HTMLCanvasElement> {
   const display = '"Baloo 2", "Plus Jakarta Sans", sans-serif'
   const sans = '"Plus Jakarta Sans", sans-serif'
   await Promise.all([document.fonts.load(`800 80px "Baloo 2"`), document.fonts.load(`600 30px "Plus Jakarta Sans"`)]).catch(() => undefined)
   const logo = await loadImage(input.logo)
 
   const c = document.createElement('canvas')
-  c.width = W
-  c.height = H
+  c.width = W * scale
+  c.height = H * scale
   const ctx = c.getContext('2d')!
+  ctx.scale(scale, scale)
+  ctx.imageSmoothingQuality = 'high'
   ctx.textBaseline = 'alphabetic'
 
   // Bingkai hijau dengan pinggir tua dan titik-titik putih di sudut.
@@ -111,8 +115,8 @@ export async function drawQrCard(input: QrCardInput): Promise<HTMLCanvasElement>
   const n = qr.size
   const cell = Math.floor(680 / n)
   const qrW = cell * n
-  const qx = cx + (card - qrW) / 2
-  const qy = cy + (card - qrW) / 2
+  const qx = cx + Math.floor((card - qrW) / 2)
+  const qy = cy + Math.floor((card - qrW) / 2)
   ctx.fillStyle = '#ffffff'
   rounded(ctx, qx - 16, qy - 16, qrW + 32, qrW + 32, 24)
   ctx.fill()
@@ -172,17 +176,24 @@ export async function drawQrCard(input: QrCardInput): Promise<HTMLCanvasElement>
   return c
 }
 
-/** Kartu QR sebagai alamat gambar PNG, untuk ditampilkan atau diunduh. */
+/** Kartu QR sebagai alamat gambar PNG, untuk ditampilkan. */
 export async function qrCardUrl(input: QrCardInput): Promise<string> {
   return (await drawQrCard(input)).toDataURL('image/png')
 }
 
-/** Unduh satu kartu QR sebagai PNG. */
-export function downloadPng(dataUrl: string, name: string): void {
+/** Unduh satu kartu QR sebagai PNG HD. */
+export async function downloadQrCard(input: QrCardInput): Promise<void> {
+  const canvas = await drawQrCard(input, HD)
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) {
+    throw new Error('Gambar QR gagal dibuat. Coba lagi.')
+  }
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
-  a.href = dataUrl
-  a.download = name
+  a.href = url
+  a.download = qrFileName(input.table)
   document.body.appendChild(a)
   a.click()
   a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }

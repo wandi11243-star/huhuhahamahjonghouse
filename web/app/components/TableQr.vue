@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { downloadPng, qrCardUrl, qrFileName, tableUrl } from '~/utils/qr-card'
+import { downloadQrCard, qrCardUrl, tableUrl } from '~/utils/qr-card'
 
 /** Kartu QR berbingkai untuk satu meja, dengan tombol unduh. */
 const props = defineProps<{ table: string, code: string, compact?: boolean }>()
@@ -23,8 +23,25 @@ async function copyLink(): Promise<void> {
   }, 2000)
 }
 
-watch([() => props.table, () => props.code, logo, name], async () => {
-  src.value = await qrCardUrl({ table: props.table, url: link.value, venue: name.value, logo: logo.value })
+const card = computed(() => ({ table: props.table, url: link.value, venue: name.value, logo: logo.value }))
+const downloading = ref(false)
+const err = ref('')
+async function download(): Promise<void> {
+  downloading.value = true
+  err.value = ''
+  try {
+    await downloadQrCard(card.value)
+  }
+  catch (e) {
+    err.value = (e as Error).message
+  }
+  finally {
+    downloading.value = false
+  }
+}
+
+watch(card, async () => {
+  src.value = await qrCardUrl(card.value)
 }, { immediate: true })
 
 defineExpose({ src })
@@ -60,14 +77,22 @@ defineExpose({ src })
       <button
         type="button"
         class="btn btn-sm btn-line"
-        :disabled="!src"
-        @click="downloadPng(src, qrFileName(table))"
+        :disabled="!src || downloading"
+        @click="download"
       >
         <UIcon
-          name="i-lucide-download"
+          :name="downloading ? 'i-lucide-loader-circle' : 'i-lucide-download'"
           class="size-4"
-        /> Unduh QR {{ compact ? '' : table }}
+          :class="{ 'animate-spin': downloading }"
+        /> {{ downloading ? 'Mengunduh…' : `Unduh QR HD ${compact ? '' : table}` }}
       </button>
     </div>
+    <p
+      v-if="err"
+      role="alert"
+      class="mt-2 text-sm text-cinnabar print:hidden"
+    >
+      {{ err }}
+    </p>
   </div>
 </template>
