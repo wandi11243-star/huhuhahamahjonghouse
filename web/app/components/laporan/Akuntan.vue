@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Account, Line } from '~/utils/finance'
-import { REF } from '~/utils/finance'
+import { CODE_PREFIX, codeProblem, REF, suggestCode } from '~/utils/finance'
 import { jam, rupiah } from '~/utils/format'
 
 /** Catatan lengkap dengan istilah akuntansi: neraca, jurnal, buku besar, dan daftar akun. */
@@ -63,8 +63,28 @@ const groups = computed(() => {
   return g
 })
 const edit = ref<AccountEdit | null>(null)
+const usedCodes = computed(() => (accounts.value ?? []).map(a => a.code))
+function openAccount(e: AccountEdit): void {
+  err.value = ''
+  edit.value = e
+}
+const addAccount = () => openAccount({ create: true, code: suggestCode('beban', usedCodes.value), name: '', type: 'beban' })
+/** Ganti jenis: kode ikut diganti, kecuali angka depannya memang sudah cocok. */
+function typeChanged(): void {
+  const e = edit.value
+  if (e && !CODE_PREFIX[e.type]?.includes(e.code[0] ?? '')) {
+    e.code = suggestCode(e.type, usedCodes.value)
+  }
+}
 async function saveAccount(): Promise<void> {
   const e = edit.value
+  if (e?.create) {
+    e.code = e.code.trim()
+    err.value = codeProblem(e.code, e.type, TYPE_NAME[e.type] ?? '', usedCodes.value)
+    if (err.value) {
+      return
+    }
+  }
   if (e && await act(() => post('/pos/finance/accounts', { create: e.create, code: e.code, name: e.name, type: e.type, active: e.active !== false }))) {
     edit.value = null
     await reloadAccounts()
@@ -347,7 +367,7 @@ async function saveAccount(): Promise<void> {
         <button
           type="button"
           class="btn btn-main"
-          @click="edit = { create: true, code: '6-', name: '', type: 'beban' }"
+          @click="addAccount"
         >
           <UIcon
             name="i-lucide-plus"
@@ -374,7 +394,7 @@ async function saveAccount(): Promise<void> {
             <span class="flex gap-3"><span class="num">{{ rupiah(a.balance ?? 0) }}</span><button
               type="button"
               class="btn btn-xs btn-line"
-              @click="edit = { ...a }"
+              @click="openAccount({ ...a })"
             >Ubah</button></span>
           </div>
         </KitPanel>
@@ -477,19 +497,11 @@ async function saveAccount(): Promise<void> {
       <KitErr :msg="err" />
       <div class="space-y-3">
         <template v-if="edit.create">
-          <KitField
-            label="Kode"
-            hint="Format 6-123. Awalan 1 aset, 2 kewajiban, 3 modal, 4 pendapatan, 5 dan 6 beban."
-          >
-            <input
-              v-model="edit.code"
-              class="field num"
-            >
-          </KitField>
           <KitField label="Jenis">
             <select
               v-model="edit.type"
               class="field"
+              @change="typeChanged"
             >
               <option
                 v-for="(t, k) in TYPE_NAME"
@@ -499,6 +511,16 @@ async function saveAccount(): Promise<void> {
                 {{ t }}
               </option>
             </select>
+          </KitField>
+          <KitField
+            label="Kode"
+            :hint="`Sudah diisi otomatis dengan kode yang belum dipakai. Kalau mau diganti: 1 angka, tanda strip, lalu 3 angka. Contoh: ${suggestCode(edit.type, usedCodes)}.`"
+          >
+            <input
+              v-model="edit.code"
+              class="field num"
+              maxlength="8"
+            >
           </KitField>
         </template>
         <KitField label="Nama">

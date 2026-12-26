@@ -38,8 +38,8 @@ class AccountRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'code.regex' => 'Kode akun berformat 6-123.',
-            'code.unique' => 'Kode akun sudah dipakai.',
+            'code.regex' => 'Kode harus 1 angka, tanda strip, lalu 3 angka. Contoh: 1-300.',
+            'code.unique' => 'Kode akun sudah dipakai. Pakai kode lain.',
             'name.*' => 'Isi nama akun.',
             'type.*' => 'Pilih jenis akun.',
         ];
