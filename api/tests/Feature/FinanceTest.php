@@ -225,7 +225,8 @@ it('manages accounts and system accounts cannot be disabled', function (): void 
 
     $this->postJson('/api/v1/pos/finance/accounts', ['create' => true, 'code' => '6-123', 'name' => 'Parkir', 'type' => 'beban'])->assertOk();
     $this->postJson('/api/v1/pos/finance/accounts', ['create' => true, 'code' => '6-123', 'name' => 'Parkir lagi', 'type' => 'beban'])->assertStatus(422);
-    $this->postJson('/api/v1/pos/finance/accounts', ['create' => true, 'code' => 'X', 'name' => 'Salah', 'type' => 'beban'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/finance/accounts', ['create' => true, 'code' => '1-1300', 'name' => 'Salah', 'type' => 'aset'])->assertStatus(422)
+        ->assertJsonPath('error.message', 'Kode harus 1 angka, tanda strip, lalu 3 angka. Contoh: 1-300.');
     $this->postJson('/api/v1/pos/finance/accounts', ['code' => '6-123', 'name' => 'Parkir motor', 'active' => false])->assertOk();
     $this->postJson('/api/v1/pos/finance/accounts', ['code' => Acc::KAS, 'name' => 'Kas', 'active' => false])->assertStatus(409);
     $this->postJson('/api/v1/pos/finance/accounts', ['code' => '9-999', 'name' => 'Hantu'])->assertNotFound();
