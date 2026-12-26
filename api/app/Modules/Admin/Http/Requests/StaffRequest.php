@@ -47,7 +47,7 @@ class StaffRequest extends FormRequest
     {
         return [
             'username.*' => 'Username 3 sampai 30 huruf kecil atau angka, tanpa spasi.',
-            'password.*' => 'Password minimal 8 karakter.',
+            'password.*' => 'Password minimal '.Staff::PASSWORD_MIN.' karakter.',
         ];
     }
 }

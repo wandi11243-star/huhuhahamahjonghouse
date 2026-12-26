@@ -20,7 +20,7 @@ class Staff extends Authenticatable
 {
     public const USERNAME_PATTERN = '/^[a-z0-9][a-z0-9._-]{2,29}$/';
 
-    public const PASSWORD_MIN = 8;
+    public const PASSWORD_MIN = 6;
 
     public $timestamps = false;
 

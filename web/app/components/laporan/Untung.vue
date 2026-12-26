@@ -8,9 +8,10 @@ import { downloadCsv } from '~/utils/range'
 const props = defineProps<{ range: [string, string] }>()
 defineEmits<{ catat: [] }>()
 
-interface PL { from: string, to: string, total_revenue: number, total_cogs: number, gross: number, total_opex: number, net: number, revenue: Line[], cogs: Line[], opex: Line[] }
+interface PL { from: string, to: string, total_revenue: number, total_cogs: number, gross: number, total_opex: number, net: number, revenue: Line[], cogs: Line[], opex: Line[], other_expenses: { name: string, balance: number }[] }
 
 const { data: pl, error } = usePoll<PL>(() => `/pos/finance/pl?from=${props.range[0]}&to=${props.range[1]}`, 0)
+const OTHER_EXPENSE = '6-900'
 const nonZero = (rows: Line[]): Line[] => rows.filter(r => r.balance)
 const margin = computed(() => (pl.value?.total_revenue ? Math.round((pl.value.net / pl.value.total_revenue) * 100) : null))
 function plCsv(): void {
@@ -109,12 +110,27 @@ function plCsv(): void {
         tone="red"
         icon="i-lucide-arrow-up-right"
       >
-        <KitRow
+        <template
           v-for="r in nonZero(pl.opex)"
           :key="r.code"
-          :k="r.name"
-          :v="rupiah(r.balance)"
-        />
+        >
+          <KitRow
+            :k="r.name"
+            :v="rupiah(r.balance)"
+          />
+          <div
+            v-if="r.code === OTHER_EXPENSE && pl.other_expenses.length"
+            class="mb-1 pl-4"
+          >
+            <KitRow
+              v-for="x in pl.other_expenses"
+              :key="x.name"
+              :k="x.name"
+              :v="rupiah(x.balance)"
+              muted
+            />
+          </div>
+        </template>
         <KitRow
           k="Total biaya"
           :v="rupiah(pl.total_opex)"

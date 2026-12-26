@@ -63,6 +63,22 @@ it('lets a cashier record expenses but not owner-only entries', function (): voi
     expect(app(JournalService::class)->accountBalance(Acc::KAS, app(SettingsService::class)->today()))->toBe(-25000);
 });
 
+it('requires a name for other expenses and lists them by name in the profit and loss report', function (): void {
+    financeActAs(financeStaff('owner', 'Pemilik'));
+    $day = app(SettingsService::class)->today();
+    $other = fn (int $amount, array $extra) => $this->postJson('/api/v1/pos/finance/cash', ['type' => 'biaya', 'account' => Acc::BEBAN_LAIN, 'amount' => $amount, 'method' => 'tunai', ...$extra]);
+
+    $other(10000, ['memo' => 'Tanpa nama'])->assertStatus(422)->assertJsonPath('error.message', 'Isi nama biayanya, 3 sampai 40 huruf.');
+    $other(20000, ['name' => 'Parkir', 'memo' => ''])->assertCreated();
+    $other(5000, ['name' => 'parkir', 'memo' => str_repeat('a', 200)])->assertCreated();
+    $other(90000, ['name' => 'Sumbangan RT', 'memo' => 'Acara 17-an'])->assertCreated();
+    $this->postJson('/api/v1/pos/finance/cash', ['type' => 'biaya', 'account' => '6-500', 'amount' => 1000, 'method' => 'tunai', 'memo' => ''])->assertStatus(422);
+
+    $report = $this->getJson("/api/v1/pos/finance/pl?from={$day}&to={$day}")->assertOk()->json('data');
+    expect($report['other_expenses'])->toBe([['name' => 'Sumbangan RT', 'balance' => 90000], ['name' => 'Parkir', 'balance' => 25000]])
+        ->and($report['total_opex'])->toBe(115000);
+});
+
 it('blocks floor staff and anonymous users from finance', function (): void {
     $this->getJson('/api/v1/pos/finance/accounts')->assertStatus(401);
     financeActAs(financeStaff('floor', 'Lantai'));

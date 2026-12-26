@@ -155,15 +155,20 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
   })
 
   await test.step('empat pemain duduk', async () => {
+    // Tunggu server menerima kursinya. Kalau tidak, pemain berikutnya bisa menekan kursi yang sama dan ditolak.
+    const sit = async (p: Page, button: string): Promise<void> => {
+      const joined = p.waitForResponse(r => r.url().endsWith('/play/join'))
+      await p.getByRole('button', { name: button }).first().click()
+      expect((await joined).ok()).toBe(true)
+      await expect(p.getByText('Kamu').first()).toBeVisible()
+    }
     await players[0]!.goto(`/m/${TABLE}`)
     await expect(players[0]!.getByRole('link', { name: 'Lihat aturan main' })).toBeVisible()
     await players[0]!.screenshot({ path: 'test-results/shots/meja-belum-duduk.png' })
-    await players[0]!.getByRole('button', { name: 'Duduk dan mulai' }).click()
-    await expect(players[0]!.getByText('Kamu').first()).toBeVisible()
+    await sit(players[0]!, 'Duduk dan mulai')
     for (const p of players.slice(1)) {
       await p.goto(`/m/${TABLE}`)
-      await p.getByRole('button', { name: 'Duduk di sini' }).first().click()
-      await expect(p.getByText('Kamu').first()).toBeVisible()
+      await sit(p, 'Duduk di sini')
     }
   })
 
@@ -224,6 +229,12 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await pos.route('**/split', async (route) => {
       await new Promise(done => setTimeout(done, 800))
       await route.continue()
+    })
+    // Jawaban pengembalian dilambatkan sampai penyegaran otomatis (5 detik) lebih dulu menampilkan uangnya sudah kembali.
+    await pos.route('**/prepay/*/cancel', async (route) => {
+      const response = await route.fetch()
+      await new Promise(done => setTimeout(done, 6000))
+      await route.fulfill({ response })
     })
     await split.getByRole('button', { name: 'Kembalikan uang Bu Lina' }).click()
     await expect(split.getByText(/^Sudah bayar Rp/)).toHaveCount(0)
@@ -323,6 +334,16 @@ test('alur kasir dan pemain dari awal sampai lunas', async ({ browser }) => {
     await pos.getByRole('button', { name: 'Simpan transaksi' }).click()
     await expect(pos.getByText(/Rp.?25\.000 tercatat/)).toBeVisible()
     await pos.screenshot({ path: 'test-results/shots/catat-biaya.png', fullPage: true })
+    await pos.getByLabel('Untuk biaya apa').selectOption({ label: 'Beban lain-lain' })
+    await pos.getByLabel('Jumlah').fill('5000')
+    await expect(pos.getByRole('button', { name: 'Simpan transaksi' })).toBeDisabled()
+    await pos.getByLabel('Nama biaya').fill('Parkir')
+    await pos.screenshot({ path: 'test-results/shots/catat-biaya-lain.png', fullPage: true })
+    await pos.getByRole('button', { name: 'Simpan transaksi' }).click()
+    await expect(pos.getByText(/Parkir Rp.?5\.000 tercatat/)).toBeVisible()
+    await pos.getByRole('tab', { name: /Untung rugi/ }).click()
+    await expect(pos.getByText('Parkir', { exact: true })).toBeVisible()
+    await pos.screenshot({ path: 'test-results/shots/untung-rugi-lain.png', fullPage: true })
     await pos.getByRole('tab', { name: /Uang masuk & keluar/ }).click()
     await expect(pos.getByText('Uang di akhir')).toBeVisible()
     await pos.screenshot({ path: 'test-results/shots/uang-masuk-keluar.png', fullPage: true })

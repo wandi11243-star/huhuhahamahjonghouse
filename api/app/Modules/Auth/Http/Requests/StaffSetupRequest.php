@@ -50,7 +50,7 @@ class StaffSetupRequest extends FormRequest
         return [
             'name.*' => 'Isi nama pemilik.',
             'username.*' => 'Username 3 sampai 30 huruf kecil atau angka, tanpa spasi.',
-            'password.*' => 'Password minimal 8 karakter.',
+            'password.*' => 'Password minimal '.Staff::PASSWORD_MIN.' karakter.',
             'pin.*' => 'PIN harus 6 angka.',
         ];
     }

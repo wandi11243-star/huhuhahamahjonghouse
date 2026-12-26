@@ -238,6 +238,7 @@ export const GUIDE: GuideTopic[] = [
     steps: [
       'Buka Laporan & keuangan, lalu tekan Catat biaya.',
       'Pilih jenisnya, untuk biaya apa, jumlah, dan dibayar dari mana.',
+      'Untuk Beban lain-lain, ketik nama biayanya, misalnya parkir.',
       'Tulis keterangan yang jelas, lalu tekan Simpan transaksi.',
     ],
     notes: ['Simpan nota aslinya.', 'Salah catat dibetulkan pemilik lewat Jurnal manual, tidak bisa dihapus.'],

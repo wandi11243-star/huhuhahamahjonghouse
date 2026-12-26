@@ -14,24 +14,29 @@ const TYPES: [string, string, string][] = [
   ['pindah', 'Pindah kas dan bank', 'Setor tunai ke bank, atau tarik dari bank ke laci.'],
   ['pendapatan', 'Pendapatan lain', 'Uang masuk di luar penjualan, misalnya sewa tempat untuk acara.'],
 ]
+/** Akun beban lain-lain: nama biayanya diketik sendiri. */
+const OTHER_EXPENSE = '6-900'
 const HIDDEN_EXPENSE = ['5-100', '5-200', '6-700', '6-800', '6-950']
 
 const err = ref('')
 const msg = ref('')
-const f = reactive({ type: 'biaya', account: '', amount: '' as number | '', method: 'tunai', direction: 'ke_bank', memo: '' })
+const f = reactive({ type: 'biaya', account: '', name: '', amount: '' as number | '', method: 'tunai', direction: 'ke_bank', memo: '' })
 const types = computed(() => (props.owner ? TYPES : TYPES.slice(0, 1)))
 const beban = computed(() => (accounts.value ?? []).filter(a => a.type === 'beban' && a.active && !HIDDEN_EXPENSE.includes(a.code)))
 const incoming = computed(() => f.type === 'modal' || f.type === 'pendapatan')
+const isOther = computed(() => f.type === 'biaya' && f.account === OTHER_EXPENSE)
+const ready = computed(() => Boolean(f.amount) && (!isOther.value || f.name.trim().length >= 3))
 async function submit(): Promise<void> {
   const amount = Number(f.amount)
-  const label = types.value.find(t => t[0] === f.type)?.[1] ?? ''
+  const label = isOther.value ? f.name.trim() : types.value.find(t => t[0] === f.type)?.[1] ?? ''
   err.value = ''
   msg.value = ''
   try {
-    await post('/pos/finance/cash', { ...f, amount, account: f.account || undefined })
+    await post('/pos/finance/cash', { ...f, amount, account: f.account || undefined, name: isOther.value ? f.name.trim() : undefined })
     msg.value = `${label} ${rupiah(amount)} tercatat.`
     f.amount = ''
     f.memo = ''
+    f.name = ''
   }
   catch (e) {
     err.value = (e as Error).message
@@ -90,6 +95,17 @@ async function submit(): Promise<void> {
             </option>
           </select>
         </KitField>
+        <KitField
+          v-if="isOther"
+          label="Nama biaya"
+          hint="Contoh: parkir, sumbangan RT, fotokopi."
+        >
+          <input
+            v-model="f.name"
+            class="field"
+            maxlength="40"
+          >
+        </KitField>
         <KitField label="Jumlah">
           <KitMoney v-model="f.amount" />
         </KitField>
@@ -124,7 +140,7 @@ async function submit(): Promise<void> {
           </button>
         </div>
         <KitField
-          label="Keterangan"
+          :label="isOther ? 'Keterangan (boleh kosong)' : 'Keterangan'"
           hint="Contoh: token listrik November, gaji Rina minggu 2."
         >
           <input
@@ -135,7 +151,7 @@ async function submit(): Promise<void> {
         <button
           type="button"
           class="btn btn-main w-full"
-          :disabled="!f.amount"
+          :disabled="!ready"
           @click="submit"
         >
           Simpan transaksi

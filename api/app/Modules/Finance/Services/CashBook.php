@@ -23,10 +23,13 @@ class CashBook
         'pendapatan' => 'Pendapatan lain',
     ];
 
+    /** Pemisah nama biaya dan keterangan di memo jurnal biaya lain-lain. */
+    public const NAME_SEPARATOR = ' · ';
+
     public function __construct(private readonly JournalService $journals, private readonly AuditLogger $audit) {}
 
     /**
-     * @param  array{type: string, amount: int, memo: string, method?: string|null, account?: string|null, direction?: string|null}  $in
+     * @param  array{type: string, amount: int, memo?: string|null, name?: string|null, method?: string|null, account?: string|null, direction?: string|null}  $in
      * @return int id jurnal
      */
     public function record(array $in, Staff $staff): int
@@ -37,7 +40,7 @@ class CashBook
         }
         $day = $this->journals->assertOpen();
         $n = $in['amount'];
-        $note = trim($in['memo']);
+        $note = $this->note($in);
         $src = Acc::cashAccount((string) ($in['method'] ?? 'tunai'));
 
         $lines = match ($type) {
@@ -109,6 +112,23 @@ class CashBook
             throw DomainFail::conflict('Akun sistem tidak bisa dinonaktifkan.');
         }
         $account->update(['name' => $name, 'active' => $active]);
+    }
+
+    /**
+     * Keterangan jurnal. Biaya lain-lain diawali nama biayanya supaya bisa dirinci di laporan untung rugi.
+     *
+     * @param  array{type: string, memo?: string|null, name?: string|null, account?: string|null}  $in
+     */
+    private function note(array $in): string
+    {
+        $memo = trim((string) ($in['memo'] ?? ''));
+        if ($in['type'] !== 'biaya' || ($in['account'] ?? null) !== Acc::BEBAN_LAIN) {
+            return $memo;
+        }
+        $name = trim(str_replace(trim(self::NAME_SEPARATOR), ' ', (string) ($in['name'] ?? '')));
+        $room = 255 - mb_strlen(self::TYPES['biaya'].': '.$name.self::NAME_SEPARATOR);
+
+        return $memo === '' ? $name : $name.self::NAME_SEPARATOR.mb_substr($memo, 0, $room);
     }
 
     /**

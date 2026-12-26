@@ -98,7 +98,7 @@ it('lets an account from before passwords existed sign in with its PIN until a p
     $this->postJson('/api/v1/staff/login', ['username' => 'pemilik', 'password' => '111111'])->assertOk();
     $this->getJson('/api/v1/pos/staff')->assertJsonPath('data.0.has_password', 0);
 
-    $this->postJson('/api/v1/pos/staff', ['id' => $owner->id, 'password' => 'pendek'])->assertStatus(422);
+    $this->postJson('/api/v1/pos/staff', ['id' => $owner->id, 'password' => 'lima5'])->assertStatus(422);
     $this->postJson('/api/v1/pos/staff', ['id' => $owner->id, 'password' => 'rahasia-toko'])->assertOk();
     // Mengganti password mengakhiri sesi lama.
     $this->app['auth']->forgetGuards();

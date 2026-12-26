@@ -23,6 +23,7 @@ const props = defineProps<{
   total: number
   table: number
   items: { id: number, name: string, amount: number }[]
+  locked?: boolean
 }>()
 const emit = defineEmits<{ close: [], save: [state: SplitState | null], pay: [row: SplitPay], payEach: [rows: SplitPay[]], payRest: [], refund: [id: number] }>()
 
@@ -113,198 +114,203 @@ function payEach(): void {
     wide
     @close="emit('close')"
   >
-    <p class="text-sm">
-      Sewa meja dibagi di antara yang sedang duduk pada waktu itu. Tiap orang bisa bayar bagiannya sendiri, atau satu orang bayar semuanya.
-    </p>
-    <ul class="mt-4 space-y-3">
-      <li
-        v-for="(p, i) in people"
-        :key="i"
-        class="rounded-xl border-2 border-pos p-3"
-      >
-        <div class="flex items-center gap-2">
-          <input
-            v-model="p.name"
-            :aria-label="`Nama orang ${i + 1}`"
-            maxlength="64"
-            class="field field-sm min-w-0 flex-1 font-bold"
-            :disabled="!!dues[i]?.paid"
-            @change="keep"
-          >
-          <b
-            class="num min-w-24 text-right text-lg"
-            :aria-label="`Bagian ${p.name}`"
-          >{{ rupiah(dues[i]?.share ?? 0) }}</b>
-          <button
-            type="button"
-            class="grid size-10 place-items-center text-red-dot disabled:opacity-30"
-            :aria-label="`Hapus ${p.name}`"
-            :disabled="people.length < 2 || !!dues[i]?.paid"
-            @click="remove(i)"
-          >
-            <UIcon
-              name="i-lucide-x"
-              class="size-5"
-            />
-          </button>
-        </div>
-        <div class="mt-2 flex flex-wrap items-end gap-3">
-          <KitField label="Datang">
-            <input
-              type="time"
-              class="field field-sm num"
-              :value="toClock(first(p))"
-              @change="setFrom(p, ($event.target as HTMLInputElement).value)"
-            >
-          </KitField>
-          <KitField label="Pulang">
-            <input
-              type="time"
-              class="field field-sm num"
-              :value="leftAt(p) === null ? (running ? '' : toClock(end)) : toClock(Math.min(leftAt(p)!, end))"
-              @change="setTo(p, ($event.target as HTMLInputElement).value)"
-            >
-          </KitField>
-          <p
-            class="pb-2 text-sm"
-            :class="backwards(p) ? 'font-semibold text-red-dot' : 'text-ink/70'"
-          >
-            {{ backwards(p) ? 'Jam pulang harus setelah jam datang' : `Duduk ${durasi(minutesOf(p, start, end))}` }}{{ running && leftAt(p) === null ? ', masih duduk' : '' }}
-          </p>
-        </div>
-        <p
-          v-for="x in paidBy(p, paid)"
-          :key="x.id"
-          class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-pos px-3 py-2 text-sm"
-        >
-          <span class="font-semibold text-bamboo">Sudah bayar {{ rupiah(x.amount) }}, jam {{ jam(x.at) }}</span>
-          <button
-            v-if="money"
-            type="button"
-            class="btn btn-xs btn-danger"
-            :aria-label="`Kembalikan uang ${p.name}`"
-            @click="emit('refund', x.id)"
-          >
-            Kembalikan
-          </button>
-        </p>
-        <button
-          v-if="money && (dues[i]?.due ?? 0) > 0"
-          type="button"
-          class="btn btn-main mt-2 w-full py-2"
-          :disabled="!!problem"
-          @click="payOne(i)"
-        >
-          {{ p.name }} bayar {{ rupiah(dues[i]!.due) }}
-        </button>
-      </li>
-    </ul>
-    <div class="mt-3 flex flex-wrap gap-2">
-      <button
-        type="button"
-        class="btn btn-soft py-2 text-sm"
-        :disabled="people.length >= MAX"
-        @click="add"
-      >
-        <UIcon
-          name="i-lucide-plus"
-          class="size-4"
-        /> Tambah orang
-      </button>
-      <button
-        v-if="edited"
-        type="button"
-        class="btn btn-soft py-2 text-sm"
-        @click="reset"
-      >
-        Kembalikan ke catatan meja
-      </button>
-    </div>
-
     <div
-      v-if="items.length"
-      class="mt-5"
+      :inert="locked"
+      :class="{ 'opacity-60': locked }"
     >
-      <h3 class="font-bold">
-        Pesanan milik siapa?
-      </h3>
-      <ul>
+      <p class="text-sm">
+        Sewa meja dibagi di antara yang sedang duduk pada waktu itu. Tiap orang bisa bayar bagiannya sendiri, atau satu orang bayar semuanya.
+      </p>
+      <ul class="mt-4 space-y-3">
         <li
-          v-for="x in items"
-          :key="x.id"
-          class="flex items-center justify-between gap-3 py-2"
+          v-for="(p, i) in people"
+          :key="i"
+          class="rounded-xl border-2 border-pos p-3"
         >
-          <span class="min-w-0 text-sm">{{ x.name }}<span class="num block text-ink/70">{{ rupiah(x.amount) }}</span></span>
-          <select
-            class="field field-sm !w-44"
-            :aria-label="`Pemilik ${x.name}`"
-            :value="owners[x.id] ?? ''"
-            @change="setOwner(x.id, ($event.target as HTMLSelectElement).value)"
-          >
-            <option value="">
-              Dibagi rata
-            </option>
-            <option
-              v-for="(p, i) in people"
-              :key="i"
-              :value="i"
+          <div class="flex items-center gap-2">
+            <input
+              v-model="p.name"
+              :aria-label="`Nama orang ${i + 1}`"
+              maxlength="64"
+              class="field field-sm min-w-0 flex-1 font-bold"
+              :disabled="!!dues[i]?.paid"
+              @change="keep"
             >
-              {{ p.name }}
-            </option>
-          </select>
+            <b
+              class="num min-w-24 text-right text-lg"
+              :aria-label="`Bagian ${p.name}`"
+            >{{ rupiah(dues[i]?.share ?? 0) }}</b>
+            <button
+              type="button"
+              class="grid size-10 place-items-center text-red-dot disabled:opacity-30"
+              :aria-label="`Hapus ${p.name}`"
+              :disabled="people.length < 2 || !!dues[i]?.paid"
+              @click="remove(i)"
+            >
+              <UIcon
+                name="i-lucide-x"
+                class="size-5"
+              />
+            </button>
+          </div>
+          <div class="mt-2 flex flex-wrap items-end gap-3">
+            <KitField label="Datang">
+              <input
+                type="time"
+                class="field field-sm num"
+                :value="toClock(first(p))"
+                @change="setFrom(p, ($event.target as HTMLInputElement).value)"
+              >
+            </KitField>
+            <KitField label="Pulang">
+              <input
+                type="time"
+                class="field field-sm num"
+                :value="leftAt(p) === null ? (running ? '' : toClock(end)) : toClock(Math.min(leftAt(p)!, end))"
+                @change="setTo(p, ($event.target as HTMLInputElement).value)"
+              >
+            </KitField>
+            <p
+              class="pb-2 text-sm"
+              :class="backwards(p) ? 'font-semibold text-red-dot' : 'text-ink/70'"
+            >
+              {{ backwards(p) ? 'Jam pulang harus setelah jam datang' : `Duduk ${durasi(minutesOf(p, start, end))}` }}{{ running && leftAt(p) === null ? ', masih duduk' : '' }}
+            </p>
+          </div>
+          <p
+            v-for="x in paidBy(p, paid)"
+            :key="x.id"
+            class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-pos px-3 py-2 text-sm"
+          >
+            <span class="font-semibold text-bamboo">Sudah bayar {{ rupiah(x.amount) }}, jam {{ jam(x.at) }}</span>
+            <button
+              v-if="money"
+              type="button"
+              class="btn btn-xs btn-danger"
+              :aria-label="`Kembalikan uang ${p.name}`"
+              @click="emit('refund', x.id)"
+            >
+              Kembalikan
+            </button>
+          </p>
+          <button
+            v-if="money && (dues[i]?.due ?? 0) > 0"
+            type="button"
+            class="btn btn-main mt-2 w-full py-2"
+            :disabled="!!problem"
+            @click="payOne(i)"
+          >
+            {{ p.name }} bayar {{ rupiah(dues[i]!.due) }}
+          </button>
         </li>
       </ul>
-    </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="btn btn-soft py-2 text-sm"
+          :disabled="people.length >= MAX"
+          @click="add"
+        >
+          <UIcon
+            name="i-lucide-plus"
+            class="size-4"
+          /> Tambah orang
+        </button>
+        <button
+          v-if="edited"
+          type="button"
+          class="btn btn-soft py-2 text-sm"
+          @click="reset"
+        >
+          Kembalikan ke catatan meja
+        </button>
+      </div>
 
-    <div class="num mt-4 border-t border-pos pt-3">
+      <div
+        v-if="items.length"
+        class="mt-5"
+      >
+        <h3 class="font-bold">
+          Pesanan milik siapa?
+        </h3>
+        <ul>
+          <li
+            v-for="x in items"
+            :key="x.id"
+            class="flex items-center justify-between gap-3 py-2"
+          >
+            <span class="min-w-0 text-sm">{{ x.name }}<span class="num block text-ink/70">{{ rupiah(x.amount) }}</span></span>
+            <select
+              class="field field-sm !w-44"
+              :aria-label="`Pemilik ${x.name}`"
+              :value="owners[x.id] ?? ''"
+              @change="setOwner(x.id, ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">
+                Dibagi rata
+              </option>
+              <option
+                v-for="(p, i) in people"
+                :key="i"
+                :value="i"
+              >
+                {{ p.name }}
+              </option>
+            </select>
+          </li>
+        </ul>
+      </div>
+
+      <div class="num mt-4 border-t border-pos pt-3">
+        <p
+          v-if="paidTotal"
+          class="flex justify-between text-sm"
+        >
+          <span>Sudah dibayar</span><span>{{ rupiah(paidTotal) }} dari {{ rupiah(total) }}</span>
+        </p>
+        <p class="flex justify-between text-lg font-bold">
+          <span>{{ rest < 0 ? 'Kelebihan bayar' : paidTotal ? 'Sisa' : 'Total' }}{{ running ? ' sementara' : '' }}</span><span>{{ rupiah(Math.abs(rest)) }}</span>
+        </p>
+      </div>
       <p
-        v-if="paidTotal"
-        class="flex justify-between text-sm"
+        v-if="problem"
+        class="mt-2 font-semibold text-red-dot"
       >
-        <span>Sudah dibayar</span><span>{{ rupiah(paidTotal) }} dari {{ rupiah(total) }}</span>
+        {{ problem }}
       </p>
-      <p class="flex justify-between text-lg font-bold">
-        <span>{{ rest < 0 ? 'Kelebihan bayar' : paidTotal ? 'Sisa' : 'Total' }}{{ running ? ' sementara' : '' }}</span><span>{{ rupiah(Math.abs(rest)) }}</span>
+      <p
+        v-if="rest < 0"
+        class="mt-2 rounded-lg bg-gold p-3 text-sm font-semibold"
+      >
+        Yang dibayar lebih besar dari tagihan. Tekan Kembalikan di salah satu orang, lalu catat lagi nominalnya.
       </p>
-    </div>
-    <p
-      v-if="problem"
-      class="mt-2 font-semibold text-red-dot"
-    >
-      {{ problem }}
-    </p>
-    <p
-      v-if="rest < 0"
-      class="mt-2 rounded-lg bg-gold p-3 text-sm font-semibold"
-    >
-      Yang dibayar lebih besar dari tagihan. Tekan Kembalikan di salah satu orang, lalu catat lagi nominalnya.
-    </p>
-    <p
-      v-else-if="running"
-      class="mt-2 rounded-lg bg-pos p-3 text-sm"
-    >
-      Meja masih jalan. Yang bayar sekarang dihitung pulang saat ini. Kalau satu orang mau bayar semuanya, hentikan waktu meja dulu.
-    </p>
-    <div
-      v-else-if="canClose && rest > 0"
-      class="mt-3 grid gap-2 sm:grid-cols-2"
-    >
-      <button
-        type="button"
-        class="btn btn-main py-3"
-        @click="emit('payRest')"
+      <p
+        v-else-if="running"
+        class="mt-2 rounded-lg bg-pos p-3 text-sm"
       >
-        Satu orang bayar {{ paidTotal ? 'sisanya' : 'semua' }}
-      </button>
-      <button
-        v-if="unpaid.length > 1"
-        type="button"
-        class="btn btn-gold py-3"
-        :disabled="!!problem"
-        @click="payEach"
+        Meja masih jalan. Yang bayar sekarang dihitung pulang saat ini. Kalau satu orang mau bayar semuanya, hentikan waktu meja dulu.
+      </p>
+      <div
+        v-else-if="canClose && rest > 0"
+        class="mt-3 grid gap-2 sm:grid-cols-2"
       >
-        Catat {{ unpaid.length }} orang sekaligus
-      </button>
+        <button
+          type="button"
+          class="btn btn-main py-3"
+          @click="emit('payRest')"
+        >
+          Satu orang bayar {{ paidTotal ? 'sisanya' : 'semua' }}
+        </button>
+        <button
+          v-if="unpaid.length > 1"
+          type="button"
+          class="btn btn-gold py-3"
+          :disabled="!!problem"
+          @click="payEach"
+        >
+          Catat {{ unpaid.length }} orang sekaligus
+        </button>
+      </div>
     </div>
   </KitModal>
 </template>
