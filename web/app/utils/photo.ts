@@ -35,7 +35,9 @@ export async function shrinkPhoto(file: File, side: number): Promise<string> {
     c.width = Math.round(im.naturalWidth * k)
     c.height = Math.round(im.naturalHeight * k)
     c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height)
-    return c.toDataURL('image/jpeg', 0.85)
+    // Foto yang sangat ramai dipadatkan lagi supaya tidak ditolak server karena terlalu besar.
+    const out = c.toDataURL('image/jpeg', 0.85)
+    return out.length > 2_500_000 ? c.toDataURL('image/jpeg', 0.6) : out
   }
   catch {
     throw new Error('Foto ini tidak bisa dibuka. Coba foto lagi.')

@@ -499,6 +499,8 @@ test('foto ubin mengisi kalkulator, ubin yang diragukan ditanyakan, dan joker bi
     c.height = 600
     return c.toDataURL('image/png')
   })
+  // Di HP tombolnya langsung membuka kamera belakang, bukan galeri.
+  await expect(page.getByLabel('Foto ubin yang menang')).toHaveAttribute('capture', 'environment')
   await page.getByLabel('Foto ubin yang menang').setInputFiles({ name: 'ubin.png', mimeType: 'image/png', buffer: Buffer.from(png.split(',')[1]!, 'base64') })
   const doubt = page.getByRole('group', { name: 'Ubin yang diragukan 1' })
   await expect(doubt).toBeVisible()
