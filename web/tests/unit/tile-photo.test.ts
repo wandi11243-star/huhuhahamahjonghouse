@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { evaluateTiles } from '~/utils/mahjong'
-import { flipHints, jokerChoices, makeJoker, settle, swapOne, undoJoker } from '~/utils/tile-photo'
+import { flipHints, jokerChoices, makeJoker, settle, undoJoker } from '~/utils/tile-photo'
 
 // Tangan dari foto meja: 5 Karakter dan 4 Bambu jadi joker di hand itu.
 const FIVE = 'm9 m9 p1 p2 p3 m8 m5 m6 m5 s4 s6 s5 s8 s9 f2'.split(' ')
