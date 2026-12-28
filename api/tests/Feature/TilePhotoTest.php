@@ -23,12 +23,32 @@ function tilePhotoData(int $w = 800, int $h = 600): string
 }
 
 /**
- * @param  list<string>  $codes
+ * @param  array<mixed>  $answer
  * @return array<string, mixed>
  */
-function tileAnswer(array $codes): array
+function tileJson(array $answer): array
 {
-    return ['choices' => [['message' => ['content' => "```json\n".json_encode(['tiles' => array_map(fn (string $c): array => ['terlihat', $c], $codes)])."\n```"]]]];
+    return ['choices' => [['message' => ['content' => "```json\n".json_encode($answer)."\n```"]]]];
+}
+
+/**
+ * Jawaban baca ubin. Isi berupa kode, atau baris lengkap [angka pojok, gambar, kode].
+ *
+ * @param  list<string|list<string>>  $rows
+ * @return array<string, mixed>
+ */
+function tileAnswer(array $rows): array
+{
+    return tileJson(['tiles' => array_map(fn (string|array $r): array => is_array($r) ? $r : ['', '', $r], $rows)]);
+}
+
+/**
+ * @param  list<float>  $box
+ * @return array<string, mixed>
+ */
+function tilePlace(string $up = 'top', array $box = [0, 0, 1, 1]): array
+{
+    return tileJson(['up' => $up, 'box' => $box]);
 }
 
 function tileKeyOn(): void
@@ -71,38 +91,74 @@ it('reads tiles from a photo and drops anything that cannot be a tile', function
     $this->postJson('/api/v1/play/tile-photo', ['photo' => tilePhotoData()])->assertStatus(409);
 
     tileKeyOn();
-    Http::fake([TILE_CHAT => Http::response(tileAnswer(['m9', 'm9', 'm9', 'm9', 'm9', 'x7', 'f2', 'f2', 'dr', 'p0']))]);
+    // Ubin menghadap kiri dan hanya mengisi sebagian foto: foto dipotong lalu ditegakkan sebelum dibaca.
+    $read = tileAnswer(['m9', 'm9', 'm9', 'm9', 'm9', 'x7', 'f2', 'f2', 'dr', 'p0']);
+    Http::fake([TILE_CHAT => Http::sequence()->push(tilePlace('left', [0.25, 0.25, 0.75, 0.75]))->push(tilePlace())->push(tilePlace())->whenEmpty(Http::response($read))]);
     $this->postJson('/api/v1/play/tile-photo', ['photo' => tilePhotoData(3000, 1500)])->assertOk()
         ->assertExactJson(['data' => ['tiles' => ['m9', 'm9', 'm9', 'm9', 'f2', 'dr'], 'doubts' => [], 'checked' => true]]);
+    $sizes = Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/chat/completions') && $r->hasHeader('Authorization', 'Bearer sk-rahasia'))
+        ->map(function (array $pair): array {
+            // Foto pemain selalu gambar terakhir, setelah gambar contoh ubin.
+            $url = collect($pair[0]->data()['messages'][0]['content'])->where('type', 'image_url')->last()['image_url']['url'];
+
+            return array_slice((array) getimagesizefromstring((string) base64_decode(substr($url, strlen('data:image/jpeg;base64,')))), 0, 2);
+        })->values()->all();
+    expect($sizes)->toBe([...array_fill(0, 3, [768, 384]), ...array_fill(0, 7, [600, 1200])]);
     $this->postJson('/api/v1/pos/tile-photo', ['photo' => tilePhotoData()])->assertOk();
-
-    Http::assertSent(function (Request $r): bool {
-        if (! str_ends_with($r->url(), '/chat/completions')) {
-            return false;
-        }
-        $url = $r->data()['messages'][0]['content'][0]['image_url']['url'];
-        $size = getimagesizefromstring((string) base64_decode(substr($url, strlen('data:image/jpeg;base64,'))));
-
-        return $r->hasHeader('Authorization', 'Bearer sk-rahasia') && $size[0] === 1568 && $size[1] === 784;
-    });
     $this->postJson('/api/v1/play/tile-photo', ['photo' => 'data:image/jpeg;base64,eA=='])->assertStatus(422);
+});
+
+it('trusts the picture over the code and takes the majority of three readings', function (): void {
+    tileKeyOn();
+    $sure = [['red 9', 'black 六 above red 萬', 'm9'], ['red 9', '9 green sticks, no red stick', 's9'], ['red 9', '9 sticks, middle column red', 's9'], ['black 4', 'red 冬, green plant', 's1'], ['red 9', '9 green rings, 3x3', 'p9'], ['red 7', '7 rings', 's7'], ['red 1', 'round medallion with writing', 'jk']];
+    Http::fake([TILE_CHAT => Http::sequence()
+        // Bacaan cepat tidak lengkap, jadi tidak dipercaya walau sama persis.
+        ->push(tilePlace())->push(tilePlace())->push(tilePlace())->push(tileAnswer(['p3']))->push(tileAnswer(['p3']))->push(tileAnswer(['p3']))
+        ->push(tileAnswer([...$sure, 'p1']))->push(tileAnswer([...$sure, 'p2']))->push(tileAnswer([...$sure, 'p1']))->push(tileAnswer(['m1']))
+        // Dua bacaan pertama sama persis (urutannya boleh beda): sisanya tidak dipakai.
+        ->push(tilePlace())->push(tilePlace())->push(tilePlace())->push(tileAnswer(['p3']))->push(tileAnswer(['p3']))->push(tileAnswer(['p3']))
+        ->push(tileAnswer(['m1', 's6']))->push(tileAnswer(['s6', 'm1']))->push(tileAnswer(['p3']))->push(tileAnswer(['p3']))
+        ->push(tilePlace())->push(tilePlace())->push(tilePlace())->push(tileAnswer(['p3']))->push(tileAnswer(['p3']))->push(tileAnswer(['p3']))
+        ->push(tileAnswer(['m1', 's6']))->push(tileAnswer(['m1', 's8']))->push(tileAnswer(['m1', 'p3']))->push(tileAnswer(['p9']))]);
+
+    $send = fn () => $this->postJson('/api/v1/pos/tile-photo', ['photo' => tilePhotoData()])->assertOk()->json('data');
+    expect($send())->toBe(['tiles' => ['m6', 's6', 's6', 's9', 'f4', 'p7', 'p1', 'p1'], 'doubts' => [], 'checked' => true]);
+    expect($send())->toBe(['tiles' => ['m1', 's6'], 'doubts' => [], 'checked' => true]);
+    // Tiga jawaban berbeda untuk satu ubin: yang mirip ditawarkan.
+    expect($send())->toBe(['tiles' => ['m1', 's6'], 'doubts' => [['has' => 's6', 'maybe' => 's8']], 'checked' => true]);
+});
+
+it('uses two equal quick readings only when every tile fits its picture', function (): void {
+    tileKeyOn();
+    $quick = fn (array $rows): array => ['choices' => [['message' => ['content' => null, 'tool_calls' => [['function' => ['arguments' => json_encode(['tiles' => $rows])]]]]]]];
+    $good = [...array_fill(0, 4, ['red 1', 'black 一 above red 萬', 'm1']), ...array_fill(0, 4, ['red 7', '7 rings', 'p7']), ...array_fill(0, 4, ['red 6', '6 green sticks', 's6']), ['red C', 'red 中', 'dr'], ['black E', 'black 東', 'we'], ['red 3', 'black 菊, green plant', 'f7']];
+    Http::fake([TILE_CHAT => Http::sequence()->push(tilePlace())->push(tilePlace())->push(tilePlace())->push($quick($good))->push($quick($good))->push($quick($good))->whenEmpty(Http::response(tileAnswer(['dg'])))]);
+
+    expect($this->postJson('/api/v1/pos/tile-photo', ['photo' => tilePhotoData()])->assertOk()->json('data.tiles'))->toBe(array_column($good, 2));
+});
+
+it('waits for the careful readings when a quick one contradicts itself', function (): void {
+    tileKeyOn();
+    $rows = [...array_fill(0, 4, ['red 1', 'black 一 above red 萬', 'm1']), ...array_fill(0, 4, ['red 7', '7 sticks: 3 green, 4 red', 's7']), ...array_fill(0, 4, ['red 6', '6 green sticks', 's6']), ['red C', 'red 中', 'dr'], ['black E', 'black 東', 'we']];
+    $quick = tileAnswer($rows);
+    Http::fake([TILE_CHAT => Http::sequence()->push(tilePlace())->push(tilePlace())->push(tilePlace())->push($quick)->push($quick)->push($quick)->whenEmpty(Http::response(tileAnswer(['dg'])))]);
+
+    expect($this->postJson('/api/v1/pos/tile-photo', ['photo' => tilePhotoData()])->assertOk()->json('data.tiles'))->toBe(['dg']);
 });
 
 it('tries again when the model is busy and explains failures', function (): void {
     tileKeyOn();
+    $busy = ['error' => ['code' => 'upstream_rate_limited']];
     Http::fake([TILE_CHAT => Http::sequence()
-        ->push(['error' => ['code' => 'upstream_rate_limited']], 429)->push(tileAnswer(['m6', 'f7', 'p1', 'p1']))->push(tileAnswer(['m9', 'p1', 'f3']))
-        ->push(['error' => ['code' => 'upstream_rate_limited']], 429)->push(tileAnswer(['dr']))->push(['error' => ['code' => 'upstream_rate_limited']], 429)
-        ->push(['error' => ['code' => 'insufficient_balance']], 402)->push(['error' => ['code' => 'insufficient_balance']], 402)
-        ->push(['choices' => [['message' => ['content' => 'maaf']]]])->push(['choices' => [['message' => ['content' => '']]]])]);
+        // Arah tidak terjawab dan bacaan lain tetap gagal: satu bacaan yang ada dipakai, ditandai belum dicek ulang.
+        ->push(tileJson([]))->push(tileJson([]))->push(tileJson(['up' => 'miring', 'box' => ['a']]))
+        ->push($busy, 429)->push($busy, 429)->push($busy, 429)->push($busy, 429)->push($busy, 429)->push($busy, 429)->push($busy, 429)
+        ->push($busy, 429)->push($busy, 429)->push($busy, 429)->push($busy, 429)->push(tileAnswer(['dr']))->push($busy, 429)->push($busy, 429)
+        ->push(['error' => ['code' => 'insufficient_balance']], 402)->push(['error' => ['code' => 'insufficient_balance']], 402)->push(['error' => ['code' => 'insufficient_balance']], 402)
+        ->push(tilePlace())->push(tilePlace())->push(tilePlace())->push(tileJson([]))->push(tileJson([]))->push(tileJson([]))->push(tileJson([]))->push(tileJson([]))->push(tileJson([]))->push(tileJson([]))]);
 
     $send = fn () => $this->postJson('/api/v1/pos/tile-photo', ['photo' => tilePhotoData()]);
-    // Bacaan pertama diulang karena penuh, lalu bedanya dengan bacaan kedua ditanyakan.
-    $first = $send()->assertOk()->json('data');
-    expect($first['tiles'])->toBe(['m9', 'p1', 'f3']);
-    expect($first['doubts'])->toBe([['has' => 'm9', 'maybe' => 'm6'], ['has' => 'f3', 'maybe' => 'f7'], ['has' => null, 'maybe' => 'p1']]);
-    // Satu arah tetap gagal: hasil arah lainnya dipakai, ditandai belum dicek dua kali.
-    $send()->assertOk()->assertJsonPath('data.tiles', ['dr'])->assertJsonPath('data.checked', false);
+    $send()->assertOk()->assertExactJson(['data' => ['tiles' => ['dr'], 'doubts' => [], 'checked' => false]]);
     expect($send()->assertStatus(503)->json('error.message'))->toContain('Saldo');
     $send()->assertStatus(422)->assertJsonPath('error.code', 'foto_tidak_terbaca');
 });

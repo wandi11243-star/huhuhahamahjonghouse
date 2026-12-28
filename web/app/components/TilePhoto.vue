@@ -35,9 +35,9 @@ async function read(e: Event): Promise<void> {
   }
   err.value = ''
   reading.value = true
-  busy.label = 'Membaca ubin, sekitar 10 detik…'
+  busy.label = 'Membaca ubin, 10 sampai 20 detik…'
   try {
-    const small = await shrinkPhoto(file, 1568)
+    const small = await shrinkPhoto(file, 2000)
     const r = await post<{ tiles: string[], doubts: Doubt[] }>(props.staff ? '/pos/tile-photo' : '/play/tile-photo', { photo: small })
     photo.value = small
     joker.value = ''
@@ -118,6 +118,7 @@ watch(() => tiles.value.length, (n) => {
       ref="input"
       type="file"
       accept="image/*"
+      capture="environment"
       class="hidden"
       aria-label="Foto ubin yang menang"
       @change="read"
