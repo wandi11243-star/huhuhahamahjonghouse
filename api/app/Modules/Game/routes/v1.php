@@ -6,6 +6,7 @@ use App\Modules\Game\Http\Controllers\EventController;
 use App\Modules\Game\Http\Controllers\GameController;
 use App\Modules\Game\Http\Controllers\PlayController;
 use App\Modules\Game\Http\Controllers\RankController;
+use App\Modules\Game\Http\Controllers\TilePhotoController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('play')->group(function (): void {
@@ -19,6 +20,7 @@ Route::prefix('play')->group(function (): void {
         Route::post('kick', [PlayController::class, 'kick']);
         Route::post('setup', [PlayController::class, 'setup']);
         Route::post('preview', [PlayController::class, 'preview']);
+        Route::post('tile-photo', [TilePhotoController::class, 'member']);
         Route::post('hand', [PlayController::class, 'hand']);
         Route::post('hand/{hand}/cancel', [PlayController::class, 'cancel'])->whereNumber('hand');
         Route::post('end', [PlayController::class, 'end']);
@@ -33,6 +35,7 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
     Route::get('checks/game', [GameController::class, 'checks'])->middleware('area:game,cek');
     Route::middleware('area:game')->group(function (): void {
         Route::get('games', [GameController::class, 'index']);
+        Route::post('tile-photo', [TilePhotoController::class, 'staff']);
         Route::get('games/{game}', [GameController::class, 'show'])->whereNumber('game');
         Route::post('tables/{table}/game', [GameController::class, 'open'])->whereNumber('table');
         Route::post('games/{game}/seat', [GameController::class, 'seat'])->whereNumber('game');

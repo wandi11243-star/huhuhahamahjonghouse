@@ -25,7 +25,8 @@ class PublicBoard
         $s = $this->settings;
 
         return ['name' => $s->get('venue_name', ''), 'tagline' => $s->get('venue_tagline', ''), 'address' => $s->get('venue_address', ''),
-            'logo' => $s->get('venue_logo', ''), 'whatsapp' => $s->get('venue_whatsapp', ''), 'rule' => $s->get('game_ruleset', 'orama108')];
+            'logo' => $s->get('venue_logo', ''), 'whatsapp' => $s->get('venue_whatsapp', ''), 'rule' => $s->get('game_ruleset', 'orama108'),
+            'tile_photo' => $s->visionKey() !== null];
     }
 
     /**

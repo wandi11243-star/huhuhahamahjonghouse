@@ -6,9 +6,9 @@ const tiles = defineModel<string[]>({ required: true })
 const jokerAs = defineModel<string[]>('jokerAs', { default: () => [] })
 /**
  * Jarak dari atas layar tempat ubin pilihan berhenti saat digulir. Ubin pilihan dan tab tetap terlihat
- * sementara daftar ubin di bawahnya digulir. pad = jarak pinggir wadahnya, supaya latarnya menutup penuh.
+ * sementara daftar ubin di bawahnya digulir. Dengan joker panelnya terlalu tinggi untuk HP, jadi ikut tergulir. pad = jarak pinggir wadahnya, supaya latarnya menutup penuh.
  */
-const props = withDefaults(defineProps<{ stickyTop?: string, pad?: string }>(), { stickyTop: '0px', pad: '1.25rem' })
+const props = withDefaults(defineProps<{ stickyTop?: string, pad?: string, staff?: boolean }>(), { stickyTop: '0px', pad: '1.25rem' })
 
 const TABS: [string, string, readonly string[]][] = [
   ['angka', 'Angka', SUITS.flatMap(s => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => s + n))],
@@ -18,6 +18,12 @@ const TABS: [string, string, readonly string[]][] = [
 ]
 const SUIT_NAME: Record<string, string> = { m: 'Karakter 萬', p: 'Bulat 筒', s: 'Bambu 條' }
 const tab = ref('angka')
+/** Setelah foto terbaca, pilihan ubin dilipat supaya poinnya langsung terlihat. */
+const folded = ref(false)
+function clear(): void {
+  tiles.value = []
+  folded.value = false
+}
 const choosing = ref(0)
 const palette = ref<HTMLDialogElement>()
 function choose(index: number): void {
@@ -91,9 +97,16 @@ function remove(i: number): void {
 
 <template>
   <div>
+    <TilePhoto
+      v-model="tiles"
+      v-model:joker-as="jokerAs"
+      :staff="staff"
+      @read="folded = true"
+    />
     <div
-      class="sticky z-10 bg-white pt-2 pb-3 shadow-[0_8px_10px_-8px_rgb(0_0_0/.25)]"
-      :style="{ top: props.stickyTop, marginInline: `calc(${props.pad} * -1)`, paddingInline: props.pad }"
+      class="z-10 bg-white pt-2 pb-3 shadow-[0_8px_10px_-8px_rgb(0_0_0/.25)]"
+      :class="jokerCount ? 'relative' : 'sticky'"
+      :style="{ top: jokerCount ? undefined : props.stickyTop, marginInline: `calc(${props.pad} * -1)`, paddingInline: props.pad }"
     >
       <div class="mb-2 flex items-center justify-between gap-2">
         <p class="flex flex-wrap items-center gap-2 font-bold">
@@ -108,7 +121,7 @@ function remove(i: number): void {
         <button
           v-if="tiles.length"
           class="btn btn-xs btn-line"
-          @click="tiles = []"
+          @click="clear"
         >
           Kosongkan
         </button>
@@ -188,9 +201,21 @@ function remove(i: number): void {
         </dialog>
       </div>
       <p class="mt-1 text-xs text-ink/60">
-        Ketuk ubin di bawah untuk menambah. Ketuk ubin di atas untuk menghapus.
+        {{ folded ? 'Ketuk ubin untuk menghapus.' : 'Ketuk ubin di bawah untuk menambah. Ketuk ubin di atas untuk menghapus.' }}
       </p>
+      <button
+        v-if="folded"
+        type="button"
+        class="btn btn-line mt-2 w-full"
+        @click="folded = false"
+      >
+        <UIcon
+          name="i-lucide-plus"
+          class="size-4"
+        /> Tambah ubin
+      </button>
       <div
+        v-else
         class="no-bar mt-2 flex gap-1 overflow-x-auto rounded-full bg-[var(--tema-soft)] p-1"
         role="tablist"
       >
@@ -207,7 +232,7 @@ function remove(i: number): void {
         </button>
       </div>
     </div>
-    <template v-if="tab === 'angka'">
+    <template v-if="!folded && tab === 'angka'">
       <div
         v-for="s in SUITS"
         :key="s"
@@ -230,7 +255,7 @@ function remove(i: number): void {
       </div>
     </template>
     <div
-      v-else
+      v-else-if="!folded"
       class="mt-4 grid grid-cols-4 justify-items-center gap-x-2 gap-y-3"
     >
       <MTile

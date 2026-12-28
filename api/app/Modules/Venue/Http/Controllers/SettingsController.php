@@ -11,8 +11,10 @@ use App\Models\Staff;
 use App\Modules\Venue\Http\Requests\SettingsRequest;
 use App\Modules\Venue\Services\SettingsEditor;
 use App\Modules\Venue\Services\SettingsService;
+use App\Modules\Venue\Services\VisionSetup;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SettingsController extends Controller
@@ -37,6 +39,18 @@ class SettingsController extends Controller
         }
 
         return ApiResponse::ok($editor->update($input));
+    }
+
+    public function vision(VisionSetup $setup): JsonResponse
+    {
+        return ApiResponse::ok($setup->status());
+    }
+
+    public function saveVision(Request $request, VisionSetup $setup): JsonResponse
+    {
+        $input = $request->validate(['key' => ['present', 'nullable', 'string', 'max:200', 'regex:/\A[\x21-\x7E]*\z/']], ['key.*' => 'Key tidak valid. Salin lagi dari NusaRouter.']);
+
+        return ApiResponse::ok($setup->save((string) $input['key']));
     }
 
     public function audit(): JsonResponse

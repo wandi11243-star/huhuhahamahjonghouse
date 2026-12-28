@@ -18,6 +18,8 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
     // Pengaturan aturan main juga disimpan di sini; isinya dibatasi per menu di SettingsController.
     Route::post('settings', [SettingsController::class, 'update'])->middleware('owner:pengaturan,aturan');
     Route::middleware('owner:pengaturan')->group(function (): void {
+        Route::get('settings/vision', [SettingsController::class, 'vision']);
+        Route::post('settings/vision', [SettingsController::class, 'saveVision'])->middleware('throttle:10,1,vision-key');
         Route::get('audit', [SettingsController::class, 'audit']);
     });
 });

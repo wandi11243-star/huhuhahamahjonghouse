@@ -161,6 +161,7 @@ export const GUIDE: GuideTopic[] = [
     intro: 'Skor untuk peringkat. Tidak terhubung ke uang atau deposit.',
     steps: [
       'Pemain scan QR di meja, lalu memilih kursi dan mencatat tiap hand sendiri dari HP.',
+      'Aturan Poin 108: di Ketuk ubin, tekan Foto ubin untuk mengisi ubin dari foto. Cocokkan hasilnya, pilih ubin yang jadi joker, dan ketuk ubin yang salah untuk menggantinya.',
       'Kalau pemain butuh bantuan, buka gamenya di sini dan tekan Ada yang menang, Seri, atau Penalti.',
       'Hand bernilai sangat tinggi masuk ke tab Perlu disetujui. Cek ubinnya di meja, lalu Setujui atau Tolak.',
       'Selesai main: tekan Selesaikan game.',

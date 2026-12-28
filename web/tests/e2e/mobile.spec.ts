@@ -6,7 +6,7 @@ import { encode } from 'uqr'
 // Jalan setelah alur.spec.ts (butuh pemilik, shift terbuka, dan data meja).
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 const PUBLIC_PAGES = ['/', '/ranking', '/acara', '/aturan', '/hitung', '/scan', '/masuk', '/belajar', '/belajar/mengenal-ubin', '/belajar/hk-new-18', '/belajar/jenis-varian', '/kamus-ubin', '/kamus-ubin/5-bulat', '/kamus-ubin/joker']
-const POS_PAGES = ['', '/meja', '/pesanan', '/reservasi', '/game', '/member', '/acara', '/tutup', '/laporan', '/laporan?bagian=untung', '/laporan?bagian=arus', '/laporan?bagian=catat', '/laporan?bagian=akuntan', '/cek', '/harga', '/menu', '/tetangga', '/loyalty', '/staf', '/pengaturan', '/pengaturan?tab=profil', '/pengaturan?tab=meja', '/pengaturan?tab=bayar', '/pengaturan?tab=tamu', '/pengaturan?tab=tv', '/aturan', '/pengaturan?tab=struk', '/panduan']
+const POS_PAGES = ['', '/meja', '/pesanan', '/reservasi', '/game', '/member', '/acara', '/tutup', '/laporan', '/laporan?bagian=untung', '/laporan?bagian=arus', '/laporan?bagian=catat', '/laporan?bagian=akuntan', '/cek', '/harga', '/menu', '/tetangga', '/loyalty', '/staf', '/pengaturan', '/pengaturan?tab=profil', '/pengaturan?tab=meja', '/pengaturan?tab=bayar', '/pengaturan?tab=tamu', '/pengaturan?tab=tv', '/pengaturan?tab=foto', '/aturan', '/pengaturan?tab=struk', '/panduan']
 
 test.use(PHONE)
 
@@ -477,4 +477,48 @@ test('kasir di HP: tab bawah, tombol Bayar tidak tertutup, dan menu bisa diatur'
     await expect(page.getByRole('heading', { name: 'Tagihan meja' })).toBeVisible()
     await noSideScroll(page)
   })
+})
+
+test('foto ubin mengisi kalkulator, ubin yang diragukan ditanyakan, dan joker bisa dipilih', async ({ page }) => {
+  // Layanan AI ditiru: yang diuji di sini adalah layarnya.
+  await page.route('**/api/v1/public/venue', async (r) => {
+    const res = await r.fetch()
+    const body = await res.json() as { data: object }
+    await r.fulfill({ response: res, json: { data: { ...body.data, tile_photo: true } } })
+  })
+  await page.route('**/api/v1/member/me', r => r.fulfill({ json: { data: { id: 1, name: 'Lina', nickname: 'Lina', avatar: 'chun' } } }))
+  await page.route('**/api/v1/play/tile-photo', r => r.fulfill({ json: { data: {
+    tiles: ['m9', 'm9', 'p1', 'p2', 'p3', 'm8', 'm5', 'm6', 'm5', 's4', 's9', 's5', 's8', 's9', 'f2'],
+    doubts: [{ has: 's9', maybe: 's6' }],
+    checked: true,
+  } } }))
+  await page.goto('/hitung?r=orama108')
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 900
+    c.height = 600
+    return c.toDataURL('image/png')
+  })
+  await page.getByLabel('Foto ubin yang menang').setInputFiles({ name: 'ubin.png', mimeType: 'image/png', buffer: Buffer.from(png.split(',')[1]!, 'base64') })
+  const doubt = page.getByRole('group', { name: 'Ubin yang diragukan 1' })
+  await expect(doubt).toBeVisible()
+  await noSideScroll(page)
+  await shot(page, 'hp-foto-ubin-ragu')
+  await doubt.getByRole('button', { name: '6 Bambu' }).click()
+  await expect(doubt).toHaveCount(0)
+  await expect(page.getByText('Ubin ini belum membentuk tangan menang')).toBeVisible()
+  await page.getByRole('button', { name: 'Joker: 5 Karakter' }).click()
+  await expect(page.getByText('Joker jadi ubin apa?')).toBeVisible()
+  await page.getByRole('button', { name: 'Belum, semua di tangan' }).click()
+  await expect(page.getByText(/^\d+ poin$/)).toBeVisible()
+  await noSideScroll(page)
+  await shot(page, 'hp-foto-ubin')
+  // Pilihan ubin dilipat setelah foto, dan bisa dibuka lagi untuk memperbaiki.
+  await page.getByRole('button', { name: 'Hapus 1 Bulat' }).click()
+  await expect(page.getByText('Kurang 1 ubin.')).toBeVisible()
+  await page.getByRole('button', { name: 'Tambah ubin' }).click()
+  await page.getByRole('button', { name: '1 Bulat', exact: true }).click()
+  await expect(page.getByText(/^\d+ poin$/)).toBeVisible()
+  await page.getByRole('button', { name: 'Kosongkan' }).click()
+  await expect(page.getByRole('button', { name: 'Foto ubin' })).toBeVisible()
 })

@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import defaultLogo from '~/assets/logo.webp'
 import { useApi } from '~/composables/useApi'
 
-interface Venue { name: string, logo: string, tagline?: string }
+interface Venue { name: string, logo: string, tagline?: string, tile_photo?: boolean }
 
 let loading: Promise<void> | null = null
 /** Satu salinan untuk seluruh aplikasi (SPA, tanpa SSR, jadi tidak perlu useState). */
@@ -28,5 +28,7 @@ export function useVenue() {
   return {
     logo: computed(() => venue.value?.logo || defaultLogo),
     name: computed(() => venue.value?.name || 'Huhuhaha Mahjong House'),
+    /** Baca ubin dari foto sudah dinyalakan pemilik. */
+    tilePhoto: computed(() => !!venue.value?.tile_photo),
   }
 }

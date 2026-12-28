@@ -403,6 +403,7 @@ async function seatTo(body: Record<string, unknown>): Promise<void> {
     <HandSheet
       v-if="sheet?.kind === 'hand'"
       ref="handRef"
+      staff
       :game="g"
       @close="sheet = null"
       @save="record"

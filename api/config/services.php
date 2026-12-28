@@ -28,6 +28,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Baca ubin dari foto. Key-nya diisi pemilik di Pengaturan, bukan di .env.
+    'nusarouter' => [
+        'url' => env('NUSAROUTER_URL', 'https://api.nusarouter.com/v1'),
+        'model' => env('NUSAROUTER_MODEL', 'anthropic/claude-haiku-5-5'),
+        'retry_seconds' => 2,
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
