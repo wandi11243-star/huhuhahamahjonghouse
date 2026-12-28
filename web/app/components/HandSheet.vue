@@ -5,7 +5,7 @@ import type { GameView, HandInput } from '~/types/game'
 
 // Catat hand satu halaman: pemenang, cara menang, ubin atau kombinasi, pertanyaan yang mengubah skor, hasil, simpan.
 // Dipakai di HP pemain dan panel staf. Server tetap menghitung ulang semuanya.
-const props = defineProps<{ game: GameView }>()
+const props = defineProps<{ game: GameView, staff?: boolean }>()
 const emit = defineEmits<{ close: [], save: [input: HandInput] }>()
 
 const seats = computed(() => props.game.seats)
@@ -241,6 +241,7 @@ const QUESTION_TEXT: Record<string, [string, [string, boolean][]]> = {
             v-if="mode === 'tiles'"
             v-model="tiles"
             v-model:joker-as="jokerAs"
+            :staff="staff"
           />
           <ComboPicker
             v-else

@@ -7,6 +7,8 @@ namespace App\Modules\Venue\Services;
 use App\Modules\Game\Services\RuleBook;
 use App\Support\BusinessDay;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
 
@@ -72,6 +74,9 @@ class SettingsService
         'prize_1', 'prize_2', 'prize_3', 'qris_image', 'game_ruleset', 'pos_tabs', 'features_off', 'rules_off', 'rule_dealer', 'tv_theme',
     ];
 
+    /** Key layanan baca foto, disimpan terenkripsi. Tidak pernah ikut di all(), jadi tidak sampai ke layar mana pun. */
+    private const VISION_KEY = 'vision_key';
+
     /** @var array<string, int|float|string>|null */
     private ?array $cache = null;
 
@@ -82,7 +87,7 @@ class SettingsService
     {
         if ($this->cache === null) {
             $raw = self::DEFAULTS;
-            foreach (DB::table('settings')->get(['name', 'value']) as $row) {
+            foreach (DB::table('settings')->where('name', '!=', self::VISION_KEY)->get(['name', 'value']) as $row) {
                 $raw[$row->name] = (string) $row->value;
             }
             $this->cache = [];
@@ -133,6 +138,25 @@ class SettingsService
         }
 
         return $out;
+    }
+
+    public function visionKey(): ?string
+    {
+        $value = (string) DB::table('settings')->where('name', self::VISION_KEY)->value('value');
+        if ($value === '') {
+            return null;
+        }
+        try {
+            return Crypt::decryptString($value);
+        } catch (DecryptException) {
+            return null;
+        }
+    }
+
+    /** Teks kosong berarti baca foto dimatikan. */
+    public function setVisionKey(string $key): void
+    {
+        $this->set(self::VISION_KEY, $key === '' ? '' : Crypt::encryptString($key));
     }
 
     public function set(string $name, int|float|string $value): void

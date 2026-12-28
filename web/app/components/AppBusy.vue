@@ -14,7 +14,7 @@ watch(() => route.fullPath, () => {
 }, { immediate: true })
 
 const text = computed(() => {
-  if (busy.writes) return 'Memproses…'
+  if (busy.writes) return busy.label || 'Memproses…'
   if (changingPage.value) return 'Membuka halaman…'
   if (busy.reads) return 'Memuat data…'
   return ''

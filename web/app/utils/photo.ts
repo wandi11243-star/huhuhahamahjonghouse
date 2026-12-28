@@ -22,3 +22,25 @@ export function cropRect(c: Crop, w: number, h: number, box: number): { x: numbe
   const side = box / s
   return { x: w / 2 - side / 2 - c.x / s, y: h / 2 - side / 2 - c.y / s, side }
 }
+
+/** Foto dari kamera diperkecil dulu di HP, supaya cepat terkirim. Hasilnya JPEG dalam bentuk data URI. */
+export async function shrinkPhoto(file: File, side: number): Promise<string> {
+  const url = URL.createObjectURL(file)
+  try {
+    const im = new Image()
+    im.src = url
+    await im.decode()
+    const k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight))
+    const c = document.createElement('canvas')
+    c.width = Math.round(im.naturalWidth * k)
+    c.height = Math.round(im.naturalHeight * k)
+    c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height)
+    return c.toDataURL('image/jpeg', 0.85)
+  }
+  catch {
+    throw new Error('Foto ini tidak bisa dibuka. Coba foto lagi.')
+  }
+  finally {
+    URL.revokeObjectURL(url)
+  }
+}

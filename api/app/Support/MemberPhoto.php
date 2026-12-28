@@ -20,13 +20,9 @@ class MemberPhoto
 
     public const SIZE = 480;
 
-    private const MAX_BYTES = 2_000_000;
-
-    private const MAX_SIDE = 4000;
-
     public function save(Member $member, string $dataUrl): void
     {
-        $jpeg = $this->redraw($this->decode($dataUrl));
+        $jpeg = $this->redraw(PhotoData::decode($dataUrl));
         $code = self::PREFIX.Str::lower(Str::random(14));
         if (! Storage::disk('local')->put($this->path($code), $jpeg)) {
             throw new DomainFail('Foto belum bisa disimpan. Coba lagi.', 500, 'simpan_foto');
@@ -54,27 +50,12 @@ class MemberPhoto
         return "avatars/{$code}.jpg";
     }
 
-    private function decode(string $dataUrl): string
-    {
-        if (! preg_match('#\Adata:image/(?:jpeg|png|webp);base64,#', $dataUrl, $m)) {
-            throw $this->invalid();
-        }
-        $raw = base64_decode(substr($dataUrl, strlen($m[0])), true);
-        $info = $raw === false || $raw === '' || strlen($raw) > self::MAX_BYTES ? false : @getimagesizefromstring($raw);
-        if ($raw === false || $info === false || $info[0] < 64 || $info[1] < 64 || max($info[0], $info[1]) > self::MAX_SIDE
-            || ! in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
-            throw $this->invalid();
-        }
-
-        return $raw;
-    }
-
     /** Potong persegi dari tengah, kecilkan, dan simpan ulang sebagai JPEG. */
     private function redraw(string $raw): string
     {
         $src = @imagecreatefromstring($raw);
         if ($src === false) {
-            throw $this->invalid();
+            throw PhotoData::invalid();
         }
         $side = min(imagesx($src), imagesy($src));
         $out = imagecreatetruecolor(self::SIZE, self::SIZE);
@@ -84,10 +65,5 @@ class MemberPhoto
         imagejpeg($out, null, 85);
 
         return (string) ob_get_clean();
-    }
-
-    private function invalid(): DomainFail
-    {
-        return new DomainFail('Foto tidak bisa dibaca. Pakai JPG, PNG, atau WebP.', 422, 'validasi');
     }
 }

@@ -16,7 +16,7 @@ const AUDIT: Record<string, string> = {
   kurangi_item: 'Kurangi item', pindah_meja: 'Pindah meja', refund_deposit: 'Pengembalian deposit', reset_pin_member: 'Atur ulang PIN member',
   setor_tetangga: 'Setor tetangga', tetapkan_juara: 'Tetapkan juara', transaksi_kas: 'Transaksi kas', tutup_hari: 'Tutup kasir', ubah_meja: 'Ubah meja', ubah_pengaturan: 'Ubah pengaturan', ubah_staf: 'Ubah staf', ubah_peran: 'Ubah peran', hapus_peran: 'Hapus peran',
 }
-type Topic = 'profil' | 'fitur' | 'meja' | 'qr' | 'bayar' | 'struk' | 'jam' | 'tamu' | 'tv' | 'skor' | 'log'
+type Topic = 'profil' | 'fitur' | 'meja' | 'qr' | 'bayar' | 'struk' | 'jam' | 'tamu' | 'tv' | 'skor' | 'foto' | 'log'
 interface Card { to: string, label: string, note: string, icon: string, now?: string, warn?: boolean }
 
 /** Nama tab lama, supaya tautan yang sudah tersimpan tetap terbuka. */
@@ -69,6 +69,7 @@ const groups = computed<{ title: string, tone: string, cards: Card[] }[]>(() => 
         topic('tv', 'Papan TV', 'Tema tampilan dan kecepatan berganti', 'i-lucide-tv', { now: `Berganti tiap ${v.tv_seconds ?? 15} detik` }),
         { to: '/pos/aturan', label: 'Aturan main', note: 'Aturan utama, aturan yang dipakai, dan aturan buatan sendiri', icon: 'i-lucide-dices', now: RULESETS[v.game_ruleset ?? '']?.name },
         topic('skor', 'Juara musim & pengecekan', 'Hadiah juara dan tanda kemenangan tidak wajar', 'i-lucide-trophy'),
+        topic('foto', 'Baca ubin dari foto', 'Foto ubin yang menang, lalu poinnya dihitung', 'i-lucide-camera'),
         { to: '/pos/loyalty', label: 'Poin, hadiah & voucher', note: 'Bonus deposit, poin, dan tingkat member', icon: 'i-lucide-gift' },
       ],
     },
@@ -458,6 +459,8 @@ async function downloadAll(): Promise<void> {
           @saved="reloadSettings"
         />
       </template>
+
+      <PosVisionForm v-if="tab === 'foto'" />
 
       <template v-if="tab === 'bayar'">
         <KitPanel
