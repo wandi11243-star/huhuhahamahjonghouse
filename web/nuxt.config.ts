@@ -31,6 +31,14 @@ export default defineNuxtConfig({
     },
   },
 
+  vite: {
+    plugins: [{
+      // Pustaka long (bawaan TensorFlow.js) mencoba WebAssembly saat dimuat, padahal CSP melarangnya. Tanpa itu ia memakai hitungan JavaScript biasa.
+      name: 'long-tanpa-wasm',
+      transform: (code: string, id: string) => (/node_modules[\\/]long[\\/]/.test(id) ? code.replace(/try\s*\{\s*wasm = new WebAssembly[\s\S]*?catch \(e\) \{[^}]*\}/, '') : null),
+    }],
+  },
+
   eslint: { config: { stylistic: true } },
 
   // Semua ikon dibundel (termasuk yang tertulis di .ts seperti utils/nav.ts) dan tidak ada panggilan ke api.iconify.design.
@@ -39,7 +47,11 @@ export default defineNuxtConfig({
   pwa: {
     registerType: 'autoUpdate',
     // Alamat yang disajikan server sendiri (papan TV, API) tidak boleh diambil alih aplikasi, kalau tidak muncul 404.
-    workbox: { navigateFallbackDenylist: [/^\/tv/, /^\/api\//, /^\/sanctum\//, /^\/docs\//, /^\/up$/] },
+    workbox: {
+      navigateFallbackDenylist: [/^\/tv/, /^\/api\//, /^\/sanctum\//, /^\/docs\//, /^\/up$/],
+      // Model pembaca ubin diunduh sekali saja, dan hanya oleh yang membuka halaman foto. Isinya berubah berarti nama berkasnya ganti.
+      runtimeCaching: [{ urlPattern: /\/ubin\/.*\.bin$/, handler: 'CacheFirst', options: { cacheName: 'ubin' } }],
+    },
     manifest: { name: 'Huhu Haha Mahjong House', short_name: 'Huhu Haha', lang: 'id', theme_color: '#0F6E36', background_color: '#0F6E36', display: 'standalone', start_url: '/', scope: '/',
       icons: [
         { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

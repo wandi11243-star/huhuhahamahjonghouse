@@ -23,7 +23,7 @@ async function save(k: string): Promise<void> {
   try {
     v.value = await post<Vision>('/pos/settings/vision', { key: k.trim() })
     key.value = ''
-    msg.value = v.value.on ? 'Key tersimpan. Tombol Foto ubin sekarang tampil di Catat hand dan kalkulator.' : 'Baca foto dimatikan.'
+    msg.value = v.value.on ? 'Key tersimpan. Foto yang kurang jelas sekarang dibaca ulang oleh AI.' : 'Baca ulang dengan AI dimatikan. Foto tetap dibaca di HP.'
   }
   catch (e) {
     err.value = (e as Error).message
@@ -45,11 +45,14 @@ async function save(k: string): Promise<void> {
       ok
       :msg="msg"
     />
+    <p class="mb-3 text-sm">
+      Ubin dibaca langsung di HP tanpa biaya dan tanpa key. Key di bawah hanya untuk membaca ulang foto yang kurang jelas dengan AI berbayar.
+    </p>
     <p
       v-if="v"
       class="mb-3 font-semibold"
     >
-      {{ v.on ? 'Menyala' : 'Belum menyala' }}<template v-if="v.balance !== null">
+      Baca ulang dengan AI: {{ v.on ? 'menyala' : 'belum menyala' }}<template v-if="v.balance !== null">
         . Sisa saldo ${{ v.balance.toFixed(2) }}
       </template>
     </p>

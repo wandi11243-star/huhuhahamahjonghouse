@@ -524,3 +524,23 @@ test('foto ubin mengisi kalkulator, ubin yang diragukan ditanyakan, dan joker bi
   await page.getByRole('button', { name: 'Kosongkan' }).click()
   await expect(page.getByRole('button', { name: 'Foto ubin' })).toBeVisible()
 })
+
+test('foto ubin dibaca di HP sendiri tanpa dikirim ke layanan AI', async ({ page }) => {
+  // Mesin uji tidak punya kartu grafis, jadi modelnya jalan jauh lebih lambat daripada di HP.
+  test.setTimeout(120_000)
+  let sent = 0
+  await page.route('**/api/v1/member/me', r => r.fulfill({ json: { data: { id: 1, name: 'Lina', nickname: 'Lina', avatar: 'chun' } } }))
+  await page.route('**/api/v1/play/tile-photo', (r) => {
+    sent++
+    return r.fulfill({ status: 503, json: { message: 'Tidak boleh terkirim' } })
+  })
+  await page.goto('/hitung?r=orama108')
+  await page.getByLabel('Foto ubin yang menang').setInputFiles('tests/e2e/ubin.jpg')
+  await expect(page.getByText('Cocokkan dengan foto')).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('button', { name: /^Hapus / })).toHaveCount(14)
+  // Tangan di foto ini baru menang setelah jokernya dipilih, jadi yang dicocokkan ubinnya.
+  await expect(page.getByRole('button', { name: 'Hapus 7 Bambu' })).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Hapus 6 Bulat' })).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Hapus 3 Bulat' })).toHaveCount(1)
+  expect(sent).toBe(0)
+})

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { busy } from '~/utils/busy'
 import { sortTiles, tileLabel } from '~/utils/mahjong'
-import { shrinkPhoto } from '~/utils/photo'
+import { openPhoto, photoJpeg } from '~/utils/photo'
 import { flipHints, jokerChoices, makeJoker, settle, swapOne, undoJoker } from '~/utils/tile-photo'
 import type { Doubt } from '~/utils/tile-photo'
+import { toHand } from '~/utils/tile-reader'
+import type { LocalRead } from '~/utils/tile-reader'
 
 /** Isi ubin dari foto. Hasilnya masuk ke daftar ubin biasa, jadi tetap bisa diperbaiki dengan diketuk. */
 const tiles = defineModel<string[]>({ required: true })
@@ -26,6 +28,47 @@ const joker = ref('')
 const jokerN = ref(0)
 const doubts = ref<Doubt[]>([])
 
+/** Model pembaca ubin mulai diunduh saat halaman ini dibuka, supaya siap begitu fotonya jadi. */
+const model = () => import('~/utils/tile-model')
+onMounted(() => {
+  if (!needLogin.value) {
+    model().then(m => m.loadTiles()).catch(() => {})
+  }
+})
+
+/** Dibaca di HP dulu. null berarti HP ini tidak bisa menjalankan modelnya. */
+async function readHere(c: HTMLCanvasElement): Promise<LocalRead | null> {
+  try {
+    return toHand(await (await model()).readPhoto(c))
+  }
+  catch {
+    return null
+  }
+}
+
+/** Kalau bacaan di HP meragukan, foto dibaca ulang oleh layanan AI. Kalau layanannya gagal, bacaan HP tetap dipakai. */
+async function readTiles(c: HTMLCanvasElement, jpeg: string): Promise<{ tiles: string[], doubts: Doubt[] }> {
+  const here = await readHere(c)
+  if (here?.sure) {
+    return here
+  }
+  if (tilePhoto.value) {
+    busy.label = 'Kurang jelas, dibaca ulang dengan AI, 10 sampai 20 detik…'
+    try {
+      return await post<{ tiles: string[], doubts: Doubt[] }>(props.staff ? '/pos/tile-photo' : '/play/tile-photo', { photo: jpeg })
+    }
+    catch (x) {
+      if (!here?.tiles.length) {
+        throw x
+      }
+    }
+  }
+  if (!here?.tiles.length) {
+    throw new Error('Ubinnya tidak terbaca. Foto dari atas, lebih dekat, dan cukup terang, atau isi dengan diketuk.')
+  }
+  return here
+}
+
 async function read(e: Event): Promise<void> {
   const el = e.target as HTMLInputElement
   const file = el.files?.[0]
@@ -35,11 +78,12 @@ async function read(e: Event): Promise<void> {
   }
   err.value = ''
   reading.value = true
-  busy.label = 'Membaca ubin, 10 sampai 20 detik…'
+  busy.label = 'Membaca ubin…'
   try {
-    const small = await shrinkPhoto(file, 2000)
-    const r = await post<{ tiles: string[], doubts: Doubt[] }>(props.staff ? '/pos/tile-photo' : '/play/tile-photo', { photo: small })
-    photo.value = small
+    const c = await openPhoto(file, 2000)
+    const jpeg = photoJpeg(c)
+    const r = await readTiles(c, jpeg)
+    photo.value = jpeg
     joker.value = ''
     jokerN.value = 0
     jokerAs.value = []
@@ -88,10 +132,7 @@ watch(() => tiles.value.length, (n) => {
 </script>
 
 <template>
-  <div
-    v-if="tilePhoto"
-    class="mb-3"
-  >
+  <div class="mb-3">
     <NuxtLink
       v-if="needLogin"
       :to="{ path: '/masuk', query: { next: route.fullPath } }"
@@ -127,7 +168,9 @@ watch(() => tiles.value.length, (n) => {
       v-if="!photo"
       class="mt-1 text-xs text-ink/70"
     >
-      Foto dari atas, semua ubin terlihat dan tidak bertumpuk. Foto dikirim ke layanan AI untuk dibaca dan tidak kami simpan.
+      Foto dari atas, semua ubin terlihat dan tidak bertumpuk. Foto dibaca di HP ini<template v-if="tilePhoto">
+        dan hanya dikirim ke layanan AI kalau kurang jelas
+      </template>. Foto tidak kami simpan.
     </p>
     <p
       v-if="err"
