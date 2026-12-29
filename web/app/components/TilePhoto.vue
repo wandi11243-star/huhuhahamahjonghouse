@@ -5,8 +5,8 @@ import { sortTiles, tileLabel } from '~/utils/mahjong'
 import { openPhoto, photoJpeg } from '~/utils/photo'
 import { flipHints, jokerChoices, makeJoker, settle, swapOne, undoJoker } from '~/utils/tile-photo'
 import type { Doubt } from '~/utils/tile-photo'
-import { toHand } from '~/utils/tile-reader'
-import type { LocalRead } from '~/utils/tile-reader'
+import { tileCrop, toHand } from '~/utils/tile-reader'
+import type { LocalRead, LocatedGuess } from '~/utils/tile-reader'
 
 /** Isi ubin dari foto. Hasilnya masuk ke daftar ubin biasa, jadi tetap bisa diperbaiki dengan diketuk. */
 const tiles = defineModel<string[]>({ required: true })
@@ -31,6 +31,10 @@ const reading = ref(false)
 const joker = ref('')
 const jokerN = ref(0)
 const doubts = ref<Doubt[]>([])
+const detected = shallowRef<LocatedGuess[]>([])
+const choosingCrop = ref(false)
+const cropElapsed = ref<number>()
+const suggestion = ref<{ index: number, from: string, to: string | null }>()
 
 /** Model pembaca ubin mulai diunduh saat halaman ini dibuka, supaya siap begitu fotonya jadi. */
 const model = () => import('~/utils/tile-model')
@@ -54,34 +58,50 @@ function takePhoto(): void {
 }
 
 /** Dibaca di HP dulu. null berarti HP ini tidak bisa menjalankan modelnya. */
-async function readHere(c: HTMLCanvasElement): Promise<LocalRead | null> {
+async function readHere(c: HTMLCanvasElement): Promise<LocatedGuess[]> {
   try {
-    return toHand(await (await model()).readPhoto(c))
+    return await (await model()).readPhoto(c)
   }
   catch {
-    return null
+    return []
   }
 }
 
 const SLOW = 'Dibaca dengan AI, 10 sampai 20 detik…'
-const readByAi = (jpeg: string) => post<{ tiles: string[], doubts: Doubt[] }>(props.staff ? '/pos/tile-photo' : '/play/tile-photo', { photo: jpeg })
+const endpoint = computed(() => props.staff ? '/pos/tile-photo' : '/play/tile-photo')
+const readByAi = (jpeg: string) => post<{ tiles: string[], doubts: Doubt[] }>(endpoint.value, { photo: jpeg })
 /** Bacaan di HP banyak yang ragu. Hasilnya tetap ditampilkan, dan pemain boleh minta dibaca ulang AI. */
 const unclear = ref(false)
 
 /** Hasil di HP selalu langsung dipakai. Layanan AI baru dipakai sendiri kalau HP ini tidak menemukan ubin sama sekali. */
-async function readTiles(c: HTMLCanvasElement): Promise<LocalRead> {
-  const here = await readHere(c)
-  if (here?.tiles.length) {
-    return here
+async function readTiles(c: HTMLCanvasElement): Promise<{ result: LocalRead, guesses: LocatedGuess[] }> {
+  const guesses = await readHere(c)
+  const result = toHand(guesses)
+  if (result.tiles.length) {
+    // Keep only the detections that were accepted into the player's hand.
+    const remaining = [...result.tiles]
+    const accepted = [...guesses].sort((a, b) => b.p - a.p).filter(({ tile }) => {
+      const index = tile ? remaining.indexOf(tile) : -1
+      if (index === -1) {
+        return false
+      }
+      remaining.splice(index, 1)
+      return true
+    })
+    return { result, guesses: accepted }
   }
   if (!tilePhoto.value) {
     throw new Error('Ubinnya tidak terbaca. Foto dari atas, lebih dekat, dan cukup terang, atau isi dengan diketuk.')
   }
   busy.label = SLOW
-  return { ...await readByAi(photoJpeg(c)), sure: true }
+  return { result: { ...await readByAi(photoJpeg(c)), sure: true }, guesses: [] }
 }
 
-function show(r: LocalRead): void {
+function show(r: LocalRead, guesses: LocatedGuess[] = []): void {
+  detected.value = guesses
+  choosingCrop.value = false
+  suggestion.value = undefined
+  cropElapsed.value = undefined
   joker.value = ''
   jokerN.value = 0
   jokerAs.value = []
@@ -92,14 +112,14 @@ function show(r: LocalRead): void {
   emit('read')
 }
 
-async function work(label: string, job: () => Promise<void>): Promise<void> {
+async function work(label: string, job: () => Promise<void>, timer = elapsed): Promise<void> {
   const start = performance.now()
   err.value = ''
   reading.value = true
   busy.label = label
   try {
     await job()
-    elapsed.value = (performance.now() - start) / 1000
+    timer.value = (performance.now() - start) / 1000
   }
   catch (x) {
     err.value = (x as Error).message
@@ -117,10 +137,10 @@ async function read(e: Event): Promise<void> {
   if (selected) {
     await work('Membaca ubin…', async () => {
       const c = await openPhoto(selected, 2000)
-      const result = await readTiles(c)
+      const { result, guesses } = await readTiles(c)
       file.value = selected
       source = c
-      show(result)
+      show(result, guesses)
     })
   }
 }
@@ -128,6 +148,58 @@ function readAgain(): void {
   const c = source
   if (c && !reading.value) {
     void work(SLOW, async () => show({ ...await readByAi(photoJpeg(c)), sure: true }))
+  }
+}
+
+const originalTiles = computed(() => joker.value ? undoJoker(tiles.value, joker.value, jokerN.value) : tiles.value)
+const crops = computed(() => {
+  const c = source
+  if (!c || !choosingCrop.value) {
+    return []
+  }
+  return detected.value.flatMap(({ tile, spot }, index) => tile
+    ? [{ index, tile, photo: tileCrop(c, spot) }]
+    : [])
+})
+
+function recheckCrop(crop: (typeof crops.value)[number]): void {
+  const scanned = detected.value
+  if (reading.value) {
+    return
+  }
+  suggestion.value = undefined
+  cropElapsed.value = undefined
+  void work('Memeriksa satu ubin dengan AI…', async () => {
+    const { tile } = await post<{ tile: string | null }>(endpoint.value, { mode: 'tile', photo: crop.photo })
+    if (detected.value === scanned) {
+      suggestion.value = { index: crop.index, from: crop.tile, to: tile }
+    }
+  }, cropElapsed)
+}
+
+function applySuggestion(): void {
+  const change = suggestion.value
+  const current = change && detected.value[change.index]
+  if (!change?.to || !current || !originalTiles.value.includes(change.from)) {
+    return
+  }
+  const doubt = doubts.value.find(d => d.has === change.from)
+  const indicator = joker.value
+  const updated = swapOne(originalTiles.value, change.from, change.to)
+  if (indicator && (indicator === change.from || indicator === change.to)) {
+    pickJoker('')
+    tiles.value = updated
+    if (updated.includes(indicator)) {
+      pickJoker(indicator)
+    }
+  }
+  else {
+    tiles.value = indicator ? makeJoker(updated, indicator) : updated
+  }
+  detected.value = detected.value.map((guess, i) => i === change.index ? { ...guess, tile: change.to } : guess)
+  suggestion.value = undefined
+  if (doubt) {
+    doubts.value = doubts.value.filter(d => d !== doubt)
   }
 }
 
@@ -156,6 +228,10 @@ watch(() => tiles.value.length, (n) => {
   if (!n) {
     file.value = undefined
     source = undefined
+    detected.value = []
+    choosingCrop.value = false
+    suggestion.value = undefined
+    cropElapsed.value = undefined
     elapsed.value = undefined
     unclear.value = false
     doubts.value = []
@@ -207,7 +283,7 @@ watch(() => tiles.value.length, (n) => {
       </template>. Foto tidak kami simpan.
     </p>
     <p
-      v-if="err"
+      v-if="err && !choosingCrop"
       role="alert"
       class="mt-2 rounded-xl bg-red-dot px-3 py-2 text-sm font-semibold text-white"
     >
@@ -239,16 +315,78 @@ watch(() => tiles.value.length, (n) => {
         <p class="font-bold">
           Beberapa ubin kurang jelas. Periksa satu per satu, atau foto ulang lebih dekat dan terang.
         </p>
-        <button
-          v-if="tilePhoto"
-          type="button"
-          class="btn btn-line mt-2 w-full"
-          :disabled="reading"
-          @click="readAgain"
-        >
-          Baca ulang dengan AI (10 sampai 20 detik)
-        </button>
       </div>
+      <button
+        v-if="tilePhoto && detected.length"
+        type="button"
+        class="btn btn-line w-full"
+        :disabled="reading"
+        :aria-expanded="choosingCrop"
+        @click="choosingCrop = !choosingCrop"
+      >
+        {{ choosingCrop ? 'Tutup pilihan ubin' : 'Baca ulang satu ubin dengan AI' }}
+      </button>
+      <div
+        v-if="tilePhoto && choosingCrop"
+        class="space-y-2"
+      >
+        <p class="text-sm">
+          Pilih ubin yang keliru. Hanya potongan ubin pilihanmu yang dikirim ke AI.
+        </p>
+        <p
+          v-if="err"
+          role="alert"
+          class="rounded-xl bg-red-dot px-3 py-2 text-sm font-semibold text-white"
+        >
+          {{ err }}
+        </p>
+        <div class="grid grid-cols-4 gap-2 sm:grid-cols-6">
+          <button
+            v-for="crop in crops"
+            :key="crop.index"
+            type="button"
+            class="min-h-11 min-w-0 rounded-xl border border-line bg-white p-1 text-xs"
+            :disabled="reading || !originalTiles.includes(crop.tile)"
+            :aria-label="`Periksa ${tileLabel(crop.tile)}`"
+            @click="recheckCrop(crop)"
+          >
+            <img
+              :src="crop.photo"
+              alt=""
+              class="mx-auto h-12 rounded"
+            >
+            {{ tileLabel(crop.tile) }}
+          </button>
+        </div>
+        <div
+          v-if="suggestion"
+          class="rounded-xl border border-line bg-white p-3 text-sm"
+        >
+          <p role="status">
+            {{ suggestion.to ? `AI membaca ${tileLabel(suggestion.to)}.` : 'AI belum yakin membaca ubin ini.' }}
+            <span v-if="cropElapsed !== undefined">
+              {{ cropElapsed.toLocaleString('id-ID', { maximumFractionDigits: 1 }) }} dtk
+            </span>
+          </p>
+          <button
+            v-if="suggestion.to && suggestion.to !== suggestion.from && originalTiles.includes(suggestion.from)"
+            type="button"
+            class="btn btn-main mt-2 w-full"
+            @click="applySuggestion"
+          >
+            Ganti {{ tileLabel(suggestion.from) }} dengan {{ tileLabel(suggestion.to) }}
+          </button>
+        </div>
+      </div>
+      <button
+        v-if="tilePhoto && unclear"
+        type="button"
+        class="btn btn-line w-full"
+        :disabled="reading"
+        @click="readAgain"
+      >
+        Baca ulang seluruh foto (10 sampai 20 detik)
+      </button>
       <div
         v-for="(d, i) in doubts"
         :key="i"

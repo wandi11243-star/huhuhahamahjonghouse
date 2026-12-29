@@ -18,7 +18,10 @@ class TilePhotoRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['photo' => ['required', 'string', 'max:3000000']];
+        return [
+            'mode' => ['sometimes', 'in:tile'],
+            'photo' => ['required', 'string', $this->input('mode') === 'tile' ? 'max:150000' : 'max:3000000'],
+        ];
     }
 
     /**

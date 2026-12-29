@@ -544,8 +544,19 @@ test('foto ubin dibaca di HP sendiri tanpa dikirim ke layanan AI', async ({ page
     Object.assign(window, { cutGpu: () => seen.map(c => c.getExtension('WEBGL_lose_context')?.loseContext()).length })
   })
   await page.route('**/api/v1/member/me', r => r.fulfill({ json: { data: { id: 1, name: 'Lina', nickname: 'Lina', avatar: 'chun' } } }))
+  await page.route('**/api/v1/public/venue', async (r) => {
+    const response = await r.fetch()
+    const body = await response.json() as { data: object }
+    await r.fulfill({ response, json: { data: { ...body.data, tile_photo: true } } })
+  })
   await page.route('**/api/v1/play/tile-photo', (r) => {
     sent++
+    const payload = r.request().postDataJSON() as { mode?: string, photo: string }
+    if (payload.mode === 'tile') {
+      expect(payload.photo).toMatch(/^data:image\/jpeg;base64,/)
+      expect(payload.photo.length).toBeLessThan(150_000)
+      return r.fulfill({ json: { data: { tile: 'p4' } } })
+    }
     return r.fulfill({ status: 503, json: { message: 'Tidak boleh terkirim' } })
   })
   const model = page.waitForResponse('**/ubin/*.bin')
@@ -563,4 +574,14 @@ test('foto ubin dibaca di HP sendiri tanpa dikirim ke layanan AI', async ({ page
   await expect(page.getByRole('button', { name: 'Hapus 6 Bulat' })).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'Hapus 3 Bulat' })).toHaveCount(1)
   expect(sent).toBe(0)
+
+  await page.getByRole('button', { name: 'Baca ulang satu ubin dengan AI' }).click()
+  await page.getByRole('button', { name: 'Periksa 3 Bulat', exact: true }).click()
+  await expect(page.getByText('AI membaca 4 Bulat.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hapus 3 Bulat' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Ganti 3 Bulat dengan 4 Bulat' }).click()
+  await expect(page.getByRole('button', { name: 'Hapus 3 Bulat' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Hapus 4 Bulat' })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: /^Hapus / })).toHaveCount(14)
+  expect(sent).toBe(1)
 })

@@ -108,6 +108,35 @@ it('reads tiles from a photo and drops anything that cannot be a tile', function
     $this->postJson('/api/v1/play/tile-photo', ['photo' => 'data:image/jpeg;base64,eA=='])->assertStatus(422);
 });
 
+it('checks a selected tile with one small image and one upstream request', function (): void {
+    tileKeyOn();
+    Http::fake([TILE_CHAT => Http::response(tileAnswer(['s6']))]);
+    memberLogin(financeMember('Lina'));
+
+    $this->postJson('/api/v1/play/tile-photo', ['mode' => 'tile', 'photo' => tilePhotoData(384, 512)])
+        ->assertOk()->assertExactJson(['data' => ['tile' => 's6']]);
+
+    $requests = Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/chat/completions'));
+    expect($requests)->toHaveCount(1);
+    $data = $requests->first()[0]->data();
+    $images = collect($data['messages'][0]['content'])->where('type', 'image_url')->values();
+    expect($images)->toHaveCount(1)
+        ->and($data['max_tokens'])->toBeLessThan(200);
+    $jpeg = base64_decode(substr($images[0]['image_url']['url'], strlen('data:image/jpeg;base64,')));
+    expect(array_slice((array) getimagesizefromstring($jpeg), 0, 2))->toBe([192, 256]);
+});
+
+it('returns no suggestion for an ambiguous crop and does not retry an overloaded service', function (): void {
+    tileKeyOn();
+    Http::fake([TILE_CHAT => Http::sequence()->push(tileAnswer(['s6', 's9']))->pushStatus(503)]);
+
+    $payload = ['mode' => 'tile', 'photo' => tilePhotoData(192, 256)];
+    $this->postJson('/api/v1/pos/tile-photo', $payload)->assertOk()
+        ->assertExactJson(['data' => ['tile' => null]]);
+    $this->postJson('/api/v1/pos/tile-photo', $payload)->assertStatus(503);
+    expect(Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/chat/completions')))->toHaveCount(2);
+});
+
 it('trusts the picture over the code and takes the majority of three readings', function (): void {
     tileKeyOn();
     $sure = [['red 9', 'black 六 above red 萬', 'm9'], ['red 9', '9 green sticks, no red stick', 's9'], ['red 9', '9 sticks, middle column red', 's9'], ['black 4', 'red 冬, green plant', 's1'], ['red 9', '9 green rings, 3x3', 'p9'], ['red 7', '7 rings', 's7'], ['red 1', 'round medallion with writing', 'jk']];
