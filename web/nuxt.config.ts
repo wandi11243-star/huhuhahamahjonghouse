@@ -31,6 +31,14 @@ export default defineNuxtConfig({
     },
   },
 
+  vite: {
+    plugins: [{
+      // Pustaka long (bawaan TensorFlow.js) mencoba WebAssembly saat dimuat, padahal CSP melarangnya. Tanpa itu ia memakai hitungan JavaScript biasa.
+      name: 'long-tanpa-wasm',
+      transform: (code: string, id: string) => (/node_modules[\\/]long[\\/]/.test(id) ? code.replace(/try\s*\{\s*wasm = new WebAssembly[\s\S]*?catch \(e\) \{[^}]*\}/, '') : null),
+    }],
+  },
+
   eslint: { config: { stylistic: true } },
 
   // Semua ikon dibundel (termasuk yang tertulis di .ts seperti utils/nav.ts) dan tidak ada panggilan ke api.iconify.design.
