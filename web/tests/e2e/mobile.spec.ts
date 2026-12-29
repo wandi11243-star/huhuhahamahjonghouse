@@ -529,12 +529,30 @@ test('foto ubin dibaca di HP sendiri tanpa dikirim ke layanan AI', async ({ page
   // Mesin uji tidak punya kartu grafis, jadi modelnya jalan jauh lebih lambat daripada di HP.
   test.setTimeout(120_000)
   let sent = 0
+  await page.addInitScript(() => {
+    const seen: WebGL2RenderingContext[] = []
+    for (const kind of [HTMLCanvasElement.prototype, OffscreenCanvas.prototype] as { getContext: (...a: unknown[]) => unknown }[]) {
+      const open = kind.getContext
+      kind.getContext = function (...a) {
+        const c = Reflect.apply(open, this, a)
+        if (c && a[0] === 'webgl2') {
+          seen.push(c as WebGL2RenderingContext)
+        }
+        return c
+      }
+    }
+    Object.assign(window, { cutGpu: () => seen.map(c => c.getExtension('WEBGL_lose_context')?.loseContext()).length })
+  })
   await page.route('**/api/v1/member/me', r => r.fulfill({ json: { data: { id: 1, name: 'Lina', nickname: 'Lina', avatar: 'chun' } } }))
   await page.route('**/api/v1/play/tile-photo', (r) => {
     sent++
     return r.fulfill({ status: 503, json: { message: 'Tidak boleh terkirim' } })
   })
+  const model = page.waitForResponse('**/ubin/*.bin')
   await page.goto('/hitung?r=orama108')
+  await model
+  // iPhone memutus kartu grafis halaman ini saat kameranya dibuka.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { cutGpu: () => number }).cutGpu())).toBeGreaterThan(0)
   await page.getByLabel('Foto ubin yang menang').setInputFiles('tests/e2e/ubin.jpg')
   await expect(page.getByText('Cocokkan dengan foto')).toBeVisible({ timeout: 90_000 })
   await expect(page.getByRole('button', { name: /^Hapus / })).toHaveCount(14)
