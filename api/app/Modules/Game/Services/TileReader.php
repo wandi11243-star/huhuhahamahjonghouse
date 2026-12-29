@@ -10,6 +10,7 @@ use App\Support\PhotoData;
 use Closure;
 use GuzzleHttp\Handler\CurlMultiHandler;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -65,6 +66,20 @@ class TileReader
     /** Paling lama menunggu satu pertanyaan, dalam detik. */
     private const WAIT = 45;
 
+    private const CROP_WAIT = 6;
+
+    private const CROP_PROMPT = <<<'TXT'
+        Read only the single mahjong tile at the center, ignoring neighboring fragments.
+        It can be upside down. On characters the black numeral goes above the red 萬.
+        Codes: m1-m9 characters, p1-p9 circles, s1-s9 bamboo (s1 is a bird), we ws ww wn winds,
+        dr dg dw dragons, f1-f4 red-character seasons, f5-f8 black-character flowers, jk printed joker.
+        For circles, count separate ring centers on the ONE tile, including matching colors.
+        Four rows of two black rings is p8; three rows of three rings is p9.
+        Use p1 only for one ring center (a single large medallion, often with writing).
+        Nine bamboo has red sticks; six bamboo has only green sticks.
+        If unreadable, report an empty tiles list. Otherwise report one row: [corner mark or none, short visual detail, code].
+        TXT;
+
     /** Putaran supaya sisi yang disebut jadi sisi atas. */
     private const TURN = ['top' => 0, 'right' => 90, 'bottom' => 180, 'left' => 270];
 
@@ -114,10 +129,7 @@ class TileReader
      */
     public function read(string $dataUrl, string $account): array
     {
-        $key = $this->settings->visionKey();
-        if ($key === null) {
-            throw DomainFail::conflict('Baca foto belum dinyalakan. Isi ubinnya dengan diketuk.');
-        }
+        $key = $this->visionKey();
         $raw = PhotoData::decode($dataUrl);
         $small = PhotoData::redraw($raw, self::FIND_SIDE);
         $this->limit($account);
@@ -132,6 +144,38 @@ class TileReader
         }
 
         return [...$this->vote($reads), 'checked' => count($reads) > 1];
+    }
+
+    public function readCrop(string $dataUrl, string $account): ?string
+    {
+        $key = $this->visionKey();
+        $crop = PhotoData::redraw(PhotoData::decode($dataUrl), 256);
+        $this->limit($account);
+
+        try {
+            $response = Http::withToken($key)->connectTimeout(3)->timeout(self::CROP_WAIT)
+                ->post(config('services.nusarouter.url').'/chat/completions', $this->payload(self::CROP_PROMPT, $crop, [
+                    ...self::QUICK,
+                    'max_tokens' => 140,
+                ]));
+        } catch (ConnectionException) {
+            throw new DomainFail('AI belum menjawab. Coba lagi atau ubah ubinnya secara manual.', 503, 'foto_gagal');
+        }
+
+        if (! $response->successful()) {
+            throw $this->failedReading($response);
+        }
+
+        $rows = $this->json($this->reply($response))['tiles'] ?? [];
+
+        return is_array($rows) && count($rows) === 1 && is_array($rows[0] ?? null)
+            ? $this->agree($rows[0])
+            : null;
+    }
+
+    private function visionKey(): string
+    {
+        return $this->settings->visionKey() ?? throw DomainFail::conflict('Baca foto belum dinyalakan. Isi ubinnya dengan diketuk.');
     }
 
     /**
@@ -329,7 +373,7 @@ class TileReader
                     continue;
                 }
                 if ($res->successful()) {
-                    $texts[$i % $copies] = (string) ($res->json('choices.0.message.tool_calls.0.function.arguments') ?? $res->json('choices.0.message.content'));
+                    $texts[$i % $copies] = $this->reply($res);
                     if ($enough($texts)) {
                         return $texts;
                     }
@@ -356,8 +400,21 @@ class TileReader
         if ($failed === null) {
             throw new DomainFail('Layanan baca foto terlalu lama menjawab. Coba lagi, atau isi ubinnya dengan diketuk.', 503, 'foto_gagal');
         }
-        Log::warning('Baca foto ubin gagal', ['status' => $failed->status(), 'code' => $failed->json('error.code')]);
-        throw new DomainFail(match ($failed->status()) {
+        throw $this->failedReading($failed);
+    }
+
+    private function reply(Response $response): string
+    {
+        $text = $response->json('choices.0.message.tool_calls.0.function.arguments') ?? $response->json('choices.0.message.content');
+
+        return is_string($text) ? $text : '';
+    }
+
+    private function failedReading(Response $response): DomainFail
+    {
+        Log::warning('Baca foto ubin gagal', ['status' => $response->status(), 'code' => $response->json('error.code')]);
+
+        return new DomainFail(match ($response->status()) {
             401, 403 => 'Key baca foto tidak berlaku lagi. Minta pemilik memeriksanya di Pengaturan.',
             402 => 'Saldo baca foto habis. Isi ubinnya dengan diketuk, dan beri tahu pemilik.',
             default => 'Layanan baca foto sedang penuh. Coba lagi sebentar, atau isi ubinnya dengan diketuk.',
@@ -371,26 +428,35 @@ class TileReader
      */
     private function send(CurlMultiHandler $line, string $key, string $prompt, string $photo, array $way): PromiseInterface
     {
+        $promise = Http::setHandler($line)->async()->withToken($key)->connectTimeout(10)->timeout(self::WAIT)
+            ->post(config('services.nusarouter.url').'/chat/completions', $this->payload($prompt, $photo, $way));
+
+        return $promise->buildPromise();
+    }
+
+    /**
+     * @param  array<string, mixed>  $way
+     * @return array<string, mixed>
+     */
+    private function payload(string $prompt, string $photo, array $way): array
+    {
         $image = fn (string $raw): array => ['type' => 'image_url', 'image_url' => ['url' => 'data:image/jpeg;base64,'.base64_encode($raw)]];
         $samples = $prompt === self::PROMPT ? [
             ['type' => 'text', 'text' => 'Reference picture: one sample of every tile of the set WITHOUT corner marks, its code printed underneath. It is not part of the hand.'],
             $image((string) file_get_contents(resource_path(self::SAMPLES))),
             ['type' => 'text', 'text' => 'The hand to read:'],
         ] : [];
-        $promise = Http::setHandler($line)->async()->withToken($key)->connectTimeout(10)->timeout(self::WAIT)
-            ->post(config('services.nusarouter.url').'/chat/completions', [
-                'model' => config('services.nusarouter.model'),
-                'max_tokens' => 4000,
-                'messages' => [['role' => 'user', 'content' => [
-                    ...$samples,
-                    $image($photo),
-                    ['type' => 'text', 'text' => $prompt],
-                ]]],
-                ...$way,
-            ]);
 
-        // Laravel baru mengirim setelah janjinya dibangun.
-        return $promise->buildPromise();
+        return [
+            'model' => config('services.nusarouter.model'),
+            'max_tokens' => 4000,
+            'messages' => [['role' => 'user', 'content' => [
+                ...$samples,
+                $image($photo),
+                ['type' => 'text', 'text' => $prompt],
+            ]]],
+            ...$way,
+        ];
     }
 
     /**

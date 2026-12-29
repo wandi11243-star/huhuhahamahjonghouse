@@ -2,7 +2,7 @@ import { add, backend, browser, cast, conv2d, div, expandDims, image, matMul, re
 import type { Tensor, Tensor4D } from '@tensorflow/tfjs-core'
 import { MathBackendWebGL } from '@tensorflow/tfjs-backend-webgl'
 import { findSpots, KINDS, straighten, toHand, unpack } from '~/utils/tile-reader'
-import type { Guess, Spot } from '~/utils/tile-reader'
+import type { Guess, LocatedGuess, Spot } from '~/utils/tile-reader'
 
 /** Bagian berat dari pembaca ubin (TensorFlow.js dan bobot model). Dimuat terpisah, hanya saat fotonya mau dibaca. */
 type Weights = Record<string, Tensor>
@@ -240,7 +240,7 @@ async function readTiles(w: Weights, photo: HTMLCanvasElement, spots: Spot[]): P
 }
 
 /** Seluruh foto dilihat sekali untuk mencari tangannya, lalu bagian itu dilihat lagi dengan ukuran ubin yang pas. */
-async function readOnce(photo: HTMLCanvasElement, w: Weights): Promise<Guess[]> {
+async function readOnce(photo: HTMLCanvasElement, w: Weights): Promise<LocatedGuess[]> {
   const all: [number, number, number, number] = [0, 0, photo.width, photo.height]
   const fit = Math.min(1, SIDE / Math.max(photo.width, photo.height))
   let first = await look(w, photo, all, fit)
@@ -257,12 +257,15 @@ async function readOnce(photo: HTMLCanvasElement, w: Weights): Promise<Guess[]> 
   const xs = first.map(s => s.x)
   const ys = first.map(s => s.y)
   const box: [number, number, number, number] = [Math.max(0, Math.min(...xs) - pad), Math.max(0, Math.min(...ys) - pad), Math.min(photo.width, Math.max(...xs) + pad), Math.min(photo.height, Math.max(...ys) + pad)]
-  const spots = await look(w, photo, box, Math.min(50 / size, SIDE / Math.max(box[2] - box[0], box[3] - box[1])))
-  return readTiles(w, photo, spots.length ? spots : first)
+  const refined = await look(w, photo, box, Math.min(50 / size, SIDE / Math.max(box[2] - box[0], box[3] - box[1])))
+  const spots = refined.length ? refined : first
+  const guesses = await readTiles(w, photo, spots)
+  const aligned = straighten(spots)
+  return guesses.map((guess, i) => ({ ...guess, spot: aligned[i]! }))
 }
 
 /** Kalau kartu grafisnya terputus, modelnya dipasang ulang dan fotonya dibaca sekali lagi. */
-export async function readPhoto(photo: HTMLCanvasElement): Promise<Guess[]> {
+export async function readPhoto(photo: HTMLCanvasElement): Promise<LocatedGuess[]> {
   try {
     const w = await guard(loadTiles(false), PATIENCE)
     const guesses = await guard(readOnce(photo, w), PATIENCE)

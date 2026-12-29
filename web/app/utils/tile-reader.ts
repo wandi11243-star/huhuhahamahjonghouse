@@ -20,7 +20,23 @@ const JUNK = 0.3
 
 export interface Spot { x: number, y: number, w: number, a: number }
 export interface Guess { tile: string | null, p: number, other: string | null }
+export interface LocatedGuess extends Guess { spot: Spot }
 export interface LocalRead { tiles: string[], doubts: Doubt[], sure: boolean }
+
+export function tileCrop(photo: HTMLCanvasElement, spot: Spot): string {
+  const canvas = document.createElement('canvas')
+  canvas.width = 192
+  canvas.height = 256
+  const context = canvas.getContext('2d')!
+  context.fillStyle = '#777'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.imageSmoothingQuality = 'high'
+  context.translate(canvas.width / 2, canvas.height / 2)
+  context.scale(172 / spot.w, 172 / spot.w)
+  context.rotate(-(spot.a + Math.PI / 2))
+  context.drawImage(photo, -spot.x, -spot.y)
+  return canvas.toDataURL('image/jpeg', 0.85)
+}
 
 /** Isi berkas: panjang keterangan (4 byte), keterangan JSON, lalu skala per kanal (float) dan bobot 8 bit tiap tensor. */
 export function unpack(buf: ArrayBuffer): Record<string, { data: Float32Array, shape: number[] }> {

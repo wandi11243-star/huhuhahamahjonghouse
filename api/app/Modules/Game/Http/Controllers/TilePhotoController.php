@@ -26,6 +26,11 @@ class TilePhotoController extends Controller
 
     private function read(TilePhotoRequest $request, string $guard): JsonResponse
     {
-        return ApiResponse::ok($this->reader->read((string) $request->validated('photo'), $guard.$request->user($guard)?->getAuthIdentifier()));
+        $photo = (string) $request->validated('photo');
+        $account = $guard.$request->user($guard)?->getAuthIdentifier();
+
+        return ApiResponse::ok($request->validated('mode') === 'tile'
+            ? ['tile' => $this->reader->readCrop($photo, $account)]
+            : $this->reader->read($photo, $account));
     }
 }
