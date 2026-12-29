@@ -555,6 +555,8 @@ test('foto ubin dibaca di HP sendiri tanpa dikirim ke layanan AI', async ({ page
   await expect.poll(() => page.evaluate(() => (window as unknown as { cutGpu: () => number }).cutGpu())).toBeGreaterThan(0)
   await page.getByLabel('Foto ubin yang menang').setInputFiles('tests/e2e/ubin.jpg')
   await expect(page.getByText('Cocokkan dengan foto')).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByLabel('Waktu baca foto')).toHaveText(/^[\d,]+ dtk$/)
+  await expect(page.getByAltText('Foto ubin yang dibaca')).toHaveAttribute('src', /^blob:/)
   await expect(page.getByRole('button', { name: /^Hapus / })).toHaveCount(14)
   // Tangan di foto ini baru menang setelah jokernya dipilih, jadi yang dicocokkan ubinnya.
   await expect(page.getByRole('button', { name: 'Hapus 7 Bambu' })).toHaveCount(2)

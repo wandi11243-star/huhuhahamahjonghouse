@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useObjectUrl } from '@vueuse/core'
 import { busy } from '~/utils/busy'
 import { sortTiles, tileLabel } from '~/utils/mahjong'
 import { openPhoto, photoJpeg } from '~/utils/photo'
@@ -21,7 +21,10 @@ const route = useRoute()
 const needLogin = computed(() => !props.staff && memberLoaded.value && !member.value)
 
 const input = ref<HTMLInputElement>()
-const photo = ref('')
+const file = shallowRef<File>()
+const photo = useObjectUrl(file)
+let source: HTMLCanvasElement | undefined
+const elapsed = ref<number>()
 const err = ref('')
 const reading = ref(false)
 /** Ubin yang jadi joker di hand ini, dan berapa yang diubah. */
@@ -37,8 +40,18 @@ function warm(): void {
   }
 }
 onMounted(warm)
+watch(needLogin, (needed) => {
+  if (!needed) {
+    warm()
+  }
+})
 // Kembali dari kamera: modelnya mungkin sudah dimatikan HP, jadi disiapkan lagi sambil fotonya dibuka.
 useEventListener(document, 'visibilitychange', warm)
+
+function takePhoto(): void {
+  warm()
+  input.value?.click()
+}
 
 /** Dibaca di HP dulu. null berarti HP ini tidak bisa menjalankan modelnya. */
 async function readHere(c: HTMLCanvasElement): Promise<LocalRead | null> {
@@ -56,7 +69,7 @@ const readByAi = (jpeg: string) => post<{ tiles: string[], doubts: Doubt[] }>(pr
 const unclear = ref(false)
 
 /** Hasil di HP selalu langsung dipakai. Layanan AI baru dipakai sendiri kalau HP ini tidak menemukan ubin sama sekali. */
-async function readTiles(c: HTMLCanvasElement, jpeg: string): Promise<LocalRead> {
+async function readTiles(c: HTMLCanvasElement): Promise<LocalRead> {
   const here = await readHere(c)
   if (here?.tiles.length) {
     return here
@@ -65,11 +78,10 @@ async function readTiles(c: HTMLCanvasElement, jpeg: string): Promise<LocalRead>
     throw new Error('Ubinnya tidak terbaca. Foto dari atas, lebih dekat, dan cukup terang, atau isi dengan diketuk.')
   }
   busy.label = SLOW
-  return { ...await readByAi(jpeg), sure: true }
+  return { ...await readByAi(photoJpeg(c)), sure: true }
 }
 
-function show(r: LocalRead, jpeg: string): void {
-  photo.value = jpeg
+function show(r: LocalRead): void {
   joker.value = ''
   jokerN.value = 0
   jokerAs.value = []
@@ -81,11 +93,13 @@ function show(r: LocalRead, jpeg: string): void {
 }
 
 async function work(label: string, job: () => Promise<void>): Promise<void> {
+  const start = performance.now()
   err.value = ''
   reading.value = true
   busy.label = label
   try {
     await job()
+    elapsed.value = (performance.now() - start) / 1000
   }
   catch (x) {
     err.value = (x as Error).message
@@ -98,17 +112,24 @@ async function work(label: string, job: () => Promise<void>): Promise<void> {
 
 async function read(e: Event): Promise<void> {
   const el = e.target as HTMLInputElement
-  const file = el.files?.[0]
+  const selected = el.files?.[0]
   el.value = ''
-  if (file) {
+  if (selected) {
     await work('Membaca ubin…', async () => {
-      const c = await openPhoto(file, 2000)
-      const jpeg = photoJpeg(c)
-      show(await readTiles(c, jpeg), jpeg)
+      const c = await openPhoto(selected, 2000)
+      const result = await readTiles(c)
+      file.value = selected
+      source = c
+      show(result)
     })
   }
 }
-const readAgain = () => work(SLOW, async () => show({ ...await readByAi(photo.value), sure: true }, photo.value))
+function readAgain(): void {
+  const c = source
+  if (c && !reading.value) {
+    void work(SLOW, async () => show({ ...await readByAi(photoJpeg(c)), sure: true }))
+  }
+}
 
 const choices = computed(() => jokerChoices(joker.value ? undoJoker(tiles.value, joker.value, jokerN.value) : tiles.value))
 function pickJoker(type: string): void {
@@ -133,7 +154,9 @@ const hints = computed(() => (photo.value && !doubts.value.length ? flipHints(ti
 // Daftar dikosongkan: foto dan pilihan jokernya ikut dibuang.
 watch(() => tiles.value.length, (n) => {
   if (!n) {
-    photo.value = ''
+    file.value = undefined
+    source = undefined
+    elapsed.value = undefined
     unclear.value = false
     doubts.value = []
     joker.value = ''
@@ -159,7 +182,7 @@ watch(() => tiles.value.length, (n) => {
       type="button"
       class="btn btn-main w-full"
       :disabled="reading"
-      @click="input?.click()"
+      @click="takePhoto"
     >
       <UIcon
         name="i-lucide-camera"
@@ -179,7 +202,7 @@ watch(() => tiles.value.length, (n) => {
       v-if="!photo"
       class="mt-1 text-xs text-ink/70"
     >
-      Foto dari atas, semua ubin terlihat dan tidak bertumpuk. Foto dibaca di HP ini<template v-if="tilePhoto">
+      Susun ubin menghadap ke atas dalam satu atau dua baris, lalu foto dari atas di tempat terang. Foto dibaca di HP ini<template v-if="tilePhoto">
         dan hanya dikirim ke layanan AI kalau tidak terbaca atau Anda minta
       </template>. Foto tidak kami simpan.
     </p>
@@ -194,9 +217,16 @@ watch(() => tiles.value.length, (n) => {
       v-if="photo"
       class="mt-3 space-y-3 rounded-2xl bg-pos p-3"
     >
-      <p class="text-sm font-semibold">
-        Cocokkan dengan foto. Kalau ada yang salah, ketuk ubinnya di bawah untuk menghapus, lalu tekan Tambah ubin.
-      </p>
+      <div class="flex items-start justify-between gap-2">
+        <p class="text-sm font-semibold">
+          Cocokkan dengan foto. Kalau ada yang salah, ketuk ubinnya di bawah untuk menghapus, lalu tekan Tambah ubin.
+        </p>
+        <span
+          v-if="elapsed !== undefined"
+          class="shrink-0 text-xs tabular-nums text-ink/70"
+          aria-label="Waktu baca foto"
+        >{{ elapsed.toLocaleString('id-ID', { maximumFractionDigits: 1 }) }} dtk</span>
+      </div>
       <img
         :src="photo"
         alt="Foto ubin yang dibaca"
@@ -213,6 +243,7 @@ watch(() => tiles.value.length, (n) => {
           v-if="tilePhoto"
           type="button"
           class="btn btn-line mt-2 w-full"
+          :disabled="reading"
           @click="readAgain"
         >
           Baca ulang dengan AI (10 sampai 20 detik)
