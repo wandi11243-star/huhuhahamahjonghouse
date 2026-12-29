@@ -23,8 +23,8 @@ export function cropRect(c: Crop, w: number, h: number, box: number): { x: numbe
   return { x: w / 2 - side / 2 - c.x / s, y: h / 2 - side / 2 - c.y / s, side }
 }
 
-/** Foto dari kamera diperkecil dulu di HP, supaya cepat terkirim. Hasilnya JPEG dalam bentuk data URI. */
-export async function shrinkPhoto(file: File, side: number): Promise<string> {
+/** Foto dari kamera dibuka dan diperkecil dulu di HP. */
+export async function openPhoto(file: File, side: number): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file)
   try {
     const im = new Image()
@@ -34,10 +34,10 @@ export async function shrinkPhoto(file: File, side: number): Promise<string> {
     const c = document.createElement('canvas')
     c.width = Math.round(im.naturalWidth * k)
     c.height = Math.round(im.naturalHeight * k)
-    c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height)
-    // Foto yang sangat ramai dipadatkan lagi supaya tidak ditolak server karena terlalu besar.
-    const out = c.toDataURL('image/jpeg', 0.85)
-    return out.length > 2_500_000 ? c.toDataURL('image/jpeg', 0.6) : out
+    const x = c.getContext('2d')!
+    x.imageSmoothingQuality = 'high'
+    x.drawImage(im, 0, 0, c.width, c.height)
+    return c
   }
   catch {
     throw new Error('Foto ini tidak bisa dibuka. Coba foto lagi.')
@@ -45,4 +45,10 @@ export async function shrinkPhoto(file: File, side: number): Promise<string> {
   finally {
     URL.revokeObjectURL(url)
   }
+}
+
+/** JPEG dalam bentuk data URI. Foto yang sangat ramai dipadatkan lagi supaya tidak ditolak server karena terlalu besar. */
+export function photoJpeg(c: HTMLCanvasElement): string {
+  const out = c.toDataURL('image/jpeg', 0.85)
+  return out.length > 2_500_000 ? c.toDataURL('image/jpeg', 0.6) : out
 }

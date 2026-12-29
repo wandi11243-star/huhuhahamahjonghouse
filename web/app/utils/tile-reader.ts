@@ -1,0 +1,114 @@
+import { isFlower, sortTiles } from '~/utils/mahjong'
+import type { Doubt } from '~/utils/tile-photo'
+
+/**
+ * Membaca ubin dari foto langsung di HP, tanpa mengirim fotonya. Ada dua model kecil buatan sendiri:
+ * "cari" menemukan letak dan arah tiap ubin, "baca" mengenali satu ubin yang sudah ditegakkan.
+ */
+const SUITS = [...'mps'].flatMap(s => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `${s}${n}`))
+/** Urutan jenis keluaran model "baca". Jenis terakhir (di luar daftar ini) berarti bukan ubin. */
+export const KINDS = [...SUITS, 'we', 'ws', 'ww', 'wn', 'dr', 'dg', 'dw', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8']
+
+/** Keluaran model "cari" per petak 8 piksel: nilai ada ubin, geser x, geser y, log lebar, cos 2a, sin 2a. */
+const CELL = 8
+const FIELDS = 6
+
+/** Di bawah nilai ini ubinnya ditanyakan ke pemain. */
+export const SURE = 0.7
+/** Serendah ini biasanya benda lain di dekat tangan: tidak dimasukkan, hanya ditanyakan. */
+const JUNK = 0.3
+
+export interface Spot { x: number, y: number, w: number, a: number }
+export interface Guess { tile: string | null, p: number, other: string | null }
+export interface LocalRead { tiles: string[], doubts: Doubt[], sure: boolean }
+
+/** Isi berkas: panjang keterangan (4 byte), keterangan JSON, lalu skala per kanal (float) dan bobot 8 bit tiap tensor. */
+export function unpack(buf: ArrayBuffer): Record<string, { data: Float32Array, shape: number[] }> {
+  const size = new DataView(buf).getUint32(0, true)
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, size))) as Record<string, { at: number, shape: number[] }>
+  return Object.fromEntries(Object.entries(head).map(([name, { at, shape }]) => {
+    const n = shape.at(-1) ?? 1
+    const start = 4 + size + at
+    const scale = new Float32Array(buf.slice(start, start + n * 4))
+    const raw = new Int8Array(buf, start + n * 4, shape.reduce((a, b) => a * b, 1))
+    return [name, { data: Float32Array.from(raw, (v, i) => v * (scale[i % n] ?? 0)), shape }]
+  }))
+}
+
+/** Puncak-puncak di keluaran model "cari", dari yang paling yakin. Ubin yang sama tidak dihitung dua kali. */
+export function findSpots(out: Float32Array, h: number, w: number, scale: number, left = 0, top = 0): Spot[] {
+  const at = (i: number): number => out[i] ?? 0
+  const peaks: { v: number, i: number }[] = []
+  for (let i = 0; i < h * w; i++) {
+    if (at(i * FIELDS) > -0.85) {
+      peaks.push({ v: at(i * FIELDS), i })
+    }
+  }
+  const spots: Spot[] = []
+  for (const { i } of peaks.sort((a, b) => b.v - a.v)) {
+    const k = i * FIELDS
+    const s: Spot = {
+      x: ((i % w) + 0.5 + at(k + 1)) * CELL / scale + left,
+      y: (Math.floor(i / w) + 0.5 + at(k + 2)) * CELL / scale + top,
+      w: 64 * Math.exp(at(k + 3)) / scale,
+      a: Math.atan2(at(k + 5), at(k + 4)) / 2,
+    }
+    if (!spots.some(o => Math.hypot(o.x - s.x, o.y - s.y) < 0.6 * Math.min(o.w, s.w))) {
+      spots.push(s)
+    }
+  }
+  return spots
+}
+
+const middle = (n: number[]): number => [...n].sort((a, b) => a - b)[n.length >> 1] ?? 0
+
+/** Arah dan lebar diluruskan menurut ubin di sekitarnya, karena ubin yang berjejer hampir selalu searah. */
+export function straighten(spots: Spot[]): Spot[] {
+  const quarter = Math.PI / 2
+  return spots.map((s) => {
+    const near = spots.filter(o => Math.hypot(o.x - s.x, o.y - s.y) < 2.6 * s.w)
+    const a = Math.atan2(near.reduce((n, o) => n + Math.sin(4 * o.a), 0), near.reduce((n, o) => n + Math.cos(4 * o.a), 0)) / 4
+    return { ...s, a: a + Math.round((s.a - a) / quarter) * quarter, w: middle(near.map(o => o.w)) }
+  })
+}
+
+/** Tangan menang berisi 14 ubin selain bunga, ditambah satu untuk tiap kuartet. */
+function tooMany(tiles: string[]): boolean {
+  const body = tiles.filter(t => !isFlower(t))
+  return body.length > 14 + new Set(body.filter(t => body.filter(o => o === t).length === 4)).size
+}
+
+/**
+ * Tebakan tiap ubin dijadikan isi tangan. Yang kurang yakin, dan ubin berlebih yang paling lemah, ditanyakan ke pemain.
+ * Kalau terlalu banyak yang meragukan atau jumlah ubinnya tidak masuk akal, sure = false supaya fotonya dibaca ulang oleh layanan AI.
+ */
+export function toHand(guesses: Guess[]): LocalRead {
+  const seen: { tile: string, p: number, other: string | null }[] = []
+  const doubts: Doubt[] = []
+  let odd = false
+  for (const { tile, p, other } of [...guesses].sort((a, b) => b.p - a.p)) {
+    if (tile === null) {
+      continue
+    }
+    if (p < JUNK) {
+      doubts.push({ has: null, maybe: tile })
+      continue
+    }
+    if (seen.filter(s => s.tile === tile).length >= (isFlower(tile) ? 1 : 4)) {
+      odd = true
+      continue
+    }
+    seen.push({ tile, p, other })
+  }
+  while (tooMany(seen.map(s => s.tile))) {
+    const k = seen.findLastIndex(s => !isFlower(s.tile))
+    doubts.push({ has: null, maybe: seen.splice(k, 1)[0]!.tile })
+  }
+  for (const s of seen) {
+    if (s.p < SURE) {
+      doubts.push({ has: s.tile, maybe: s.other })
+    }
+  }
+  const tiles = sortTiles(seen.map(s => s.tile))
+  return { tiles, doubts, sure: !odd && doubts.length <= 2 && tiles.filter(t => !isFlower(t)).length >= 14 }
+}
