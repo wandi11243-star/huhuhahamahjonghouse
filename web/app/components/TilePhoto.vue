@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import { busy } from '~/utils/busy'
 import { sortTiles, tileLabel } from '~/utils/mahjong'
 import { openPhoto, photoJpeg } from '~/utils/photo'
@@ -30,11 +31,14 @@ const doubts = ref<Doubt[]>([])
 
 /** Model pembaca ubin mulai diunduh saat halaman ini dibuka, supaya siap begitu fotonya jadi. */
 const model = () => import('~/utils/tile-model')
-onMounted(() => {
-  if (!needLogin.value) {
+function warm(): void {
+  if (!needLogin.value && document.visibilityState === 'visible') {
     model().then(m => m.loadTiles()).catch(() => {})
   }
-})
+}
+onMounted(warm)
+// Kembali dari kamera: modelnya mungkin sudah dimatikan HP, jadi disiapkan lagi sambil fotonya dibuka.
+useEventListener(document, 'visibilitychange', warm)
 
 /** Dibaca di HP dulu. null berarti HP ini tidak bisa menjalankan modelnya. */
 async function readHere(c: HTMLCanvasElement): Promise<LocalRead | null> {
@@ -46,50 +50,42 @@ async function readHere(c: HTMLCanvasElement): Promise<LocalRead | null> {
   }
 }
 
-/** Kalau bacaan di HP meragukan, foto dibaca ulang oleh layanan AI. Kalau layanannya gagal, bacaan HP tetap dipakai. */
-async function readTiles(c: HTMLCanvasElement, jpeg: string): Promise<{ tiles: string[], doubts: Doubt[] }> {
+const SLOW = 'Dibaca dengan AI, 10 sampai 20 detik…'
+const readByAi = (jpeg: string) => post<{ tiles: string[], doubts: Doubt[] }>(props.staff ? '/pos/tile-photo' : '/play/tile-photo', { photo: jpeg })
+/** Bacaan di HP banyak yang ragu. Hasilnya tetap ditampilkan, dan pemain boleh minta dibaca ulang AI. */
+const unclear = ref(false)
+
+/** Hasil di HP selalu langsung dipakai. Layanan AI baru dipakai sendiri kalau HP ini tidak menemukan ubin sama sekali. */
+async function readTiles(c: HTMLCanvasElement, jpeg: string): Promise<LocalRead> {
   const here = await readHere(c)
-  if (here?.sure) {
+  if (here?.tiles.length) {
     return here
   }
-  if (tilePhoto.value) {
-    busy.label = 'Kurang jelas, dibaca ulang dengan AI, 10 sampai 20 detik…'
-    try {
-      return await post<{ tiles: string[], doubts: Doubt[] }>(props.staff ? '/pos/tile-photo' : '/play/tile-photo', { photo: jpeg })
-    }
-    catch (x) {
-      if (!here?.tiles.length) {
-        throw x
-      }
-    }
-  }
-  if (!here?.tiles.length) {
+  if (!tilePhoto.value) {
     throw new Error('Ubinnya tidak terbaca. Foto dari atas, lebih dekat, dan cukup terang, atau isi dengan diketuk.')
   }
-  return here
+  busy.label = SLOW
+  return { ...await readByAi(jpeg), sure: true }
 }
 
-async function read(e: Event): Promise<void> {
-  const el = e.target as HTMLInputElement
-  const file = el.files?.[0]
-  el.value = ''
-  if (!file) {
-    return
-  }
+function show(r: LocalRead, jpeg: string): void {
+  photo.value = jpeg
+  joker.value = ''
+  jokerN.value = 0
+  jokerAs.value = []
+  tiles.value = sortTiles(r.tiles)
+  unclear.value = !r.sure
+  // Terlalu banyak pertanyaan malah merepotkan: lebih cepat mencocokkan dengan fotonya.
+  doubts.value = r.doubts.length > 3 ? [] : r.doubts
+  emit('read')
+}
+
+async function work(label: string, job: () => Promise<void>): Promise<void> {
   err.value = ''
   reading.value = true
-  busy.label = 'Membaca ubin…'
+  busy.label = label
   try {
-    const c = await openPhoto(file, 2000)
-    const jpeg = photoJpeg(c)
-    const r = await readTiles(c, jpeg)
-    photo.value = jpeg
-    joker.value = ''
-    jokerN.value = 0
-    jokerAs.value = []
-    tiles.value = sortTiles(r.tiles)
-    doubts.value = r.doubts
-    emit('read')
+    await job()
   }
   catch (x) {
     err.value = (x as Error).message
@@ -99,6 +95,20 @@ async function read(e: Event): Promise<void> {
     busy.label = ''
   }
 }
+
+async function read(e: Event): Promise<void> {
+  const el = e.target as HTMLInputElement
+  const file = el.files?.[0]
+  el.value = ''
+  if (file) {
+    await work('Membaca ubin…', async () => {
+      const c = await openPhoto(file, 2000)
+      const jpeg = photoJpeg(c)
+      show(await readTiles(c, jpeg), jpeg)
+    })
+  }
+}
+const readAgain = () => work(SLOW, async () => show({ ...await readByAi(photo.value), sure: true }, photo.value))
 
 const choices = computed(() => jokerChoices(joker.value ? undoJoker(tiles.value, joker.value, jokerN.value) : tiles.value))
 function pickJoker(type: string): void {
@@ -124,6 +134,7 @@ const hints = computed(() => (photo.value && !doubts.value.length ? flipHints(ti
 watch(() => tiles.value.length, (n) => {
   if (!n) {
     photo.value = ''
+    unclear.value = false
     doubts.value = []
     joker.value = ''
     jokerN.value = 0
@@ -169,7 +180,7 @@ watch(() => tiles.value.length, (n) => {
       class="mt-1 text-xs text-ink/70"
     >
       Foto dari atas, semua ubin terlihat dan tidak bertumpuk. Foto dibaca di HP ini<template v-if="tilePhoto">
-        dan hanya dikirim ke layanan AI kalau kurang jelas
+        dan hanya dikirim ke layanan AI kalau tidak terbaca atau Anda minta
       </template>. Foto tidak kami simpan.
     </p>
     <p
@@ -191,6 +202,22 @@ watch(() => tiles.value.length, (n) => {
         alt="Foto ubin yang dibaca"
         class="mx-auto max-h-72 rounded-xl"
       >
+      <div
+        v-if="unclear"
+        class="rounded-xl border-2 border-gold bg-white p-3 text-sm"
+      >
+        <p class="font-bold">
+          Beberapa ubin kurang jelas. Periksa satu per satu, atau foto ulang lebih dekat dan terang.
+        </p>
+        <button
+          v-if="tilePhoto"
+          type="button"
+          class="btn btn-line mt-2 w-full"
+          @click="readAgain"
+        >
+          Baca ulang dengan AI (10 sampai 20 detik)
+        </button>
+      </div>
       <div
         v-for="(d, i) in doubts"
         :key="i"

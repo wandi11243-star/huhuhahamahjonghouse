@@ -1,6 +1,6 @@
-import { add, browser, cast, conv2d, div, expandDims, image, matMul, ready, relu, reshape, setBackend, sub, tensor, tensor4d, tidy } from '@tensorflow/tfjs-core'
+import { add, backend, browser, cast, conv2d, div, expandDims, image, matMul, ready, registerBackend, relu, removeBackend, reshape, setBackend, sub, tensor, tensor4d, tidy } from '@tensorflow/tfjs-core'
 import type { Tensor, Tensor4D } from '@tensorflow/tfjs-core'
-import '@tensorflow/tfjs-backend-webgl'
+import { MathBackendWebGL } from '@tensorflow/tfjs-backend-webgl'
 import { findSpots, KINDS, straighten, unpack } from '~/utils/tile-reader'
 import type { Guess, Spot } from '~/utils/tile-reader'
 
@@ -19,32 +19,94 @@ const BATCH = 64
 /** Potongan yang dibaca untuk tiap ubin: [pakai arah tetangga, geser x, geser y]. Hasilnya dirata-rata. */
 const VIEWS = [[0, 0, 0], [1, 0, 0], [1, 0.07, 0.05], [1, -0.07, -0.05]] as const
 
-let loading: Promise<Weights> | null = null
+/** Satu pembacaan paling lama sekian milidetik. Lebih dari itu berarti kartu grafisnya macet. */
+const PATIENCE = 30_000
 
-async function load(): Promise<Weights> {
+let file: Promise<ReturnType<typeof unpack>> | null = null
+let loading: Promise<Weights> | null = null
+/** Modelnya sudah terpasang dan pernah dijalankan. */
+let warm = false
+
+/** Isi berkas model disimpan di memori, karena bobot di kartu grafis bisa hilang sewaktu-waktu. */
+function modelFile(): Promise<ReturnType<typeof unpack>> {
+  file ??= fetch(URL).then(async (res) => {
+    if (!res.ok) {
+      throw new Error('model')
+    }
+    return unpack(await res.arrayBuffer())
+  }).catch((e: unknown) => {
+    file = null
+    throw e
+  })
+  return file
+}
+
+/**
+ * HP (terutama iPhone) memutus akses kartu grafis halaman yang ditinggal, misalnya saat kamera dibuka.
+ * Bobot yang sudah dipasang ikut hilang, jadi semuanya harus dipasang ulang.
+ */
+const lost = (): boolean => (backend() as MathBackendWebGL).gpgpu.gl.isContextLost()
+
+function reset(): void {
+  loading = null
+  try {
+    removeBackend('webgl')
+  }
+  catch {
+    // Yang lama sudah mati, tidak ada yang perlu dibereskan.
+  }
+  registerBackend('webgl', () => new MathBackendWebGL(), 2)
+}
+
+async function load(practice: boolean): Promise<Weights> {
+  const raw = await modelFile()
   if (!await setBackend('webgl')) {
     throw new Error('webgl')
   }
   await ready()
-  const res = await fetch(URL)
-  if (!res.ok) {
-    throw new Error('model')
-  }
-  const w = Object.fromEntries(Object.entries(unpack(await res.arrayBuffer())).map(([k, v]) => [k, tensor(v.data, v.shape)]))
+  const w = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, tensor(v.data, v.shape)]))
   // Pembacaan pertama paling lambat karena kartu grafis menyiapkan programnya, jadi dipancing dulu dengan gambar kosong.
-  const [blank] = canvas(SIDE, SIDE)
-  await look(w, blank, [0, 0, SIDE, SIDE], 1)
-  await readTiles(w, blank, [{ x: 320, y: 320, w: 50, a: 0 }])
+  if (practice) {
+    const [blank] = canvas(SIDE, SIDE)
+    await look(w, blank, [0, 0, SIDE, SIDE], 1)
+    await readTiles(w, blank, [{ x: 320, y: 320, w: 50, a: 0 }])
+  }
   return w
 }
 
-/** Boleh dipanggil lebih awal, misalnya saat tombol kamera ditekan. */
-export function loadTiles(): Promise<Weights> {
-  loading ??= load().catch((e: unknown) => {
-    loading = null
-    throw e
-  })
+/** Boleh dipanggil lebih awal, misalnya saat halamannya dibuka atau saat kembali dari kamera. Pancingan dilewati kalau fotonya sudah menunggu. */
+export function loadTiles(practice = true): Promise<Weights> {
+  if (loading && warm && lost()) {
+    reset()
+  }
+  if (!loading) {
+    warm = false
+    const mine: Promise<Weights> = load(practice).then((w) => {
+      warm = loading === mine
+      return w
+    }).catch((e: unknown) => {
+      if (loading === mine) {
+        loading = null
+      }
+      throw e
+    })
+    loading = mine
+  }
   return loading
+}
+
+/** Gagal kalau kartu grafisnya mati di tengah jalan, karena saat itu jawabannya tidak pernah datang. */
+function guard<T>(work: Promise<T>, patience: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const until = Date.now() + patience
+    const t = setInterval(() => {
+      if (Date.now() > until || (warm && lost())) {
+        clearInterval(t)
+        reject(new Error('macet'))
+      }
+    }, 100)
+    work.then(resolve, reject).finally(() => clearInterval(t))
+  })
 }
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -150,8 +212,7 @@ async function readTiles(w: Weights, photo: HTMLCanvasElement, spots: Spot[]): P
 }
 
 /** Seluruh foto dilihat sekali untuk mencari tangannya, lalu bagian itu dilihat lagi dengan ukuran ubin yang pas. */
-export async function readPhoto(photo: HTMLCanvasElement): Promise<Guess[]> {
-  const w = await loadTiles()
+async function readOnce(photo: HTMLCanvasElement, w: Weights): Promise<Guess[]> {
   const all: [number, number, number, number] = [0, 0, photo.width, photo.height]
   const fit = Math.min(1, SIDE / Math.max(photo.width, photo.height))
   let first = await look(w, photo, all, fit)
@@ -170,4 +231,21 @@ export async function readPhoto(photo: HTMLCanvasElement): Promise<Guess[]> {
   const box: [number, number, number, number] = [Math.max(0, Math.min(...xs) - pad), Math.max(0, Math.min(...ys) - pad), Math.min(photo.width, Math.max(...xs) + pad), Math.min(photo.height, Math.max(...ys) + pad)]
   const spots = await look(w, photo, box, Math.min(50 / size, SIDE / Math.max(box[2] - box[0], box[3] - box[1])))
   return readTiles(w, photo, spots.length ? spots : first)
+}
+
+/** Kalau kartu grafisnya terputus, modelnya dipasang ulang dan fotonya dibaca sekali lagi. */
+export async function readPhoto(photo: HTMLCanvasElement): Promise<Guess[]> {
+  try {
+    const w = await guard(loadTiles(false), PATIENCE)
+    const guesses = await guard(readOnce(photo, w), PATIENCE)
+    if (!lost()) {
+      return guesses
+    }
+  }
+  catch {
+    // Dicoba lagi di bawah.
+  }
+  reset()
+  const w = await guard(loadTiles(false), PATIENCE)
+  return guard(readOnce(photo, w), PATIENCE)
 }
