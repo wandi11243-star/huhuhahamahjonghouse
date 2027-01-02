@@ -22,6 +22,9 @@ Route::prefix('pos/finance')->middleware(['staff', 'cashier'])->group(function (
         Route::get('balance', [ReportController::class, 'balance']);
         Route::get('ledger', [ReportController::class, 'ledger']);
         Route::get('journals', [ReportController::class, 'journals']);
+        Route::post('journals/{journal}/delete', [FinanceController::class, 'deleteJournal'])->whereNumber('journal');
+        Route::get('deleted', [FinanceController::class, 'deletedJournals']);
+        Route::post('deleted/{deleted}/restore', [FinanceController::class, 'restoreJournal'])->whereNumber('deleted');
         Route::get('cashflow', [ReportController::class, 'cashflow']);
     });
 });

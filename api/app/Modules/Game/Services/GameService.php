@@ -8,6 +8,7 @@ use App\Exceptions\DomainFail;
 use App\Modules\Venue\Services\SettingsService;
 use App\Support\AuditLogger;
 use App\Support\BusinessDay;
+use App\Support\PageInput;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -174,10 +175,48 @@ class GameService
             if ($occupant !== null && $occupant->member_id === null) {
                 DB::table('game_seats')->where('id', $occupant->id)->update(['left_at' => now()]);
             }
-            DB::table('game_seats')->insert(['game_id' => $game->id, 'seat' => $seat, 'member_id' => $memberId, 'joined_at' => now()]);
+            $this->occupy((int) $game->id, $seat, $memberId, null);
 
             return $seat;
         });
+    }
+
+    /**
+     * Mengisi kursi kosong. Poin ikut kursi: bila kursi ini pernah diduduki orang lain di game yang sama, seluruh poinnya
+     * (plus atau minus) pindah ke pengisi baru. Tamu tidak masuk peringkat, jadi poinnya tidak dihitung untuk siapa pun.
+     */
+    private function occupy(int $gameId, int $seat, ?int $memberId, ?string $guest): void
+    {
+        $last = DB::table('game_seats')->where('game_id', $gameId)->where('seat', $seat)->orderByDesc('id')->first();
+        DB::table('game_seats')->insert(['game_id' => $gameId, 'seat' => $seat, 'member_id' => $memberId, 'guest_name' => $guest, 'joined_at' => now()]);
+        if ($last === null || ($last->member_id !== null && (int) $last->member_id === $memberId)) {
+            return;
+        }
+
+        // Hand yang dihapus ikut dipindah, supaya tetap benar kalau nanti dipulihkan.
+        $hands = DB::table('hands')->where('game_id', $gameId)->get(['id', 'status', 'scores']);
+        if ($hands->isEmpty()) {
+            return;
+        }
+        $has = DB::table('hand_scores')->where('seat', $seat)->whereIn('hand_id', $hands->pluck('id'))->pluck('hand_id')->flip();
+        DB::table('hand_scores')->where('seat', $seat)->whereIn('hand_id', $has->keys())->update(['member_id' => $memberId]);
+        $new = [];
+        $total = 0;
+        foreach ($hands as $h) {
+            $points = (int) (((array) json_decode((string) $h->scores, true))[$seat] ?? 0);
+            $total += $h->status === 'batal' ? 0 : $points;
+            if ($memberId !== null && $points !== 0 && ! $has->has($h->id)) {
+                $new[] = ['hand_id' => $h->id, 'member_id' => $memberId, 'played_by' => null, 'seat' => $seat, 'points' => $points, 'won' => false];
+            }
+        }
+        if ($new !== []) {
+            DB::table('hand_scores')->insert($new);
+        }
+        if ($total !== 0) {
+            $from = $last->member_id !== null ? $this->nick((int) $last->member_id) : (string) $last->guest_name;
+            $to = $memberId !== null ? $this->nick($memberId) : (string) $guest;
+            $this->log($gameId, 'Poin kursi '.($seat + 1).' ('.($total > 0 ? '+' : '')."{$total}) pindah dari {$from} ke {$to}", $memberId);
+        }
     }
 
     public function join(string $code, int $memberId, ?int $seat): int
@@ -222,7 +261,7 @@ class GameService
             if ($occ !== null) {
                 DB::table('game_seats')->where('id', $occ->id)->update(['left_at' => now()]);
             }
-            DB::table('game_seats')->insert(['game_id' => $game->id, 'seat' => $seat, 'guest_name' => $name, 'joined_at' => now()]);
+            $this->occupy((int) $game->id, $seat, null, $name);
             $this->log($game->id, $this->nick($memberId)." menambah tamu {$name} di kursi ".($seat + 1), $memberId);
         });
     }
@@ -237,7 +276,8 @@ class GameService
     }
 
     /**
-     * Dealer yang sedang bertugas mengeluarkan pemain atau tamu dari kursinya. Skor kursi itu tetap ada.
+     * Siapa pun yang duduk di meja bisa mengeluarkan pemain atau tamu lain, termasuk dealer. Namanya tercatat di riwayat game.
+     * Skor kursi tetap ada dan dilanjutkan oleh yang mengisi kursi itu berikutnya.
      */
     public function kick(string $code, int $memberId, int $seat): void
     {
@@ -250,19 +290,18 @@ class GameService
             if ($game->event_id !== null) {
                 throw DomainFail::conflict('Ini meja acara. Minta staf untuk mengganti pemain.');
             }
-            $hands = DB::table('hands')->where('game_id', $game->id)->orderBy('id')->get(['kind', 'status', 'winner', 'dealer']);
-            $dealer = $this->state->position($game, $hands)['dealer'];
             $seats = DB::table('game_seats')->where('game_id', $game->id)->whereNull('left_at')->get()->keyBy('seat');
-            if ((int) ($seats->get($dealer)->member_id ?? 0) !== $memberId) {
-                throw DomainFail::forbidden('Hanya dealer yang bisa mengeluarkan pemain.');
-            }
-            if ($seat === $dealer) {
-                throw DomainFail::conflict('Untuk kursi sendiri, pakai Tinggalkan kursi.');
+            // Diperiksa lagi di dalam kunci: yang baru saja dikeluarkan tidak bisa membalas dari layar lama.
+            if (! $seats->contains(fn (object $s): bool => $s->member_id !== null && (int) $s->member_id === $memberId)) {
+                throw DomainFail::forbidden('Kamu sudah tidak duduk di meja ini.');
             }
             $target = $seats->get($seat) ?? throw DomainFail::conflict('Kursi itu sudah kosong.');
+            if ($target->member_id !== null && (int) $target->member_id === $memberId) {
+                throw DomainFail::conflict('Untuk kursi sendiri, pakai Tinggalkan kursi.');
+            }
             DB::table('game_seats')->where('id', $target->id)->update(['left_at' => now()]);
             $name = $target->member_id !== null ? $this->nick((int) $target->member_id) : (string) $target->guest_name;
-            $this->log((int) $game->id, 'Dealer '.$this->nick($memberId)." mengeluarkan {$name} dari kursi ".($seat + 1), $memberId);
+            $this->log((int) $game->id, $this->nick($memberId)." mengeluarkan {$name} dari kursi ".($seat + 1), $memberId);
         });
     }
 
@@ -288,7 +327,7 @@ class GameService
                 DB::table('games')->where('id', $game->id)->lockForUpdate()->first();
                 DB::table('game_seats')->where('game_id', $game->id)->where('seat', $seat)->whereNull('left_at')->update(['left_at' => now()]);
                 if ($guest !== null && $guest !== '') {
-                    DB::table('game_seats')->insert(['game_id' => $game->id, 'seat' => $seat, 'guest_name' => mb_substr($guest, 0, 20), 'joined_at' => now()]);
+                    $this->occupy((int) $game->id, $seat, null, mb_substr($guest, 0, 20));
                 }
                 $this->log($game->id, ($guest ?? '') !== '' ? 'Staf mengisi kursi '.($seat + 1).": {$guest}" : 'Staf mengosongkan kursi '.($seat + 1), null, $staffId);
             });
@@ -432,10 +471,31 @@ class GameService
     {
         return DB::transaction(function () use ($handId, $reason, $staffId): int {
             $h = DB::table('hands')->where('id', $handId)->lockForUpdate()->first() ?? throw DomainFail::notFound('Hand tidak ditemukan.');
-            DB::table('hands')->where('id', $h->id)->update(['status' => 'batal', 'edited_at' => now()]);
+            if ($h->status === 'batal') {
+                throw DomainFail::conflict('Hand ini sudah dihapus.');
+            }
+            DB::table('hands')->where('id', $h->id)->update(['status' => 'batal', 'void_reason' => mb_substr($reason, 0, 255), 'voided_by_staff' => $staffId, 'edited_at' => now()]);
             DB::table('checks')->where('kind', 'hand_besar')->where('ref_id', $h->id)->update(['status' => 'abaikan', 'decided_by' => $staffId, 'decided_at' => now()]);
-            $this->log($h->game_id, "Staf membatalkan hand #{$h->number}".($reason !== '' ? ": {$reason}" : ''), null, $staffId);
+            $this->log($h->game_id, "Staf menghapus hand #{$h->number}".($reason !== '' ? ": {$reason}" : ''), null, $staffId);
             $this->audit->record('batal_hand', "game #{$h->game_id} hand #{$h->number} {$reason}", $staffId);
+
+            return (int) $h->game_id;
+        });
+    }
+
+    /**
+     * Hand yang terlanjur dihapus dihitung lagi, di skor meja dan di peringkat.
+     */
+    public function restoreHand(int $handId, int $staffId): int
+    {
+        return DB::transaction(function () use ($handId, $staffId): int {
+            $h = DB::table('hands')->where('id', $handId)->lockForUpdate()->first() ?? throw DomainFail::notFound('Hand tidak ditemukan.');
+            if ($h->status !== 'batal') {
+                throw DomainFail::conflict('Hand ini tidak sedang dihapus.');
+            }
+            DB::table('hands')->where('id', $h->id)->update(['status' => 'final', 'void_reason' => '', 'voided_by_staff' => null, 'edited_at' => now()]);
+            $this->log($h->game_id, "Staf memulihkan hand #{$h->number}", null, $staffId);
+            $this->audit->record('pulihkan_hand', "game #{$h->game_id} hand #{$h->number}", $staffId);
 
             return (int) $h->game_id;
         });
@@ -457,11 +517,11 @@ class GameService
     // ---------- daftar game untuk staf ----------
 
     /**
-     * @return list<array<string, mixed>>
+     * @return array{rows: list<array<string, mixed>>, meta: array<string, int>}
      */
-    public function list(?string $day, ?int $tableId, ?string $status): array
+    public function list(?string $day, ?int $tableId, ?string $status, PageInput $page): array
     {
-        $q = DB::table('games as g')->leftJoin('venue_tables as t', 't.id', '=', 'g.table_id')->orderByDesc('g.id')->limit(100);
+        $q = DB::table('games as g')->leftJoin('venue_tables as t', 't.id', '=', 'g.table_id')->orderByDesc('g.id');
         if ($day !== null) {
             [$a, $b] = BusinessDay::range($day, (int) $this->settings->get('day_cutoff', 0));
             $q->where('g.started_at', '>=', $a)->where('g.started_at', '<', $b);
@@ -472,7 +532,7 @@ class GameService
         if ($status !== null) {
             $q->where('g.status', $status);
         }
-        $rows = $q->get(['g.*', 't.name as table_name'])->all();
+        ['rows' => $rows, 'meta' => $meta] = $page->get($q, ['g.*', 't.name as table_name']);
         $out = [];
         foreach ($rows as $r) {
             $players = DB::table('game_seats as gs')->leftJoin('members as m', 'm.id', '=', 'gs.member_id')
@@ -484,7 +544,7 @@ class GameService
             ];
         }
 
-        return $out;
+        return ['rows' => $out, 'meta' => $meta];
     }
 
     // ---------- pembantu ----------
@@ -494,11 +554,21 @@ class GameService
      */
     private function writeScores(int $handId, int $gameId, array $c): void
     {
-        DB::table('hand_scores')->where('hand_id', $handId)->delete();
+        // Hand yang diperbaiki: pemilik poinnya tetap, hanya angkanya yang berubah. Ini juga berlaku di game yang sudah selesai.
+        $old = DB::table('hand_scores')->where('hand_id', $handId)->pluck('seat');
+        if ($old->isNotEmpty()) {
+            foreach ($old as $seat) {
+                DB::table('hand_scores')->where('hand_id', $handId)->where('seat', $seat)->update([
+                    'points' => $c['scores'][$seat] ?? 0, 'won' => $c['kind'] === 'menang' && ($c['winner'] ?? null) === (int) $seat,
+                ]);
+            }
+
+            return;
+        }
         $rows = [];
         foreach ($this->state->liveSeats($gameId) as $x) {
             if ($x->member_id !== null) {
-                $rows[] = ['hand_id' => $handId, 'member_id' => $x->member_id, 'seat' => $x->seat, 'points' => $c['scores'][$x->seat] ?? 0,
+                $rows[] = ['hand_id' => $handId, 'member_id' => $x->member_id, 'played_by' => $x->member_id, 'seat' => $x->seat, 'points' => $c['scores'][$x->seat] ?? 0,
                     'won' => $c['kind'] === 'menang' && ($c['winner'] ?? null) === (int) $x->seat];
             }
         }

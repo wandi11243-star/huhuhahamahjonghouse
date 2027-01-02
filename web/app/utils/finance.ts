@@ -5,7 +5,7 @@ export interface Account { code: string, name: string, type: string, active: boo
 /** Asal catatan keuangan, ditulis dengan bahasa sehari-hari. */
 export const REF: Record<string, string> = {
   tagihan: 'Penjualan', bayar_duluan: 'Bayar duluan', batal_tagihan: 'Batal tagihan', topup: 'Isi deposit', refund: 'Pengembalian deposit',
-  pembelian: 'Belanja bahan', stok: 'Koreksi stok', setor_tetangga: 'Setor tetangga', selisih_kas: 'Selisih kas',
+  pembelian: 'Belanja bahan', batal_beli: 'Batal belanja', stok: 'Koreksi stok', setor_tetangga: 'Setor tetangga', selisih_kas: 'Selisih kas',
   biaya: 'Biaya', modal: 'Setor modal', prive: 'Ambil uang pemilik', pindah: 'Pindah kas dan bank', pendapatan: 'Pendapatan lain', manual: 'Jurnal manual',
 }
 

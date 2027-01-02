@@ -72,16 +72,24 @@ async function saveSetup(dealer: number, rule: string): Promise<void> {
 }
 const draw = () => act(() => post(`/pos/games/${id}/hand`, { kind: 'seri' }))
 const approve = (h: HandRow) => act(() => post(`/pos/hands/${h.id}/approve`), 'Hand disetujui')
-function voidHand(h: HandRow): void {
-  const reason = window.prompt('Alasan membatalkan hand ini?')
-  if (reason !== null) {
-    void act(() => post(`/pos/hands/${h.id}/void`, { reason }), 'Hand dibatalkan')
-  }
+const removing = ref<HandRow | null>(null)
+async function voidHand(reason: string): Promise<void> {
+  await post(`/pos/hands/${removing.value?.id}/void`, { reason })
+  await reload()
 }
-function endGame(): void {
-  if (window.confirm('Selesaikan game ini? Skor dikunci dan poin datang serta jam main member diberikan.')) {
-    void act(() => post(`/pos/games/${id}/end`), 'Game selesai')
-  }
+const restoring = ref(0)
+async function restoreHand(h: HandRow): Promise<void> {
+  restoring.value = h.id
+  await act(() => post(`/pos/hands/${h.id}/restore`))
+  restoring.value = 0
+}
+const ending = ref(false)
+const endBusy = ref(false)
+async function endGame(): Promise<void> {
+  endBusy.value = true
+  await act(() => post(`/pos/games/${id}/end`))
+  endBusy.value = false
+  ending.value = false
 }
 function pickKong(e: Event): void {
   const el = e.target as HTMLSelectElement
@@ -134,7 +142,7 @@ async function seatTo(body: Record<string, unknown>): Promise<void> {
           v-if="live"
           type="button"
           class="btn btn-red"
-          @click="endGame"
+          @click="ending = true"
         >
           <UIcon
             name="i-lucide-flag"
@@ -281,72 +289,52 @@ async function seatTo(body: Record<string, unknown>): Promise<void> {
             <li
               v-for="h in g.hands"
               :key="h.id"
-              class="py-2.5"
-              :class="h.status === 'batal' ? 'opacity-45 line-through' : ''"
+              class="py-3"
             >
-              <div class="flex items-start gap-3">
-                <span class="num font-bold w-8 text-ink/60">#{{ h.number }}</span>
-                <div class="flex-1 min-w-0">
-                  <p class="font-semibold">
-                    {{ h.title }}
-                    <KitPill
-                      v-if="h.status === 'tunda'"
-                      tone="gold"
-                    >
-                      menunggu
-                    </KitPill>
-                  </p>
-                  <p
-                    v-if="h.lines.length"
-                    class="text-xs text-ink/70"
-                  >
-                    {{ h.lines.map(l => `${l.name} ${l.points}`).join(', ') }}{{ h.faan ? ` = ${h.faan} poin` : '' }}
-                  </p>
-                  <p class="text-xs text-ink/60 num">
-                    {{ h.scores.map((v, i) => `${(g?.seats[i]?.name ?? '').split(' ')[0]} ${fmt(v)}`).join(' · ') }}, {{ jam(h.occurred_at) }} oleh {{ h.by || '-' }}
-                  </p>
-                </div>
-                <div
-                  v-if="h.status !== 'batal'"
-                  class="flex gap-1"
+              <PosHandCard :h="h">
+                <button
+                  v-if="h.status === 'tunda'"
+                  type="button"
+                  class="btn btn-main"
+                  @click="approve(h)"
                 >
-                  <button
-                    v-if="h.status === 'tunda'"
-                    type="button"
-                    aria-label="Setujui"
-                    class="btn btn-main !p-1.5"
-                    @click="approve(h)"
-                  >
-                    <UIcon
-                      name="i-lucide-check"
-                      class="size-[15px]"
-                    />
-                  </button>
-                  <button
-                    v-if="h.kind === 'menang'"
-                    type="button"
-                    aria-label="Perbaiki"
-                    class="btn btn-soft !p-1.5"
-                    @click="sheet = { kind: 'hand', edit: h.id }"
-                  >
-                    <UIcon
-                      name="i-lucide-pencil"
-                      class="size-[15px]"
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Batalkan hand"
-                    class="btn btn-soft !p-1.5 text-red-dot"
-                    @click="voidHand(h)"
-                  >
-                    <UIcon
-                      name="i-lucide-trash-2"
-                      class="size-[15px]"
-                    />
-                  </button>
-                </div>
-              </div>
+                  <UIcon
+                    name="i-lucide-check"
+                    class="size-4 shrink-0"
+                  /> Setujui
+                </button>
+                <button
+                  v-if="h.kind === 'menang' && h.status !== 'batal'"
+                  type="button"
+                  class="btn btn-soft"
+                  @click="sheet = { kind: 'hand', edit: h.id }"
+                >
+                  <UIcon
+                    name="i-lucide-pencil"
+                    class="size-4 shrink-0"
+                  /> Perbaiki
+                </button>
+                <button
+                  v-if="h.status !== 'batal'"
+                  type="button"
+                  class="btn btn-soft text-red-dot"
+                  @click="removing = h"
+                >
+                  <UIcon
+                    name="i-lucide-trash-2"
+                    class="size-4 shrink-0"
+                  /> Hapus
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  class="btn btn-main"
+                  :disabled="restoring === h.id"
+                  @click="restoreHand(h)"
+                >
+                  {{ restoring === h.id ? 'Memproses…' : 'Pulihkan' }}
+                </button>
+              </PosHandCard>
             </li>
           </ul>
         </KitPanel>
@@ -420,6 +408,32 @@ async function seatTo(body: Record<string, unknown>): Promise<void> {
       @setup="saveSetup"
     />
 
+    <KitReason
+      v-if="removing"
+      :title="`Hapus hand #${removing.number}?`"
+      text="Skor meja dan peringkat langsung dihitung ulang tanpa hand ini. Bisa dipulihkan lagi."
+      :options="['Salah input', 'Tercatat dua kali', 'Salah pemain']"
+      :run="voidHand"
+      @close="removing = null"
+    />
+    <KitModal
+      v-if="ending"
+      title="Selesaikan game ini?"
+      @close="ending = false"
+    >
+      <p class="mb-4 text-sm">
+        Skor dikunci. Poin datang dan jam main member langsung diberikan.
+      </p>
+      <button
+        type="button"
+        class="btn btn-red w-full"
+        :disabled="endBusy"
+        @click="endGame"
+      >
+        {{ endBusy ? 'Memproses…' : 'Ya, selesaikan' }}
+      </button>
+    </KitModal>
+
     <KitModal
       v-if="seatEdit"
       :title="`Kursi ${seatEdit.seat + 1}`"
@@ -463,7 +477,7 @@ async function seatTo(body: Record<string, unknown>): Promise<void> {
           Kosongkan kursi
         </button>
         <p class="text-xs text-ink/60">
-          Tamu tanpa akun tetap tercatat skornya di game ini, tapi tidak masuk peringkat.
+          Poin kursi ini ikut ke pengganti. Kalau penggantinya tamu tanpa akun, poinnya tidak masuk peringkat siapa pun.
         </p>
       </div>
       <MemberPicker

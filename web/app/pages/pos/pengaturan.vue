@@ -15,6 +15,7 @@ const AUDIT: Record<string, string> = {
   hubungkan_nfc: 'Hubungkan NFC', isi_deposit: 'Isi deposit', item_manual: 'Item manual', jurnal_manual: 'Jurnal manual', koreksi_poin: 'Koreksi poin',
   kurangi_item: 'Kurangi item', pindah_meja: 'Pindah meja', refund_deposit: 'Pengembalian deposit', reset_pin_member: 'Atur ulang PIN member',
   setor_tetangga: 'Setor tetangga', tetapkan_juara: 'Tetapkan juara', transaksi_kas: 'Transaksi kas', tutup_hari: 'Tutup kasir', ubah_meja: 'Ubah meja', ubah_pengaturan: 'Ubah pengaturan', ubah_staf: 'Ubah staf', ubah_peran: 'Ubah peran', hapus_peran: 'Hapus peran',
+  hapus_pesanan: 'Hapus pesanan', batal_belanja: 'Batal belanja', hapus_pembukuan: 'Hapus pembukuan', pulihkan_pembukuan: 'Pulihkan pembukuan', batal_hand: 'Hapus hand', pulihkan_hand: 'Pulihkan hand', perbaiki_hand: 'Perbaiki hand', ubah_harga: 'Ubah harga',
 }
 type Topic = 'profil' | 'fitur' | 'meja' | 'qr' | 'bayar' | 'struk' | 'jam' | 'tamu' | 'tv' | 'skor' | 'foto' | 'log'
 interface Card { to: string, label: string, note: string, icon: string, now?: string, warn?: boolean }

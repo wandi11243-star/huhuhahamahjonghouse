@@ -24,12 +24,12 @@ const icon = computed(() => ICON[props.p.icon ?? ''] ?? (props.p.partner_id ? 'i
     v-if="p.photo"
     :src="p.photo"
     alt=""
-    class="rounded-2xl object-cover"
+    class="shrink-0 rounded-2xl object-cover"
     :style="{ width: `${size}px`, height: `${size}px` }"
   >
   <span
     v-else
-    class="grid place-items-center rounded-2xl text-tile"
+    class="grid shrink-0 place-items-center rounded-2xl text-tile"
     :class="TONE[p.category] ?? 'bg-felt-light'"
     :style="{ width: `${size}px`, height: `${size}px` }"
     aria-hidden="true"

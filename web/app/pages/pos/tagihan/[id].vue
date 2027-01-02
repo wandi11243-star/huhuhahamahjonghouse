@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { durasi, jam, parseServerTime, rupiah, tanggal } from '~/utils/format'
-import type { OptionLine, OptionProduct } from '~/components/OptionSheet.vue'
+import type { OptionLine } from '~/components/OptionSheet.vue'
 import type { PickedMember } from '~/components/MemberPicker.vue'
+import type { MenuProduct as Product } from '~/components/PosMenuPicker.vue'
 import type { ReceiptRow } from '~/components/PosReceipt.vue'
 import type { SplitPay } from '~/components/PosSplitBill.vue'
 import { undoLeave } from '~/utils/split'
 import type { PaidShare, Sitter, SplitState } from '~/utils/split'
+import { ORDER_TYPE, orderPlace } from '~/utils/vendor'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
-interface Item { id: number, product_id: number | null, name: string, qty: number, price: number, status: string, source: string, options: string | null, note: string | null }
+interface Item { id: number, product_id: number | null, name: string, qty: number, price: number, status: string, source: string, options: string | null, note: string | null, partner_id: number | null, partner_name: string | null, sent_at: string | null, settlement_id: number | null }
 interface Adjustment { id: number, label: string | null, amount: number, kind: string, approved_name: string | null }
 interface Payment { id: number, method: string, amount: number, voided: boolean | number, cash_received: number | null, minutes: number | null, nickname: string | null, payer_name: string | null, advance: boolean | number, occurred_at: string }
 interface Line { label: string, minutes?: number, amount: number, hh?: boolean }
@@ -18,6 +20,8 @@ interface Bill {
   id: number
   status: 'open' | 'paid' | 'void'
   label: string | null
+  order_no: number | null
+  order_type: string | null
   guest_name: string | null
   total: number
   tax: number
@@ -48,14 +52,13 @@ interface Bill {
   dp_available: { id: number, name: string, dp_amount: number }[]
   game: { id: number, hands: number } | null
 }
-interface Product extends OptionProduct { category: string, photo: string | null, partner_id: number | null, partner_name: string | null, icon: string | null, sold_out: boolean, stock: number | null, low_stock: number }
 interface Reward { id: number, name: string, points: number, kind: string, value: number, product_name: string | null }
 type Member = PickedMember & { hours?: number }
 
 const METHOD: Record<string, string> = { tunai: 'Tunai', qris: 'QRIS', transfer: 'Transfer', edc: 'Kartu EDC', deposit: 'Deposit', jam: 'Jam main', dp: 'DP reservasi' }
 const MODE: Record<string, string> = { terbuka: 'Jam terbuka', jam: 'Jam tetap', paket: 'Paket' }
 const STATUS: Record<string, string> = { menunggu: 'Menunggu konfirmasi', baru: 'Baru', proses: 'Dibuat', siap: 'Siap antar', diantar: 'Diantar', ditolak: 'Ditolak' }
-const STATUS_TONE: Record<string, 'gold' | 'soft' | 'green' | 'white' | 'red'> = { menunggu: 'gold', baru: 'soft', proses: 'soft', siap: 'green', diantar: 'white', ditolak: 'red' }
+const STATUS_TONE: Record<string, 'gold' | 'soft' | 'green' | 'white' | 'red' | 'blue'> = { menunggu: 'gold', baru: 'soft', proses: 'soft', siap: 'green', diantar: 'white', ditolak: 'red' }
 
 const route = useRoute()
 const { staff, staffStatus } = useSession()
@@ -71,8 +74,6 @@ const products = ref<Product[]>([])
 const rewards = ref<Reward[]>([])
 const settings = ref<Record<string, string | number> | null>(null)
 const discounts = ref<{ id: number, name: string, pct: number, active: boolean | number }[]>([])
-const cat = ref('Semua')
-const q = ref('')
 const modal = ref<'member' | 'reward' | 'voucher' | 'discount' | 'void' | 'extend' | 'pay' | 'split' | 'custom' | null>(null)
 const opt = ref<Product | null>(null)
 const isOwner = computed(() => staff.value?.role === 'owner')
@@ -88,11 +89,6 @@ onMounted(async () => {
     toast.add({ title: (e as Error).message, color: 'error' })
   }
 })
-
-const partnerCat = (p: Product): string => (p.partner_name ? `Tetangga: ${p.partner_name}` : p.category)
-const cats = computed(() => ['Semua', ...new Set(products.value.map(partnerCat)), 'Lain-lain'])
-const shown = computed(() => products.value.filter(p => (cat.value === 'Semua' || partnerCat(p) === cat.value) && (!q.value || p.name.toLowerCase().includes(q.value.toLowerCase()))))
-const soldOut = (p: Product): boolean => p.sold_out || (p.stock !== null && p.stock <= 0)
 
 // Galat tampil sebagai garis merah di atas halaman, sama dengan versi lama.
 const err = ref('')
@@ -117,6 +113,17 @@ const callSup = (path: string, body: Record<string, unknown>, ok?: string) => ac
 const running = computed(() => !!bill.value?.session_id && !bill.value.ended_at)
 const waiting = computed(() => bill.value?.items.filter(i => i.status === 'menunggu') ?? [])
 const visibleItems = computed(() => bill.value?.items.filter(i => i.status !== 'menunggu' && i.status !== 'ditolak') ?? [])
+/** Masih bisa dihapus dengan alasan: sudah masuk dapur atau dikirim ke tetangga, tetapi belum diantar. */
+const removable = (i: Item): boolean => !!i.product_id && !i.settlement_id && ['baru', 'proses', 'siap'].includes(i.status)
+/** Sudah di tangan tetangga, jadi jumlahnya tidak bisa diubah begitu saja. */
+const atVendor = (i: Item): boolean => !!i.partner_id && (!!i.sent_at || ['proses', 'siap'].includes(i.status))
+const toRemove = ref<Item | null>(null)
+const vendorOpen = computed(() => visibleItems.value.filter(i => i.partner_id && i.status === 'baru'))
+const vendorUnsent = computed(() => vendorOpen.value.filter(i => !i.sent_at))
+/** Yang disebut di peringatan: yang belum dikabari dulu, baru yang belum diproses. */
+const vendorWarn = computed(() => (vendorUnsent.value.length ? vendorUnsent.value : vendorOpen.value).map(i => `${i.qty}x ${i.name}`).join(', '))
+const itemStatus = (i: Item): string => (i.partner_id && i.status === 'baru' ? (i.sent_at ? 'Sudah dikirim' : 'WA belum dikirim') : i.partner_id && i.status === 'proses' ? 'Diproses' : STATUS[i.status] ?? i.status)
+const itemTone = (i: Item) => (i.partner_id && i.status === 'baru' ? (i.sent_at ? 'blue' : 'red') : STATUS_TONE[i.status] ?? 'soft')
 const startMs = computed(() => parseServerTime(bill.value?.started_at))
 const elapsed = computed(() => (running.value ? (now.value - startMs.value) / 60000 : 0))
 const left = computed(() => (running.value && bill.value?.mode !== 'terbuka' ? (bill.value?.planned_min ?? 0) - elapsed.value : null))
@@ -407,7 +414,7 @@ const meta = computed<string[]>(() => {
     return []
   }
   const at = b.paid_at || b.opened_at
-  return [`Nota #${b.id}, ${tanggal(at)} ${jam(at)}`, b.table_name || b.label || '', b.guest_name && b.guest_name !== b.label ? `Tamu ${b.guest_name}` : '', b.member ? `Member ${b.member.nickname} (${b.member.member_code})` : '', b.staff_name ? `Kasir ${b.staff_name}` : ''].filter(Boolean)
+  return [`Nota #${b.id}, ${tanggal(at)} ${jam(at)}`, b.table_name || (b.label || b.order_no ? orderPlace({ order_no: b.order_no, place: b.label }) : ''), ORDER_TYPE[b.order_type ?? ''] ?? '', b.guest_name && b.guest_name !== b.label ? `Tamu ${b.guest_name}` : '', b.member ? `Member ${b.member.nickname} (${b.member.member_code})` : '', b.staff_name ? `Kasir ${b.staff_name}` : ''].filter(Boolean)
 })
 const receiptRows = computed<ReceiptRow[]>(() => {
   const b = bill.value
@@ -438,6 +445,10 @@ const receiptRows = computed<ReceiptRow[]>(() => {
   }
   rows.push(['Total', rupiah(b.ended_at || !b.session_id ? b.total : b.total + (b.live?.amount ?? 0)), true])
   for (const p of b.payments.filter(x => !x.voided)) {
+    if (p.amount < 0) {
+      rows.push([`Dikembalikan ${(METHOD[p.method] ?? p.method).toLowerCase()}`, rupiah(p.amount)])
+      continue
+    }
     rows.push([`${METHOD[p.method] ?? p.method}${p.method === 'jam' ? ` ${durasi(p.minutes ?? 0)}` : ''}${p.payer_name || p.nickname ? ` ${p.payer_name || p.nickname}` : ''}`, rupiah(p.method === 'tunai' ? p.cash_received ?? p.amount : p.amount)])
     if (p.method === 'tunai' && (p.cash_received ?? 0) > p.amount) {
       rows.push(['Kembali', rupiah((p.cash_received ?? 0) - p.amount)])
@@ -504,6 +515,34 @@ const print = (): void => {
           </p>
         </div>
       </div>
+      <section
+        v-if="bill.status === 'paid' && visibleItems.some(removable)"
+        class="mt-6 max-w-xl rounded-2xl bg-white p-4 print:hidden"
+      >
+        <h2 class="text-lg font-bold">
+          Belum diantar
+        </h2>
+        <p class="text-sm text-ink/70">
+          Kalau ternyata habis atau batal, hapus di sini supaya uangnya tercatat dikembalikan.
+        </p>
+        <ul class="mt-2 divide-y divide-pos">
+          <li
+            v-for="i in visibleItems.filter(removable)"
+            :key="i.id"
+            class="flex items-center gap-3 py-2"
+          >
+            <span class="min-w-0 flex-1 text-sm"><b>{{ i.qty }}x {{ i.name }}</b> <KitPill :tone="itemTone(i)">{{ itemStatus(i) }}</KitPill></span>
+            <button
+              type="button"
+              class="btn btn-sm btn-danger"
+              :aria-label="`Hapus ${i.name}`"
+              @click="toRemove = i"
+            >
+              Hapus
+            </button>
+          </li>
+        </ul>
+      </section>
       <button
         v-if="money && bill.status === 'paid'"
         type="button"
@@ -517,7 +556,7 @@ const print = (): void => {
     <!-- Tagihan berjalan -->
     <template v-else>
       <KitTitle>
-        {{ bill.table_name || bill.label || `Tagihan #${bill.id}` }}
+        {{ bill.table_name || (bill.label || bill.order_no ? orderPlace({ order_no: bill.order_no, place: bill.label }) : `Tagihan #${bill.id}`) }}
         <template #right>
           <NuxtLink
             to="/pos/meja"
@@ -533,6 +572,12 @@ const print = (): void => {
           tone="felt"
         >
           {{ MODE[bill.mode] }}
+        </KitPill>
+        <KitPill
+          v-if="bill.order_type"
+          tone="felt"
+        >
+          {{ ORDER_TYPE[bill.order_type] }}
         </KitPill>
         <KitPill v-if="bill.guest_name">
           {{ bill.guest_name }}
@@ -557,81 +602,22 @@ const print = (): void => {
       >
         <section
           v-if="!noMenu"
-          class="min-w-0"
+          class="min-w-0 max-lg:order-last"
         >
-          <div class="flex flex-wrap gap-2 mb-3">
-            <label class="relative flex-1 min-w-48">
-              <UIcon
-                name="i-lucide-search"
-                class="absolute left-3 top-3.5 size-4 text-ink/50"
-              />
-              <input
-                v-model="q"
-                aria-label="Cari menu"
-                class="field w-full !pl-9"
-                placeholder="Cari menu"
-              >
-            </label>
-          </div>
-          <div
-            class="no-bar flex gap-1 overflow-x-auto mb-3 pb-1"
-            role="tablist"
+          <h2 class="mb-2 text-xl font-bold lg:hidden">
+            Tambah menu
+          </h2>
+          <PosMenuPicker
+            :products="products"
+            extra="Lain-lain"
+            @pick="addProduct"
           >
-            <button
-              v-for="c in cats"
-              :key="c"
-              type="button"
-              role="tab"
-              :aria-selected="cat === c"
-              class="whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold"
-              :class="cat === c ? 'bg-felt text-tile' : 'bg-white'"
-              @click="cat = c"
-            >
-              {{ c }}
-            </button>
-          </div>
-
-          <div
-            v-if="cat === 'Lain-lain'"
-            class="bg-white rounded-2xl p-4 max-w-md"
-          >
-            <PosCustomItem :add="addCustom" />
-          </div>
-          <div
-            v-else
-            class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
-          >
-            <button
-              v-for="p in shown"
-              :key="p.id"
-              type="button"
-              :disabled="soldOut(p)"
-              class="tile-flat text-left p-3 disabled:opacity-50 active:translate-y-0.5 flex gap-3 items-center"
-              @click="addProduct(p)"
-            >
-              <ProductArt
-                :p="p"
-                :size="44"
-              />
-              <span class="min-w-0">
-                <b class="block text-sm leading-tight">{{ p.name }}</b>
-                <span class="num text-sm">{{ rupiah(p.price) }}</span>
-                <span
-                  v-if="soldOut(p)"
-                  class="block text-xs font-bold text-red-dot"
-                >Habis</span>
-                <span
-                  v-else-if="p.stock !== null"
-                  class="block text-xs"
-                  :class="p.stock <= p.low_stock ? 'font-bold text-red-dot' : 'text-ink/60'"
-                >Stok {{ p.stock }}</span>
-                <span
-                  v-else-if="p.options.length"
-                  class="block text-xs text-ink/60"
-                >Ada pilihan</span>
-              </span>
-            </button>
-          </div>
+            <template #extra>
+              <div class="max-w-md rounded-2xl bg-white p-4">
+                <PosCustomItem :add="addCustom" />
+              </div>
+            </template>
+          </PosMenuPicker>
         </section>
 
         <aside class="bg-white rounded-2xl p-4 lg:sticky lg:top-20 space-y-3">
@@ -789,22 +775,23 @@ const print = (): void => {
             <li
               v-for="i in visibleItems"
               :key="i.id"
-              class="flex items-center gap-2 py-1.5"
+              class="flex flex-wrap items-center justify-end gap-2 py-2"
             >
-              <span class="min-w-0 flex-1 text-sm">
+              <span class="min-w-0 flex-1 basis-40 text-sm">
                 <b>{{ i.name }}</b>
                 <span
                   v-if="i.options || i.note"
                   class="block text-xs text-ink/70"
                 >{{ [i.options, i.note].filter(Boolean).join(', ') }}</span>
-                <span class="num flex items-center gap-1.5 text-xs">{{ rupiah(i.price) }}
+                <span class="num flex flex-wrap items-center gap-1.5 text-xs">{{ rupiah(i.price) }}
                   <KitPill
                     v-if="i.product_id"
-                    :tone="STATUS_TONE[i.status] ?? 'soft'"
-                  >{{ STATUS[i.status] ?? i.status }}</KitPill>
+                    :tone="itemTone(i)"
+                  >{{ itemStatus(i) }}</KitPill>
                   <KitPill v-if="i.source === 'tamu'">dari HP</KitPill></span>
               </span>
               <button
+                v-if="!atVendor(i)"
                 type="button"
                 class="btn btn-soft !p-1.5"
                 :aria-label="`Kurangi ${i.name}`"
@@ -817,6 +804,7 @@ const print = (): void => {
               </button>
               <b class="num w-6 text-center">{{ i.qty }}</b>
               <button
+                v-if="!atVendor(i)"
                 type="button"
                 class="btn btn-soft !p-1.5"
                 :aria-label="`Tambah ${i.name}`"
@@ -827,7 +815,16 @@ const print = (): void => {
                   class="size-[15px]"
                 />
               </button>
-              <span class="num w-20 text-right text-sm">{{ rupiah(i.price * i.qty) }}</span>
+              <button
+                v-if="atVendor(i) && removable(i)"
+                type="button"
+                class="btn btn-sm btn-danger"
+                :aria-label="`Hapus ${i.name}`"
+                @click="toRemove = i"
+              >
+                Hapus
+              </button>
+              <span class="num w-20 shrink-0 text-right text-sm">{{ rupiah(i.price * i.qty) }}</span>
             </li>
           </ul>
 
@@ -892,11 +889,22 @@ const print = (): void => {
             </p>
           </div>
 
+          <p
+            v-if="vendorOpen.length"
+            class="rounded-xl bg-gold/30 p-3 text-sm"
+          >
+            <b>{{ vendorUnsent.length ? 'WA ke tetangga belum dikirim' : 'Tetangga belum memproses' }}:</b> {{ vendorWarn }}. Pastikan pesanannya ada sebelum menerima uang.
+            <NuxtLink
+              to="/pos/pesanan"
+              class="font-semibold underline"
+            >Buka Pesanan &amp; dapur</NuxtLink>
+          </p>
+
           <div class="space-y-2">
             <button
               v-if="running"
               type="button"
-              class="btn btn-red w-full py-3"
+              class="btn btn-red w-full py-3 max-lg:hidden"
               @click="stop"
             >
               <UIcon
@@ -907,7 +915,7 @@ const print = (): void => {
             <button
               v-else-if="money"
               type="button"
-              class="btn btn-main w-full py-3 text-lg"
+              class="btn btn-main w-full py-3 text-lg max-lg:hidden"
               :disabled="!!waiting.length || dueTotal < 0"
               @click="openPay"
             >
@@ -985,6 +993,37 @@ const print = (): void => {
           </div>
         </aside>
       </div>
+
+      <PosBottomBar>
+        <div class="flex items-center gap-3">
+          <p class="min-w-0 flex-1">
+            <span class="block text-xs text-ink/70">{{ running ? 'Total sementara' : bill.prepaid ? 'Sisa' : 'Total' }}</span>
+            <b class="num text-xl">{{ rupiah(Math.max(0, dueTotal)) }}</b>
+          </p>
+          <button
+            v-if="running"
+            type="button"
+            class="btn btn-red py-3"
+            aria-label="Selesai main, hentikan waktu"
+            @click="stop"
+          >
+            <UIcon
+              name="i-lucide-square"
+              class="size-4 shrink-0"
+            /> Selesai main
+          </button>
+          <button
+            v-else-if="money"
+            type="button"
+            class="btn btn-main px-8 py-3 text-lg"
+            :aria-label="bill.prepaid && dueTotal === 0 ? 'Tutup tagihan' : `Bayar ${rupiah(Math.max(0, dueTotal))}`"
+            :disabled="!!waiting.length || dueTotal < 0"
+            @click="openPay"
+          >
+            {{ bill.prepaid && dueTotal === 0 ? 'Tutup tagihan' : 'Bayar' }}
+          </button>
+        </div>
+      </PosBottomBar>
 
       <PosReceipt
         hidden
@@ -1208,6 +1247,12 @@ const print = (): void => {
           </button>
         </div>
         <KitErr :msg="payErr" />
+        <p
+          v-if="vendorOpen.length && !early"
+          class="mt-3 rounded-xl bg-gold/30 p-3 text-sm"
+        >
+          <b>Cek dulu ke tetangga.</b> {{ vendorWarn }} {{ vendorUnsent.length ? 'belum dikirim lewat WA' : 'belum diproses' }}. Kalau ternyata habis, uangnya harus dikembalikan.
+        </p>
         <ul class="mt-3 space-y-3">
           <li
             v-for="(l, i) in lines"
@@ -1432,6 +1477,14 @@ const print = (): void => {
         Batalkan tagihan
       </button>
     </KitModal>
+
+    <PosRemoveOrder
+      v-if="toRemove"
+      :items="[toRemove]"
+      :paid="bill.status === 'paid'"
+      @close="toRemove = null"
+      @done="reload"
+    />
 
     <SupervisorPrompt
       v-if="supPrompt"

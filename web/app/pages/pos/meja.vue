@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PickedMember } from '~/components/MemberPicker.vue'
 import { durasi, jam, parseServerTime, rupiah } from '~/utils/format'
+import { ORDER_TYPE, orderPlace } from '~/utils/vendor'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
@@ -37,6 +38,8 @@ interface Table {
 interface Board {
   day_closed: boolean
   tables: Table[]
+  /** Pesanan tanpa meja yang belum dibayar. */
+  orders: { id: number, label: string | null, total: number, order_no: number | null, order_type: string | null, opened_at: string, items: number, waiting: number, unsent: number }[]
   unpaid: { id: number, label: string | null, total: number, table_name: string | null }[]
   types: { id: number, name: string, rate_weekday: number, rate_weekend: number }[]
   queue: number
@@ -117,10 +120,6 @@ function openBill(m: Table): void {
     void navigateTo(`/pos/tagihan/${m.bill_id}`)
   }
 }
-const takeaway = () => act(async () => {
-  const r = await post<{ bill_id: number }>('/pos/bills', { label: 'Bawa pulang' })
-  await navigateTo(`/pos/tagihan/${r.bill_id}`)
-})
 const doneCall = (c: Call) => act(async () => {
   await post(`/pos/calls/${c.id}/done`)
   await reload()
@@ -207,17 +206,16 @@ function card(m: Table) {
             class="size-4"
           /> Antrian {{ data.queue ? `(${data.queue})` : '' }}
         </NuxtLink>
-        <button
+        <NuxtLink
           v-if="!featureList(staffStatus?.features_off).includes('menu')"
-          type="button"
+          to="/pos/tagihan/baru"
           class="btn btn-main"
-          @click="takeaway"
         >
           <UIcon
             name="i-lucide-receipt"
             class="size-4"
           /> Pesanan tanpa meja
-        </button>
+        </NuxtLink>
       </template>
     </KitTitle>
     <p
@@ -506,6 +504,34 @@ function card(m: Table) {
         </div>
       </div>
     </div>
+
+    <section
+      v-if="data.orders.length"
+      class="mt-8"
+    >
+      <h2 class="mb-2 text-xl font-bold">
+        Pesanan tanpa meja
+      </h2>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <NuxtLink
+          v-for="o in data.orders"
+          :key="o.id"
+          :to="`/pos/tagihan/${o.id}`"
+          class="flex items-center gap-3 rounded-2xl border-2 bg-white p-4"
+          :class="o.unsent ? 'border-red-dot' : 'border-transparent'"
+        >
+          <span class="min-w-0 flex-1">
+            <b class="block truncate text-lg leading-tight">{{ orderPlace({ order_no: o.order_no, place: o.label }) }}</b>
+            <span class="block text-sm text-ink/70">{{ [ORDER_TYPE[o.order_type ?? ''], `${o.items} item`, `jam ${jam(o.opened_at)}`].filter(Boolean).join(', ') }}</span>
+            <span
+              class="block text-sm font-semibold"
+              :class="o.unsent ? 'text-red-dot' : o.waiting ? 'text-ink' : 'text-bamboo'"
+            >{{ o.unsent ? 'WA ke tetangga belum dikirim' : !o.items ? 'Belum ada pesanan' : o.waiting ? `${o.waiting} belum diantar` : 'Semua sudah diantar' }}</span>
+          </span>
+          <b class="num shrink-0 text-lg">{{ rupiah(o.total) }}</b>
+        </NuxtLink>
+      </div>
+    </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-8">
       <section v-if="data.unassigned_reservations.length">

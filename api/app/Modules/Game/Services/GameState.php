@@ -96,7 +96,8 @@ class GameState
         foreach ($seats as $s) {
             $bySeat[$s->seat] = $s;
         }
-        $name = fn (?int $i): string => $i === null ? '' : ($bySeat[$i]->nickname ?? $bySeat[$i]->guest_name ?? 'Kursi '.($i + 1));
+        $name = fn (int $i): string => $bySeat[$i]->nickname ?? $bySeat[$i]->guest_name ?? 'Kursi '.($i + 1);
+        $names = $this->namesInGames([$gameId]);
         $table = $game->table_id !== null ? DB::table('venue_tables')->where('id', $game->table_id)->first(['name', 'code']) : null;
 
         return [
@@ -111,18 +112,56 @@ class GameState
                 'wind' => ($i - $pos['dealer'] + 4) % 4, 'dealer' => $i === $pos['dealer'], 'total' => $totals[$i],
                 'you' => $viewerMember !== null && ($bySeat[$i]->member_id ?? null) === $viewerMember,
             ], [0, 1, 2, 3]),
-            'hands' => array_reverse(array_map(function (object $h) use ($name, $viewerMember): array {
-                $d = (array) json_decode((string) $h->detail, true);
-
-                return [
-                    'id' => $h->id, 'number' => $h->number, 'kind' => $h->kind, 'status' => $h->status, 'faan' => $h->faan, 'winner' => $h->winner, 'from' => $h->from_seat,
-                    'dealer' => $h->dealer, 'round_wind' => $h->round_wind, 'scores' => json_decode((string) $h->scores, true), 'occurred_at' => $h->occurred_at,
-                    'edited_at' => $h->edited_at, 'lines' => $d['lines'] ?? [], 'tiles' => $d['tiles'] ?? null, 'joker_as' => $d['joker_as'] ?? null, 'kong' => $d['kong'] ?? null, 'note' => $d['note'] ?? '',
-                    'title' => $this->title($h, $name, $d), 'by' => $h->by_member ?? $h->by_staff ?? '',
-                    'mine' => $viewerMember !== null && (int) $h->recorded_by_member === $viewerMember,
-                ];
-            }, $hands)),
+            'hands' => array_reverse(array_map(fn (object $h): array => $this->handRow($h, $names) + [
+                'mine' => $viewerMember !== null && (int) $h->recorded_by_member === $viewerMember,
+            ], $hands)),
             'log' => $log, 'big_hand' => (int) $this->settings->get('big_hand_faan', 30),
+        ];
+    }
+
+    /**
+     * Siapa duduk di kursi mana pada satu saat, untuk beberapa game sekaligus. Hand lama tetap memakai nama yang memainkannya
+     * walau kursinya sudah dilanjutkan orang lain.
+     *
+     * @param  list<int>  $gameIds
+     * @return callable(int, int, string): string
+     */
+    public function namesInGames(array $gameIds): callable
+    {
+        $seats = $gameIds === [] ? [] : DB::table('game_seats as gs')->leftJoin('members as m', 'm.id', '=', 'gs.member_id')->whereIn('gs.game_id', $gameIds)
+            ->orderBy('gs.id')->get(['gs.game_id', 'gs.seat', 'gs.guest_name', 'gs.joined_at', 'm.nickname'])->groupBy(fn (object $s): string => "{$s->game_id}-{$s->seat}")->all();
+
+        return function (int $gameId, int $seat, string $at) use ($seats): string {
+            $name = null;
+            foreach ($seats["{$gameId}-{$seat}"] ?? [] as $s) {
+                // Kursi yang baru diisi setelah hand pertama tetap memakai nama pengisi pertamanya.
+                if ($name === null || $s->joined_at < $at) {
+                    $name = $s->nickname ?? $s->guest_name;
+                }
+            }
+
+            return $name ?? 'Kursi '.($seat + 1);
+        };
+    }
+
+    /**
+     * Satu hand untuk layar: judul, kombinasi, ubin, skor, dan nama pemain saat hand itu dimainkan.
+     *
+     * @param  object  $h  baris hands ditambah by_member dan by_staff
+     * @param  callable(int, int, string): string  $names
+     * @return array<string, mixed>
+     */
+    public function handRow(object $h, callable $names): array
+    {
+        $d = (array) json_decode((string) $h->detail, true);
+        $name = fn (int|string|null $i): string => $i === null ? '' : $names((int) $h->game_id, (int) $i, (string) $h->occurred_at);
+
+        return [
+            'id' => $h->id, 'number' => $h->number, 'kind' => $h->kind, 'status' => $h->status, 'faan' => $h->faan, 'winner' => $h->winner, 'from' => $h->from_seat,
+            'dealer' => $h->dealer, 'round_wind' => $h->round_wind, 'scores' => json_decode((string) $h->scores, true), 'names' => array_map($name, [0, 1, 2, 3]),
+            'occurred_at' => $h->occurred_at, 'edited_at' => $h->edited_at, 'void_reason' => $h->void_reason, 'lines' => $d['lines'] ?? [], 'tiles' => $d['tiles'] ?? null,
+            'joker_as' => $d['joker_as'] ?? null, 'kong' => $d['kong'] ?? null, 'note' => $d['note'] ?? '', 'title' => $this->title($h, $name, $d),
+            'by' => $h->by_member ?? $h->by_staff ?? '',
         ];
     }
 

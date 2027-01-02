@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Staff;
 use App\Modules\Game\Http\Requests\CustomRuleRequest;
 use App\Modules\Game\Http\Requests\ExclusionRequest;
+use App\Modules\Game\Http\Requests\HandHistoryRequest;
 use App\Modules\Game\Http\Requests\HandRequest;
 use App\Modules\Game\Http\Requests\PatternDecisionRequest;
 use App\Modules\Game\Http\Requests\SetupRequest;
@@ -16,8 +17,10 @@ use App\Modules\Game\Http\Requests\VoidHandRequest;
 use App\Modules\Game\Services\CustomRuleService;
 use App\Modules\Game\Services\GameService;
 use App\Modules\Game\Services\GameState;
+use App\Modules\Game\Services\HandHistory;
 use App\Modules\Game\Services\Standings;
 use App\Support\ApiResponse;
+use App\Support\PageInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -38,7 +41,24 @@ class GameController extends Controller
             'day' => ['nullable', 'date_format:Y-m-d'], 'table' => ['nullable', 'integer'], 'status' => ['nullable', 'in:main,selesai,batal'],
         ])->validate();
 
-        return ApiResponse::ok($this->games->list($q['day'] ?? null, isset($q['table']) ? (int) $q['table'] : null, $q['status'] ?? null));
+        ['rows' => $rows, 'meta' => $meta] = $this->games->list($q['day'] ?? null, isset($q['table']) ? (int) $q['table'] : null, $q['status'] ?? null, PageInput::from($request));
+
+        return ApiResponse::ok($rows, $meta);
+    }
+
+    public function hands(HandHistoryRequest $request, HandHistory $history): JsonResponse
+    {
+        ['rows' => $rows, 'meta' => $meta] = $history->page($request->validated(), PageInput::from($request));
+
+        return ApiResponse::ok($rows, $meta);
+    }
+
+    public function handMembers(Request $request, HandHistory $history): JsonResponse
+    {
+        $q = $request->validate(['q' => ['nullable', 'string', 'max:60']], ['q.*' => 'Kata pencarian terlalu panjang.'])['q'] ?? '';
+        ['rows' => $rows, 'meta' => $meta] = $history->members(trim((string) $q), PageInput::from($request));
+
+        return ApiResponse::ok($rows, $meta);
     }
 
     public function show(int $game): JsonResponse
@@ -88,7 +108,14 @@ class GameController extends Controller
 
     public function voidHand(VoidHandRequest $request, int $hand): JsonResponse
     {
-        $gameId = $this->games->voidHand($hand, (string) $request->validated('reason', ''), $this->staffId($request));
+        $gameId = $this->games->voidHand($hand, trim((string) $request->validated('reason')), $this->staffId($request));
+
+        return ApiResponse::ok($this->state->view($gameId, null, true));
+    }
+
+    public function restoreHand(Request $request, int $hand): JsonResponse
+    {
+        $gameId = $this->games->restoreHand($hand, $this->staffId($request));
 
         return ApiResponse::ok($this->state->view($gameId, null, true));
     }

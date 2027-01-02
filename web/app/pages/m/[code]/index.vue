@@ -15,6 +15,7 @@ const sheet = ref<{ kind: 'hand' | 'kong' | 'penalty' | 'manual' | 'guest' | 'se
 const handRef = ref<{ fail: (m: string) => void } | null>(null)
 const smallRef = ref<{ fail: (e: unknown) => void } | null>(null)
 const open = ref<number | null>(null)
+const shown = ref(20)
 /** Tampilan riwayat: daftar hand atau lembar skor ala kertas catatan. */
 const view = ref<'daftar' | 'lembar'>('daftar')
 const scoreRef = ref<{ reset: () => void } | null>(null)
@@ -124,15 +125,15 @@ function answer(ok: boolean): void {
   confirmBox.value = null
 }
 async function leave(): Promise<void> {
-  if (await ask('Tinggalkan kursi ini?', 'Skor kursi tetap ada dan kamu bisa duduk lagi.', 'Ya, tinggalkan')) {
+  if (await ask('Tinggalkan kursi ini?', 'Kamu bisa duduk lagi. Kalau kursinya diisi orang lain, poin kursi ini pindah ke penggantinya.', 'Ya, tinggalkan')) {
     await act(() => post('/play/leave'))
   }
 }
-/** Dealer yang sedang bertugas bisa mengeluarkan pemain lain. Meja acara diatur staf. */
-const canKick = computed(() => canRecord.value && !g.value?.event_id && !!g.value?.seats.some(s => s.you && s.dealer))
+/** Semua yang duduk bisa mengeluarkan pemain lain. Meja acara diatur staf. */
+const canKick = computed(() => canRecord.value && !g.value?.event_id)
 async function kick(seat: number): Promise<void> {
   const name = g.value?.seats.find(s => s.seat === seat)?.name
-  if (await ask(`Keluarkan ${name} dari meja?`, 'Skor kursi tetap ada dan kursinya bisa diisi orang lain.', 'Ya, keluarkan')) {
+  if (await ask(`Keluarkan ${name} dari meja?`, 'Poin kursi ini pindah ke orang yang menggantikan. Namamu tercatat di riwayat game.', 'Ya, keluarkan')) {
     await act(() => post('/play/kick', { code, seat }))
   }
 }
@@ -683,7 +684,7 @@ async function copyLink(): Promise<void> {
             class="space-y-2"
           >
             <li
-              v-for="h in g.hands.slice(0, 30)"
+              v-for="h in g.hands.slice(0, shown)"
               :key="h.id"
               class="panel p-3"
             >
@@ -717,12 +718,22 @@ async function copyLink(): Promise<void> {
                 <span
                   v-for="s in g.seats"
                   :key="s.seat"
-                  class="num rounded-lg py-1 text-center text-sm font-bold"
+                  class="num min-w-0 rounded-lg px-1 py-1 text-center text-sm font-bold"
                   :class="(h.scores[s.seat] ?? 0) > 0 ? 'bg-jade text-white' : (h.scores[s.seat] ?? 0) < 0 ? 'bg-red-dot text-white' : 'bg-[var(--tema-soft)] text-ink'"
-                >{{ fmt(h.scores[s.seat] ?? 0) }}</span>
+                ><span class="block truncate text-xs font-semibold opacity-85">{{ h.names[s.seat] }}</span>{{ fmt(h.scores[s.seat] ?? 0) }}</span>
+              </div>
+              <div
+                v-if="h.tiles?.length"
+                class="mt-2 rounded-xl bg-tile p-2"
+                :class="h.status === 'batal' ? 'opacity-40' : ''"
+              >
+                <TileRow
+                  :tiles="h.tiles"
+                  :size="26"
+                />
               </div>
               <button
-                v-if="h.lines.length || h.tiles"
+                v-if="h.lines.length"
                 class="mt-2 flex items-center gap-1 text-sm text-tile/85"
                 @click="open = open === h.id ? null : h.id"
               >
@@ -732,11 +743,6 @@ async function copyLink(): Promise<void> {
                 v-if="open === h.id"
                 class="mt-2 space-y-2 rounded-xl bg-tile p-3 text-ink"
               >
-                <TileRow
-                  v-if="h.tiles"
-                  :tiles="h.tiles"
-                  :size="26"
-                />
                 <p
                   v-if="jokerLine(h)"
                   class="mt-2 rounded-xl bg-gold/20 px-3 py-2 text-sm font-semibold"
@@ -764,6 +770,14 @@ async function copyLink(): Promise<void> {
               </button>
             </li>
           </ul>
+          <button
+            v-if="view === 'daftar' && g.hands.length > shown"
+            type="button"
+            class="btn btn-line mt-3 w-full"
+            @click="shown += 20"
+          >
+            Tampilkan {{ Math.min(20, g.hands.length - shown) }} hand sebelumnya
+          </button>
         </section>
 
         <section
@@ -774,7 +788,7 @@ async function copyLink(): Promise<void> {
             <UIcon name="i-lucide-user-plus" /> Ajak teman jadi member
           </h3>
           <p class="mt-1 text-sm text-tile/80">
-            Skor tamu tidak masuk peringkat. Daftar dari HP masing-masing lewat QR meja ini, lalu duduk di kursinya.
+            Skor tamu tidak masuk peringkat. Daftar dari HP masing-masing lewat QR meja ini, lalu duduk di kursinya. Poin kursinya ikut pindah ke akun baru.
           </p>
         </section>
         <p class="mt-8 text-center text-xs text-tile/60">

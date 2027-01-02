@@ -26,7 +26,15 @@ export function useApi() {
     return justOpened() ? track('reads', send<T>(path, method, opts)) : send<T>(path, method, opts)
   }
 
-  async function send<T>(path: string, method: NonNullable<Options['method']>, opts: Options): Promise<T> {
+  /** Seperti get, tetapi ikut membawa meta (halaman, jumlah baris). Untuk daftar berhalaman. */
+  const paged = <T, M>(path: string, query?: Options['query']): Promise<{ data: T, meta: M }> => {
+    const request = sendFull<{ data: T, meta: M }>(path, 'GET', { query })
+    return justOpened() ? track('reads', request) : request
+  }
+
+  const send = async <T>(path: string, method: NonNullable<Options['method']>, opts: Options): Promise<T> => (await sendFull<{ data: T }>(path, method, opts)).data
+
+  async function sendFull<T>(path: string, method: NonNullable<Options['method']>, opts: Options): Promise<T> {
     if (method !== 'GET' && !csrfReady) {
       await fetch('/sanctum/csrf-cookie', { credentials: 'same-origin' })
       csrfReady = true
@@ -64,8 +72,9 @@ export function useApi() {
       }
       throw toApiError(res.status, json)
     }
-    return (json as { data: T }).data
+    // Jawaban sukses tanpa isi tidak punya amplop.
+    return (json ?? {}) as T
   }
 
-  return { call, get: <T>(p: string, query?: Options['query']) => call<T>(p, { query }), post: <T>(p: string, body: Options['body'] = {}) => call<T>(p, { method: 'POST', body }) }
+  return { call, paged, get: <T>(p: string, query?: Options['query']) => call<T>(p, { query }), post: <T>(p: string, body: Options['body'] = {}) => call<T>(p, { method: 'POST', body }) }
 }

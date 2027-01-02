@@ -33,7 +33,7 @@ const METHODS: [Method, string, string][] = [
   ['edc', 'Kartu EDC', 'Total di struk settlement mesin EDC'],
 ]
 const REF: Record<string, string> = {
-  tagihan: 'Penjualan tunai', topup: 'Isi deposit tunai', refund: 'Pengembalian deposit', pembelian: 'Belanja bahan', biaya: 'Biaya',
+  tagihan: 'Penjualan tunai', topup: 'Isi deposit tunai', refund: 'Pengembalian deposit', pembelian: 'Belanja bahan', batal_beli: 'Batal belanja', biaya: 'Biaya',
   setor_tetangga: 'Setor tetangga', modal: 'Setor modal', prive: 'Ambil pemilik', pindah: 'Pindah ke atau dari bank', pendapatan: 'Pendapatan lain',
   bayar_duluan: 'Bayar duluan', batal_tagihan: 'Batal tagihan', selisih_kas: 'Selisih kas', manual: 'Jurnal manual',
 }

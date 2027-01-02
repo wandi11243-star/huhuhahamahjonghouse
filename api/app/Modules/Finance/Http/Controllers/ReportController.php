@@ -8,10 +8,13 @@ use App\Exceptions\DomainFail;
 use App\Http\Controllers\Controller;
 use App\Models\Staff;
 use App\Modules\Finance\Http\Requests\DateRangeRequest;
+use App\Modules\Finance\Http\Requests\JournalListRequest;
+use App\Modules\Finance\Services\JournalArchive;
 use App\Modules\Finance\Services\LedgerReports;
 use App\Modules\Finance\Services\SalesReport;
 use App\Modules\Venue\Services\SettingsService;
 use App\Support\ApiResponse;
+use App\Support\PageInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -50,9 +53,11 @@ class ReportController extends Controller
         return ApiResponse::ok($this->reports->ledger((string) $request->query('account'), $request->validated('from'), $request->validated('to')));
     }
 
-    public function journals(DateRangeRequest $request): JsonResponse
+    public function journals(JournalListRequest $request, JournalArchive $archive): JsonResponse
     {
-        return ApiResponse::ok($this->reports->journals($request->validated('from'), $request->validated('to')));
+        ['rows' => $rows, 'meta' => $meta] = $archive->journals($request->validated('from'), $request->validated('to'), $request->validated('type'), $request->validated('q'), PageInput::from($request));
+
+        return ApiResponse::ok($rows, $meta);
     }
 
     public function cashflow(DateRangeRequest $request): JsonResponse

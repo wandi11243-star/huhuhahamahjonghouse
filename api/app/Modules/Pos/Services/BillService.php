@@ -33,6 +33,30 @@ class BillService
     }
 
     /**
+     * Pesanan tanpa meja: tagihan, nomor urut hari ini, dan semua menunya dibuat sekaligus, jadi tidak pernah ada tagihan kosong.
+     *
+     * @param  list<array{product_id: int, qty: int, note?: string|null, options?: array<string, mixed>|null}>  $items
+     * @return array{bill_id: int, order_no: int}
+     */
+    public function createOrder(string $name, string $type, array $items, Staff $staff): array
+    {
+        $day = $this->settings->today();
+
+        return DB::transaction(function () use ($name, $type, $items, $staff, $day): array {
+            $no = (int) DB::table('bills')->where('order_day', $day)->lockForUpdate()->max('order_no') + 1;
+            $id = DB::table('bills')->insertGetId([
+                'label' => $name, 'order_day' => $day, 'order_no' => $no, 'order_type' => $type, 'opened_at' => now(), 'staff_id' => $staff->id,
+            ]);
+            foreach ($items as $it) {
+                $this->items->add($id, (int) $it['product_id'], (int) $it['qty'], ['note' => $it['note'] ?? null, 'options' => $it['options'] ?? []]);
+            }
+            $this->calculator->recalc($id);
+
+            return ['bill_id' => $id, 'order_no' => $no];
+        }, 3);
+    }
+
+    /**
      * Tagihan harus ada dan masih terbuka.
      */
     public function open(int $id): object
@@ -130,7 +154,7 @@ class BillService
             if ($delta > 0) {
                 if ($i->product_id === null) {
                     DB::table('bill_items')->where('id', $itemId)->increment('qty');
-                } elseif ($i->status === 'baru' && $i->source === 'staf') {
+                } elseif ($i->status === 'baru' && $i->source === 'staf' && $i->sent_at === null) {
                     if ($i->stock !== null && $i->stock < 1) {
                         throw DomainFail::conflict("Stok {$i->name} habis.");
                     }
@@ -143,8 +167,8 @@ class BillService
                     throw DomainFail::conflict('Tambah lewat menu supaya masuk ke dapur sebagai pesanan baru.');
                 }
             } else {
-                if ($i->partner_id !== null && ! in_array($i->status, ['baru', 'menunggu'], true)) {
-                    throw DomainFail::conflict('Pesanan sudah dikirim ke tetangga. Hubungi tetangga sebelum mengurangi.');
+                if ($i->partner_id !== null && ($i->sent_at !== null || ! in_array($i->status, ['baru', 'menunggu'], true))) {
+                    throw DomainFail::conflict('Pesanan sudah dikirim ke tetangga. Kabari tetangga, lalu tekan Hapus dan isi alasannya.');
                 }
                 if ($i->qty > 1) {
                     DB::table('bill_items')->where('id', $itemId)->decrement('qty');

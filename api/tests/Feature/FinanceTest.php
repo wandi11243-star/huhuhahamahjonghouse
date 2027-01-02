@@ -252,3 +252,42 @@ it('returns 404 for an unknown member on top-up', function (): void {
 
     $this->postJson('/api/v1/pos/members/99999/topup', ['amount' => 100000, 'method' => 'tunai'])->assertNotFound();
 });
+
+it('lets only the owner delete a self-typed record, adjusts the reports, and restores it', function (): void {
+    $owner = financeStaff('owner', 'Bos');
+    financeActAs(financeStaff('kasir', 'Sari'));
+    $id = (int) $this->postJson('/api/v1/pos/finance/cash', ['type' => 'biaya', 'account' => '6-300', 'amount' => 50000, 'memo' => 'Listrik', 'method' => 'tunai'])->assertCreated()->json('data.journal_id');
+    $this->postJson("/api/v1/pos/finance/journals/{$id}/delete", ['reason' => 'Dobel'])->assertForbidden();
+
+    financeActAs($owner);
+    $day = app(SettingsService::class)->today();
+    $cost = fn (): int => (int) DB::table('journal_lines')->where('account', '6-300')->sum(DB::raw('debit - credit'));
+    $list = fn (string $q = '') => $this->getJson("/api/v1/pos/finance/journals?from={$day}&to={$day}{$q}")->assertOk();
+    $list('&type=sendiri&q=listrik')->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.own', true);
+    $list('&q=100%25')->assertJsonPath('meta.total', 0);
+    $this->postJson("/api/v1/pos/finance/journals/{$id}/delete", [])->assertStatus(422);
+
+    // Hari yang sudah ditutup harus dibuka dulu.
+    DB::table('day_closes')->insert(['day' => $day, 'cash_system' => 0, 'cash_counted' => 0, 'qris_system' => 0, 'qris_counted' => 0, 'closed' => true, 'occurred_at' => now()]);
+    $this->postJson("/api/v1/pos/finance/journals/{$id}/delete", ['reason' => 'Dobel'])->assertStatus(409);
+    DB::table('day_closes')->update(['closed' => false]);
+
+    $this->postJson("/api/v1/pos/finance/journals/{$id}/delete", ['reason' => 'Dobel'])->assertOk();
+    $this->postJson("/api/v1/pos/finance/journals/{$id}/delete", ['reason' => 'Dobel'])->assertNotFound();
+    expect($cost())->toBe(0);
+    $list()->assertJsonPath('meta.total', 0);
+    $gone = $this->getJson('/api/v1/pos/finance/deleted')->assertOk()->assertJsonPath('data.0.reason', 'Dobel')->assertJsonPath('data.0.deleted_name', 'Bos')->json('data.0');
+    expect($gone['lines'][0]['debit'])->toBe(50000)->and($gone['lines'][0]['name'])->not->toBe('');
+
+    $this->postJson("/api/v1/pos/finance/deleted/{$gone['id']}/restore")->assertOk();
+    $this->postJson("/api/v1/pos/finance/deleted/{$gone['id']}/restore")->assertStatus(409);
+    expect($cost())->toBe(50000)->and(DB::table('journals')->where('id', $id)->value('memo'))->toContain('Listrik');
+    $this->getJson('/api/v1/pos/finance/deleted')->assertOk()->assertJsonPath('meta.total', 0);
+});
+
+it('refuses to delete a record that belongs to a sale, a purchase or a deposit', function (): void {
+    financeActAs(financeStaff('owner', 'Bos'));
+    $id = app(JournalService::class)->post(app(SettingsService::class)->today(), 'tagihan', 1, 'Tagihan #1', [[Acc::KAS, 1000, 0], [Acc::LAIN, 0, 1000]]);
+    $this->postJson("/api/v1/pos/finance/journals/{$id}/delete", ['reason' => 'Coba'])->assertStatus(409);
+    expect(DB::table('journals')->where('id', $id)->exists())->toBeTrue();
+});

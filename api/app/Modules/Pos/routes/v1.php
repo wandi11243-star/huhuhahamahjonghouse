@@ -25,6 +25,7 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
     Route::get('bills/history', [PaymentController::class, 'history'])->middleware(['cashier', 'area:laporan']);
     Route::get('report/sales', [ReportController::class, 'sales'])->middleware(['cashier', 'area:laporan,tutup']);
     Route::post('bills', [BillController::class, 'create'])->middleware('area:meja');
+    Route::post('orders', [BillController::class, 'order'])->middleware('area:meja');
     Route::prefix('bills/{bill}')->whereNumber(['bill', 'item'])->middleware('area:meja')->group(function (): void {
         Route::get('/', [BillController::class, 'show']);
         Route::post('member', [BillController::class, 'member']);

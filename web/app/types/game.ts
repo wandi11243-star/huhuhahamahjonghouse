@@ -24,6 +24,9 @@ export interface HandRow {
   status: string
   faan: number
   scores: number[]
+  /** Nama pemain tiap kursi saat hand ini dimainkan. */
+  names: string[]
+  void_reason: string
   occurred_at: string
   lines: HandLine[]
   tiles: string[] | null
@@ -71,3 +74,6 @@ export interface TablePage {
 
 /** Isian hand yang dikirim ke `/play/hand`. */
 export type HandInput = Record<string, unknown>
+
+/** Satu game di daftar game untuk staf. */
+export interface GameListRow { id: number, table_id: number | null, table_name: string | null, status: 'main' | 'selesai' | 'batal', ruleset: string, event_id: number | null, started_at: string, hands: number, players: string[] }

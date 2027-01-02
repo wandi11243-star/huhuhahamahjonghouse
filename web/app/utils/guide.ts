@@ -89,7 +89,7 @@ export const GUIDE: GuideTopic[] = [
     id: 'bayar', group: 'Tiap hari', title: 'Terima pembayaran', icon: 'i-lucide-wallet', roles: MONEY, to: '/pos/meja', match: '/pos/tagihan',
     intro: 'Saat tamu selesai main.',
     steps: [
-      'Buka tagihan dengan menekan kartu mejanya.',
+      'Buka tagihan dengan menekan kartu mejanya. Di HP, jumlah dan tombol Bayar selalu ada di bawah layar.',
       'Tekan Selesai main, hentikan waktu.',
       'Pasang voucher atau diskon kalau ada.',
       'Tekan Bayar, lalu pilih cara bayar. Untuk tunai, isi uang diterima supaya kembaliannya terhitung.',
@@ -100,6 +100,7 @@ export const GUIDE: GuideTopic[] = [
       'QRIS dan transfer: cek uang masuk di aplikasi bank sendiri, jangan percaya foto layar dari tamu.',
       'Deposit dan jam main perlu PIN yang diketik sendiri oleh member.',
       'Diskon besar dan Batalkan tagihan perlu persetujuan supervisor.',
+      'Ada makanan tetangga yang belum diproses? Muncul peringatan di tagihan. Pastikan dulu pesanannya ada sebelum menerima uang.',
     ],
   },
   {
@@ -151,10 +152,18 @@ export const GUIDE: GuideTopic[] = [
     intro: 'Mengurus pesanan makanan dan minuman sampai diantar.',
     steps: [
       'Pesanan dari HP tamu muncul di atas. Tekan Terima atau Tolak.',
-      'Tekan Mulai buat saat dikerjakan, Siap saat jadi, lalu Sudah diantar.',
+      'Minuman dan makanan sendiri: tekan Mulai buat, Siap, lalu Sudah diantar.',
+      'Makanan tetangga: tekan Kirim WA, kirim pesannya di WhatsApp, lalu tekan Sudah dikirim. Setelah tetangga membalas tekan Diproses, dan Sudah diantar kalau makanannya sampai.',
+      'Tetangga kehabisan atau tutup: tekan Hapus dan pilih alasannya. Kalau sudah dibayar, pilih juga cara mengembalikan uangnya.',
+      'Tamu tanpa meja: di Meja & kasir tekan Pesanan tanpa meja, isi nama atau tempat duduk, pilih menunya, lalu Simpan pesanan. Tiap pesanan punya nomor sendiri.',
+      'Akhir hari: buka Rekap tetangga, lalu tekan Kirim rekap WA di tiap tetangga.',
+    ],
+    notes: [
+      'Stok baru berkurang setelah pesanan diterima.',
+      'Kartu merah berarti pesanan terlalu lama belum siap.',
+      'Pesanan yang dihapus tetap terlihat di Rekap tetangga dengan alasan dan nama stafnya, tetapi tidak dihitung sebagai uang.',
       'Pakai Layar penuh untuk tablet di bar atau dapur.',
     ],
-    notes: ['Stok baru berkurang setelah pesanan diterima.', 'Kartu merah berarti pesanan terlalu lama belum siap.'],
   },
   {
     id: 'game', group: 'Tiap hari', title: 'Game dan skor', icon: 'i-lucide-dices', to: '/pos/game',
@@ -164,9 +173,15 @@ export const GUIDE: GuideTopic[] = [
       'Aturan Poin 108: susun ubin menghadap ke atas dalam satu atau dua baris, lalu tekan Foto ubin di Ketuk ubin dan foto dari atas. Jika hasilnya keliru, ubah ubinnya secara manual atau pilih Baca ulang satu ubin dengan AI bila tersedia. Periksa saran AI sebelum mengganti ubin.',
       'Kalau pemain butuh bantuan, buka gamenya di sini dan tekan Ada yang menang, Seri, atau Penalti.',
       'Hand bernilai sangat tinggi masuk ke tab Perlu disetujui. Cek ubinnya di meja, lalu Setujui atau Tolak.',
+      'Salah input: buka tab Hand per member, pilih membernya, cari hand-nya, lalu tekan Hapus dan isi alasannya. Terlanjur terhapus? Tekan Pulihkan.',
       'Selesai main: tekan Selesaikan game.',
     ],
-    notes: ['Tamu tanpa akun boleh main dengan mengisi nama, tapi tidak masuk peringkat.'],
+    notes: [
+      'Tamu tanpa akun boleh main dengan mengisi nama, tapi tidak masuk peringkat.',
+      'Poin ikut kursi. Kalau pemain pergi di tengah game lalu digantikan, semua poin kursinya (plus atau minus) pindah ke penggantinya. Kalau tidak ada pengganti, poin tetap milik yang pergi.',
+      'Semua orang yang duduk di meja bisa mengeluarkan pemain lain, termasuk dealer. Namanya tercatat di Riwayat perubahan. Meja acara hanya bisa diatur staf.',
+      'Gambar ubin hanya muncul untuk hand yang dicatat lewat Foto ubin atau Ketuk ubin.',
+    ],
   },
   {
     id: 'member', group: 'Tiap hari', title: 'Member, deposit, dan poin', icon: 'i-lucide-users-round', roles: MONEY, to: '/pos/member',
@@ -242,7 +257,7 @@ export const GUIDE: GuideTopic[] = [
       'Untuk Beban lain-lain, ketik nama biayanya, misalnya parkir.',
       'Tulis keterangan yang jelas, lalu tekan Simpan transaksi.',
     ],
-    notes: ['Simpan nota aslinya.', 'Salah catat dibetulkan pemilik lewat Jurnal manual, tidak bisa dihapus.'],
+    notes: ['Simpan nota aslinya.', 'Salah catat: pemilik menekan Hapus di daftar catatan di bawahnya. Masih bisa dipulihkan dari Yang dihapus.'],
   },
   {
     id: 'pembukuan', group: 'Uang', title: 'Untung rugi dan pembukuan', icon: 'i-lucide-book-open', roles: OWNER, to: '/pos/laporan?bagian=untung',
@@ -254,7 +269,11 @@ export const GUIDE: GuideTopic[] = [
       'Untuk akuntan: neraca, jurnal, buku besar, dan daftar akun.',
       'Tekan Unduh Excel (CSV) kalau mau diolah sendiri.',
     ],
-    notes: ['Untung terlihat lebih besar dari aslinya kalau gaji, sewa, dan listrik belum dicatat.'],
+    notes: [
+      'Untung terlihat lebih besar dari aslinya kalau gaji, sewa, dan listrik belum dicatat.',
+      'Hapus catatan: hanya untuk yang diketik sendiri, yaitu biaya, modal, ambil uang, pindah kas, pendapatan lain, dan jurnal manual. Laporan langsung menyesuaikan.',
+      'Penjualan dihapus lewat Batalkan tagihan, belanja lewat Menu & stok. Kalau harinya sudah ditutup, buka dulu di Tutup kasir.',
+    ],
   },
   {
     id: 'cek', group: 'Uang', title: 'Perlu dicek', icon: 'i-lucide-shield-alert', roles: OWNER, to: '/pos/cek', feature: 'cek',
@@ -286,15 +305,19 @@ export const GUIDE: GuideTopic[] = [
       'Tekan Tambah produk, isi nama, kategori, dan harga jual.',
       'Belanja bahan: tekan Catat belanja. Stok bertambah dan HPP dihitung otomatis.',
       'Stok tidak cocok: tekan Koreksi dan tulis alasannya.',
-      'Habis mendadak: tekan Tandai habis.',
+      'Harga berubah: tekan Ganti harga, isi harga baru, lalu Simpan harga. Tagihan yang sudah terbuka tetap memakai harga lama.',
+      'Habis mendadak: tekan Tandai habis. Kalau sudah ada, tekan Ada lagi.',
+      'Salah catat belanja: buka Riwayat belanja, lalu tekan Batalkan. Stok dan uangnya dikembalikan.',
     ],
   },
   {
     id: 'tetangga', group: 'Atur venue', title: 'Titipan tetangga', icon: 'i-lucide-soup', roles: OWNER, to: '/pos/tetangga', feature: 'tetangga',
     intro: 'Makanan dari warung sekitar yang dijual lewat kasir.',
     steps: [
-      'Tekan Tambah tetangga, isi nama dan komisi untuk venue.',
+      'Tekan Tambah tetangga, isi nama, nomor WhatsApp, dan komisi untuk venue.',
+      'Nomor WA belum ada atau berubah: tekan Isi nomor WA atau Ubah di kartu tetangga, lalu Simpan.',
       'Tambahkan makanannya di Harga & menu, bagian Menu & stok, tab Makanan tetangga.',
+      'Pesanan dan rekap hariannya dikirim lewat WA dari Pesanan & dapur.',
       'Saat menyetor uangnya, tekan Catat setor.',
     ],
   },

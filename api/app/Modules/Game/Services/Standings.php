@@ -56,16 +56,16 @@ class Standings
      * Skor yang disembunyikan pemilik tidak dihitung (lihat rank_adjustments). Reset "malam" hanya berlaku di papan malam
      * ($night) untuk malam yang sama; reset "semua" berlaku di semua papan. Data hand tetap utuh.
      */
-    public function visible(Builder $q, CarbonImmutable $from, CarbonImmutable $to, bool $night = false, string $hs = 'hs', string $h = 'h'): Builder
+    public function visible(Builder $q, CarbonImmutable $from, CarbonImmutable $to, bool $night = false, string $hs = 'hs', string $h = 'h', string $owner = 'member_id'): Builder
     {
         return $q->whereNotExists(fn (Builder $s) => $s->from('rank_adjustments as ra')->whereNull('ra.undone_at')->selectRaw('1')
             ->where(fn (Builder $w) => $w
                 ->where(fn (Builder $r) => $r->where('ra.kind', 'reset')
-                    ->where(fn (Builder $m) => $m->whereNull('ra.member_id')->orWhereColumn('ra.member_id', "{$hs}.member_id"))
+                    ->where(fn (Builder $m) => $m->whereNull('ra.member_id')->orWhereColumn('ra.member_id', "{$hs}.{$owner}"))
                     ->whereColumn("{$h}.occurred_at", '<', 'ra.reset_at')
                     ->where(fn (Builder $sc) => $sc->where('ra.scope', 'semua')
                         ->when($night, fn (Builder $x) => $x->orWhere(fn (Builder $y) => $y->where('ra.scope', 'malam')->where('ra.reset_at', '>=', $from)->where('ra.reset_at', '<', $to)))))
-                ->orWhere(fn (Builder $r) => $r->where('ra.kind', 'hide')->whereColumn('ra.member_id', "{$hs}.member_id")->whereColumn('ra.game_id', "{$h}.game_id"))));
+                ->orWhere(fn (Builder $r) => $r->where('ra.kind', 'hide')->whereColumn('ra.member_id', "{$hs}.{$owner}")->whereColumn('ra.game_id', "{$h}.game_id"))));
     }
 
     /**
@@ -81,7 +81,9 @@ class Standings
             ->when($eventId !== null, fn ($q) => $q->where('g.event_id', $eventId))
             ->groupBy('m.id', 'm.nickname', 'm.avatar')->orderByDesc('points')->orderByDesc('wins')->orderBy('games')->orderBy('m.id')
             ->selectRaw("m.id AS member_id, m.nickname, m.avatar, SUM(hs.points) AS points, COUNT(DISTINCT h.game_id) AS games,
-                SUM(CASE WHEN h.kind IN ('menang','seri') THEN 1 ELSE 0 END) AS hands, SUM(hs.won) AS wins, COALESCE(MAX(CASE WHEN hs.won = 1 THEN h.faan END), 0) AS best")
+                SUM(CASE WHEN h.kind IN ('menang','seri') AND hs.played_by = hs.member_id THEN 1 ELSE 0 END) AS hands,
+                SUM(CASE WHEN hs.won = 1 AND hs.played_by = hs.member_id THEN 1 ELSE 0 END) AS wins,
+                COALESCE(MAX(CASE WHEN hs.won = 1 AND hs.played_by = hs.member_id THEN h.faan END), 0) AS best")
             ->get();
 
         $rank = 0;
@@ -174,13 +176,13 @@ class Standings
         $musim = $of('musim');
         [$ss, $se] = $this->period('musim')['range'];
         $best = $this->visible(DB::table('hands as h')->join('hand_scores as hs', fn ($j) => $j->on('hs.hand_id', '=', 'h.id')->where('hs.won', true))
-            ->join('members as m', 'm.id', '=', 'hs.member_id')->join('games as g', 'g.id', '=', 'h.game_id')
+            ->join('members as m', 'm.id', '=', 'hs.played_by')->join('games as g', 'g.id', '=', 'h.game_id')
             ->where('h.status', 'final')->where('h.kind', 'menang')->where('g.ruleset', (string) $this->settings->get('game_ruleset', 'orama108'))
-            ->where('h.occurred_at', '>=', $ss)->where('h.occurred_at', '<', $se)->where('m.blocked', false), $ss, $se)
+            ->where('h.occurred_at', '>=', $ss)->where('h.occurred_at', '<', $se)->where('m.blocked', false), $ss, $se, owner: 'played_by')
             ->orderByDesc('h.faan')->orderBy('h.occurred_at')->limit(10)
             ->get(['m.id as member_id', 'm.nickname', 'm.avatar', 'h.faan as points', 'h.occurred_at'])->map(fn (object $r): array => (array) $r)->all();
         $life = DB::table('hand_scores as hs')->join('hands as h', 'h.id', '=', 'hs.hand_id')->where('h.status', 'final')->whereIn('h.kind', ['menang', 'seri'])
-            ->groupBy('hs.member_id')->selectRaw('hs.member_id, COUNT(*) AS n')->pluck('n', 'member_id');
+            ->whereNotNull('hs.played_by')->groupBy('hs.played_by')->selectRaw('hs.played_by, COUNT(*) AS n')->pluck('n', 'played_by');
         $mark = fn (array $rows): array => array_map(fn (array $r, int $i): array => $r + ['rank' => $i + 1, 'playing' => in_array($r['member_id'], $on, true)], array_slice($rows, 0, 10), array_keys(array_slice($rows, 0, 10)));
 
         return [
@@ -243,16 +245,17 @@ class Standings
         $games = DB::table('hand_scores as hs')->join('hands as h', fn ($j) => $j->on('h.id', '=', 'hs.hand_id')->where('h.status', '!=', 'batal'))
             ->join('games as g', 'g.id', '=', 'h.game_id')->leftJoin('venue_tables as t', 't.id', '=', 'g.table_id')->where('hs.member_id', $m->id)
             ->groupBy('g.id', 'g.started_at', 'g.ended_at', 'g.ruleset', 't.name')->orderByDesc('g.started_at')->orderByDesc('g.id')->forPage($page, 20)
-            ->selectRaw('g.id, g.started_at, g.ended_at, g.ruleset, t.name AS table_name, SUM(hs.points) AS points, SUM(hs.won) AS wins, COUNT(*) AS hands')->get();
+            ->selectRaw('g.id, g.started_at, g.ended_at, g.ruleset, t.name AS table_name, SUM(hs.points) AS points, SUM(CASE WHEN hs.won = 1 AND hs.played_by = hs.member_id THEN 1 ELSE 0 END) AS wins, COUNT(*) AS hands')->get();
         $historyTotal = DB::table('hand_scores as hs')->join('hands as h', 'h.id', '=', 'hs.hand_id')
             ->where('hs.member_id', $m->id)->where('h.status', '!=', 'batal')->distinct()->count('h.game_id');
         $life = DB::table('hand_scores as hs')->join('hands as h', 'h.id', '=', 'hs.hand_id')->where('hs.member_id', $m->id)->where('h.status', 'final')
-            ->selectRaw("COUNT(DISTINCT h.game_id) AS games, COALESCE(SUM(CASE WHEN h.kind IN ('menang','seri') THEN 1 ELSE 0 END),0) AS hands,
-                COALESCE(SUM(hs.won),0) AS wins, COALESCE(SUM(hs.points),0) AS points, COALESCE(MAX(CASE WHEN hs.won=1 THEN h.faan END),0) AS best")->first();
+            ->selectRaw("COUNT(DISTINCT h.game_id) AS games, COALESCE(SUM(CASE WHEN h.kind IN ('menang','seri') AND hs.played_by = hs.member_id THEN 1 ELSE 0 END),0) AS hands,
+                COALESCE(SUM(CASE WHEN hs.won = 1 AND hs.played_by = hs.member_id THEN 1 ELSE 0 END),0) AS wins, COALESCE(SUM(hs.points),0) AS points,
+                COALESCE(MAX(CASE WHEN hs.won = 1 AND hs.played_by = hs.member_id THEN h.faan END),0) AS best")->first();
         $play = DB::table('game_seats')->where('member_id', $m->id)
             ->selectRaw('COUNT(*) AS n, COALESCE(SUM(TIMESTAMPDIFF(SECOND, joined_at, COALESCE(left_at, UTC_TIMESTAMP(3)))),0) AS total, COALESCE(MAX(TIMESTAMPDIFF(SECOND, joined_at, COALESCE(left_at, UTC_TIMESTAMP(3)))),0) AS longest')->first();
         $top = DB::table('hands as h')->join('hand_scores as hs', fn ($j) => $j->on('hs.hand_id', '=', 'h.id')->where('hs.won', true))
-            ->where('hs.member_id', $m->id)->where('h.status', 'final')->where('h.kind', 'menang')->orderByDesc('h.faan')->limit(3)->get(['h.faan', 'h.detail', 'h.occurred_at']);
+            ->where('hs.played_by', $m->id)->where('h.status', 'final')->where('h.kind', 'menang')->orderByDesc('h.faan')->limit(3)->get(['h.faan', 'h.detail', 'h.occurred_at']);
         $mine = fn (array $rows): ?array => collect($rows)->firstWhere('member_id', (int) $m->id);
 
         return [
@@ -284,15 +287,15 @@ class Standings
         $min = (int) $this->settings->get('check_min_hands', 40);
         $pct = (int) $this->settings->get('check_win_pct', 45);
         $from = now()->subDays(30);
-        $rows = DB::table('hand_scores as hs')->join('hands as h', 'h.id', '=', 'hs.hand_id')->join('members as m', 'm.id', '=', 'hs.member_id')
+        $rows = DB::table('hand_scores as hs')->join('hands as h', 'h.id', '=', 'hs.hand_id')->join('members as m', 'm.id', '=', 'hs.played_by')
             ->where('h.status', '!=', 'batal')->whereIn('h.kind', ['menang', 'seri'])->where('h.occurred_at', '>=', $from)
-            ->groupBy('hs.member_id', 'm.nickname')->havingRaw('COUNT(*) >= ? AND SUM(hs.won) * 100.0 / COUNT(*) >= ?', [$min, $pct])
-            ->selectRaw('hs.member_id, m.nickname, COUNT(*) AS hands, SUM(hs.won) AS wins')->get();
+            ->groupBy('hs.played_by', 'm.nickname')->havingRaw('COUNT(*) >= ? AND SUM(hs.won) * 100.0 / COUNT(*) >= ?', [$min, $pct])
+            ->selectRaw('hs.played_by AS member_id, m.nickname, COUNT(*) AS hands, SUM(hs.won) AS wins')->get();
         $out = [];
         foreach ($rows as $r) {
-            $partners = DB::table('hand_scores as a')->join('hand_scores as b', fn ($j) => $j->on('b.hand_id', '=', 'a.hand_id')->whereColumn('b.member_id', '!=', 'a.member_id'))
-                ->join('members as m', 'm.id', '=', 'b.member_id')->join('hands as h', 'h.id', '=', 'a.hand_id')->where('a.member_id', $r->member_id)->where('h.occurred_at', '>=', $from)
-                ->groupBy('b.member_id', 'm.nickname')->orderByRaw('COUNT(*) DESC')->limit(3)->pluck('m.nickname')->all();
+            $partners = DB::table('hand_scores as a')->join('hand_scores as b', fn ($j) => $j->on('b.hand_id', '=', 'a.hand_id')->whereColumn('b.played_by', '!=', 'a.played_by'))
+                ->join('members as m', 'm.id', '=', 'b.played_by')->join('hands as h', 'h.id', '=', 'a.hand_id')->where('a.played_by', $r->member_id)->where('h.occurred_at', '>=', $from)
+                ->groupBy('b.played_by', 'm.nickname')->orderByRaw('COUNT(*) DESC')->limit(3)->pluck('m.nickname')->all();
             $decided = DB::table('checks')->where('kind', 'pola')->where('member_id', $r->member_id)->where('created_at', '>=', $from)->orderByDesc('id')->first();
             $out[] = ['member_id' => (int) $r->member_id, 'nickname' => $r->nickname, 'hands' => (int) $r->hands, 'wins' => (int) $r->wins,
                 'rate' => (int) round($r->wins / $r->hands * 100), 'partners' => $partners, 'decision' => $decided->status ?? 'baru', 'check_id' => $decided->id ?? null];
@@ -309,7 +312,11 @@ class Standings
         $pending = DB::table('hands as h')->join('games as g', 'g.id', '=', 'h.game_id')->leftJoin('venue_tables as t', 't.id', '=', 'g.table_id')->leftJoin('members as m', 'm.id', '=', 'h.recorded_by_member')
             ->where('h.status', 'tunda')->orderByDesc('h.id')
             ->get(['h.id', 'h.game_id', 'h.number', 'h.faan', 'h.occurred_at', 'h.detail', 't.name as table_name', 'm.nickname as recorder'])
-            ->map(fn (object $p): array => (array) $p + ['lines' => array_map(fn (array $l): string => "{$l['name']} {$l['points']}", (array) (json_decode((string) $p->detail, true)['lines'] ?? []))])->all();
+            ->map(function (object $p): array {
+                $d = (array) json_decode((string) $p->detail, true);
+
+                return (array) $p + ['lines' => array_map(fn (array $l): string => "{$l['name']} {$l['points']}", (array) ($d['lines'] ?? [])), 'tiles' => $d['tiles'] ?? null];
+            })->all();
         $excluded = DB::table('rank_exclusions as r')->join('members as m', 'm.id', '=', 'r.member_id')->leftJoin('staff as st', 'st.id', '=', 'r.staff_id')
             ->orderByDesc('r.occurred_at')->limit(20)->get(['r.*', 'm.nickname', 'st.name as staff_name'])->all();
 

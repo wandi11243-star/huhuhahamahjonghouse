@@ -57,8 +57,14 @@ class TableService
             ->where('i.added_at', '<', $now->subMinutes((int) $s['kitchen_late_min']))
             ->groupBy('b.session_id')->selectRaw('b.session_id, COUNT(*) as n')->pluck('n', 'session_id');
         $unpaid = DB::table('bills as b')->leftJoin('table_sessions as ts', 'ts.id', '=', 'b.session_id')->leftJoin('venue_tables as t', 't.id', '=', 'ts.table_id')
-            ->where('b.status', 'open')->where(fn ($q) => $q->whereNotNull('ts.ended_at')->orWhereNull('b.session_id'))
+            ->where('b.status', 'open')->whereNotNull('ts.ended_at')
             ->orderBy('b.opened_at')->orderBy('b.id')->get(['b.id', 'b.label', 'b.total', 'b.session_id', 't.name as table_name']);
+
+        $orders = DB::table('bills as b')->where('b.status', 'open')->whereNull('b.session_id')->orderBy('b.opened_at')->orderBy('b.id')
+            ->get(['b.id', 'b.label', 'b.total', 'b.order_no', 'b.order_type', 'b.opened_at']);
+        $open = DB::table('bill_items')->whereIn('bill_id', $orders->pluck('id'))->where('voided', false)->whereNotIn('status', ['ditolak'])->groupBy('bill_id')
+            ->selectRaw("bill_id, SUM(qty) AS items, SUM(CASE WHEN status <> 'diantar' THEN qty ELSE 0 END) AS waiting,
+                SUM(CASE WHEN status = 'baru' AND partner_id IS NOT NULL AND sent_at IS NULL THEN 1 ELSE 0 END) AS unsent")->get()->keyBy('bill_id');
 
         $games = $this->liveGames();
 
@@ -94,6 +100,9 @@ class TableService
             'now' => (int) $now->getPreciseTimestamp(3),
             'day_closed' => (bool) DB::table('day_closes')->where('day', $today)->value('closed'),
             'unpaid' => $unpaid->map(fn (object $r): array => (array) $r)->all(),
+            'orders' => $orders->map(fn (object $r): array => (array) $r + [
+                'items' => (int) ($open[$r->id]->items ?? 0), 'waiting' => (int) ($open[$r->id]->waiting ?? 0), 'unsent' => (int) ($open[$r->id]->unsent ?? 0),
+            ])->all(),
             'types' => DB::table('table_types')->where('active', true)->orderBy('sort')->get()->map(fn (object $r): array => (array) $r)->all(),
             'queue' => DB::table('queue_entries')->whereIn('status', ['menunggu', 'dipanggil'])->where('business_day', $today)->count(),
             'shift' => ($shift = DB::table('shifts')->where('staff_id', $staff->id)->whereNull('closed_at')->first()) === null ? null : (array) $shift,

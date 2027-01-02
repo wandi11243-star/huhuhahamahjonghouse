@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { durasi, jam, rupiah } from '~/utils/format'
 import type { OptionLine } from '~/components/OptionSheet.vue'
+import type { CartLine } from '~/utils/cart'
+import { addToCart, cartCount, cartItems, cartTotal } from '~/utils/cart'
 
 definePageMeta({ layout: false })
 
@@ -19,7 +21,6 @@ interface Bill {
   estimate: number
   at: string
 }
-interface CartLine { product: Product, options: Record<string, string[]>, qty: number, note: string, price: number }
 
 const route = useRoute()
 const router = useRouter()
@@ -35,6 +36,7 @@ const pick = ref<Product | null>(null)
 const msg = ref('')
 const err = ref('')
 const sending = ref(false)
+const showCart = ref(false)
 
 const STATUS: Record<string, string> = { menunggu: 'Menunggu konfirmasi', baru: 'Diterima', proses: 'Sedang dibuat', siap: 'Siap diantar', diantar: 'Sudah diantar' }
 
@@ -49,7 +51,10 @@ onMounted(async () => {
 
 const products = computed(() => (menu.value?.products ?? []).filter(p => (!q.value || p.name.toLowerCase().includes(q.value.toLowerCase())) && (!cat.value || p.category === cat.value)))
 const shown = computed(() => (cat.value ? [cat.value] : (menu.value?.categories ?? [])))
-const total = computed(() => cart.value.reduce((a, x) => a + x.price * x.qty, 0))
+const total = computed(() => cartTotal(cart.value))
+const count = computed(() => cartCount(cart.value))
+/** Sudah berapa yang dimasukkan ke keranjang, untuk angka di tombol tambah. */
+const inCart = (p: Product): number => cartCount(cart.value.filter(x => x.product_id === p.id))
 const byCat = (c: string): Product[] => products.value.filter(p => p.category === c)
 
 function setTab(k: 'pesan' | 'tagihan'): void {
@@ -61,16 +66,15 @@ function add(p: Product): void {
     pick.value = p
   }
   else {
-    cart.value.push({ product: p, options: {}, qty: 1, note: '', price: p.price })
+    cart.value = addToCart(cart.value, p, undefined, 10)
   }
 }
 function onAdd(line: OptionLine): void {
   if (pick.value && !sending.value) {
-    cart.value.push({ product: pick.value, ...line })
+    cart.value = addToCart(cart.value, pick.value, line, 10)
   }
   pick.value = null
 }
-const optionText = (o: Record<string, string[]>): string => Object.values(o).flat().join(', ')
 
 async function send(): Promise<void> {
   if (sending.value || !cart.value.length) return
@@ -78,8 +82,9 @@ async function send(): Promise<void> {
   err.value = ''
   msg.value = ''
   try {
-    await post('/play/order', { code, items: cart.value.map(x => ({ product_id: x.product.id, qty: x.qty, options: x.options, note: x.note })) })
+    await post('/play/order', { code, items: cartItems(cart.value) })
     cart.value = []
+    showCart.value = false
     msg.value = 'Pesanan terkirim. Staf mengonfirmasi sebentar lagi.'
     await reload()
     setTab('tagihan')
@@ -177,7 +182,7 @@ async function askBill(): Promise<void> {
 
       <div
         v-if="tab === 'pesan' && menu"
-        class="pb-40"
+        class="pb-32"
       >
         <p
           v-if="!menu.guest_order"
@@ -223,40 +228,46 @@ async function askBill(): Promise<void> {
               <li
                 v-for="p in byCat(c)"
                 :key="p.id"
-                class="flex gap-3 rounded-2xl bg-white p-3"
+                class="flex items-center gap-3 rounded-2xl bg-white p-3"
                 :class="p.sold_out ? 'opacity-55' : ''"
               >
+                <ProductArt
+                  :p="p"
+                  :size="64"
+                />
                 <div class="min-w-0 flex-1">
-                  <b class="block">{{ p.name }}</b>
+                  <b class="block break-words leading-tight">{{ p.name }}</b>
                   <p
                     v-if="p.description"
-                    class="text-sm text-ink/65"
+                    class="mt-0.5 text-sm leading-snug text-ink/65"
                   >
                     {{ p.description }}
                   </p>
-                  <p class="num mt-2 font-bold">
+                  <p class="num mt-1 font-bold">
                     {{ rupiah(p.price) }}
                   </p>
                 </div>
-                <div class="relative shrink-0">
-                  <ProductArt :p="p" />
+                <span
+                  v-if="p.sold_out"
+                  class="shrink-0 rounded-full bg-pos px-3 py-1.5 text-sm font-bold"
+                >Habis</span>
+                <button
+                  v-else-if="menu.guest_order"
+                  type="button"
+                  :aria-label="`Tambah ${p.name}`"
+                  :disabled="sending"
+                  class="relative grid size-12 shrink-0 place-items-center rounded-full bg-ink text-tile"
+                  @click="add(p)"
+                >
+                  <UIcon
+                    name="i-lucide-plus"
+                    class="size-5"
+                  />
                   <span
-                    v-if="p.sold_out"
-                    class="absolute inset-x-0 bottom-1 text-center text-xs font-bold text-tile"
-                  >Habis</span>
-                  <button
-                    v-else-if="menu.guest_order"
-                    :aria-label="`Tambah ${p.name}`"
-                    :disabled="sending"
-                    class="absolute -bottom-2 -right-2 grid size-10 place-items-center rounded-full bg-ink text-tile shadow-lg"
-                    @click="add(p)"
-                  >
-                    <UIcon
-                      name="i-lucide-plus"
-                      class="size-5"
-                    />
-                  </button>
-                </div>
+                    v-if="inCart(p)"
+                    class="num absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full bg-cinnabar px-1 text-xs font-bold text-white"
+                  >{{ inCart(p) }}</span>
+                </button>
               </li>
             </ul>
           </section>
@@ -347,22 +358,25 @@ async function askBill(): Promise<void> {
       style="padding-bottom: max(16px, env(safe-area-inset-bottom))"
     >
       <div class="mx-auto max-w-xl">
-        <ul class="scroll-thin mb-2 max-h-32 overflow-y-auto text-sm">
-          <li
-            v-for="(x, i) in cart"
-            :key="i"
-            class="flex justify-between gap-2 py-0.5"
-          >
-            <span>{{ x.qty }}× {{ x.product.name }}<template v-if="optionText(x.options)">, {{ optionText(x.options) }}</template></span>
-            <button
-              class="btn btn-xs btn-danger"
-              :disabled="sending"
-              @click="cart.splice(i, 1)"
-            >
-              Hapus
-            </button>
-          </li>
-        </ul>
+        <button
+          type="button"
+          class="mb-2 flex min-h-10 w-full items-center justify-between gap-3 font-semibold"
+          :aria-expanded="showCart"
+          @click="showCart = !showCart"
+        >
+          <span class="num">{{ count }} item di keranjang</span>
+          <span class="flex items-center gap-1 text-sm">{{ showCart ? 'Tutup' : 'Lihat dan ubah' }} <UIcon
+            :name="showCart ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
+            class="size-4 shrink-0"
+          /></span>
+        </button>
+        <CartLines
+          v-if="showCart"
+          v-model="cart"
+          class="scroll-thin mb-2 max-h-[45vh] overflow-y-auto"
+          :max="10"
+          :disabled="sending"
+        />
         <UButton
           block
           size="xl"

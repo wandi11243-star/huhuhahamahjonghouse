@@ -299,7 +299,7 @@ class EventService
         $standing = DB::table('hand_scores as hs')->join('hands as h', fn ($j) => $j->on('h.id', '=', 'hs.hand_id')->where('h.status', '!=', 'batal'))
             ->join('games as g', 'g.id', '=', 'h.game_id')->join('members as m', 'm.id', '=', 'hs.member_id')->where('g.event_id', $e->id)
             ->groupBy('m.id', 'm.nickname', 'm.avatar')->orderByDesc('points')->orderByDesc('wins')->orderByDesc('best')
-            ->selectRaw('m.id AS member_id, m.nickname, m.avatar, SUM(hs.points) AS points, SUM(hs.won) AS wins, COALESCE(MAX(CASE WHEN hs.won = 1 THEN h.faan END), 0) AS best, COUNT(DISTINCT h.game_id) AS games')
+            ->selectRaw('m.id AS member_id, m.nickname, m.avatar, SUM(hs.points) AS points, SUM(CASE WHEN hs.won = 1 AND hs.played_by = hs.member_id THEN 1 ELSE 0 END) AS wins, COALESCE(MAX(CASE WHEN hs.won = 1 AND hs.played_by = hs.member_id THEN h.faan END), 0) AS best, COUNT(DISTINCT h.game_id) AS games')
             ->get()->values()->map(fn (object $r, int $i): array => [
                 'member_id' => (int) $r->member_id, 'nickname' => $r->nickname, 'avatar' => $r->avatar, 'points' => (int) $r->points,
                 'wins' => (int) $r->wins, 'best' => (int) $r->best, 'games' => (int) $r->games, 'rank' => $i + 1,
