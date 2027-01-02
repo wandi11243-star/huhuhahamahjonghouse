@@ -29,6 +29,10 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
     Route::get('orders', [OrderController::class, 'index'])->middleware('area:pesanan');
     Route::post('orders/status', [OrderController::class, 'status'])->middleware('area:pesanan');
     Route::post('orders/confirm', [OrderController::class, 'confirm'])->middleware('area:pesanan');
+    Route::post('orders/sent', [OrderController::class, 'sent'])->middleware('area:pesanan,meja');
+    Route::post('orders/remove', [OrderController::class, 'remove'])->middleware('area:pesanan,meja');
+    Route::get('vendor/recap', [OrderController::class, 'vendorRecap'])->middleware('area:pesanan,harga');
+    Route::get('vendor/orders', [OrderController::class, 'vendorOrders'])->middleware('area:pesanan,harga');
     Route::post('calls/{call}/done', [OrderController::class, 'callDone'])->whereNumber('call');
 
     Route::get('queue', [QueueController::class, 'index'])->middleware('area:reservasi');

@@ -43,8 +43,11 @@ Route::prefix('pos')->middleware('staff')->group(function (): void {
         Route::post('games/{game}/preview', [GameController::class, 'preview'])->whereNumber('game');
         Route::post('games/{game}/hand', [GameController::class, 'hand'])->whereNumber('game');
         Route::post('games/{game}/end', [GameController::class, 'end'])->whereNumber('game');
+        Route::get('hands', [GameController::class, 'hands']);
+        Route::get('hands/members', [GameController::class, 'handMembers']);
         Route::post('hands/{hand}/edit', [GameController::class, 'edit'])->whereNumber('hand');
         Route::post('hands/{hand}/void', [GameController::class, 'voidHand'])->whereNumber('hand');
+        Route::post('hands/{hand}/restore', [GameController::class, 'restoreHand'])->whereNumber('hand');
         Route::post('hands/{hand}/approve', [GameController::class, 'approve'])->whereNumber('hand');
     });
 

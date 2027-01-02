@@ -481,6 +481,13 @@ const asMoney = (v: number): number | '' => (v ? v : '')
 
       <div class="space-y-4">
         <div class="flex flex-wrap gap-2">
+          <NuxtLink
+            v-if="can('game')"
+            :to="{ path: '/pos/game', query: { tab: 'hand', member: m.id } }"
+            class="btn btn-soft"
+          >
+            Riwayat hand
+          </NuxtLink>
           <button
             v-if="isOwner"
             type="button"

@@ -23,6 +23,7 @@ class HandScore extends Model
     protected $fillable = [
         'hand_id',
         'member_id',
+        'played_by',
         'seat',
         'points',
         'won',

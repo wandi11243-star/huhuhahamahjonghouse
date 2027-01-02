@@ -32,7 +32,8 @@ class OrderBoard
             ->where('i.voided', false)->whereNotNull('i.product_id')->where('b.status', '!=', 'void')->whereIn('i.status', $statuses)->where('i.added_at', '>', now()->subDay())
             ->when($station !== null, fn ($q) => $q->where('i.station', $station))->orderBy('i.added_at')->orderBy('i.id')
             ->get(['i.id', 'i.bill_id', 'i.name', 'i.qty', 'i.note', 'i.options', 'i.status', 'i.station', 'i.source', 'i.added_at', 'i.ready_at', 'i.served_at', 'i.price',
-                'i.partner_id', 'p.name as partner_name', 'p.phone as partner_phone', DB::raw('COALESCE(t.name, b.label) AS place'), 't.id as table_id']);
+                'i.partner_id', 'p.name as partner_name', 'p.phone as partner_phone', DB::raw('COALESCE(t.name, b.label) AS place'), 't.id as table_id',
+                'i.sent_at', 'b.order_no', 'b.order_type', 'b.session_id', 'b.status as bill_status']);
 
         return ['rows' => $rows->all(), 'late_min' => (int) $this->settings->get('kitchen_late_min', 15), 'now' => now()->toIso8601String()];
     }

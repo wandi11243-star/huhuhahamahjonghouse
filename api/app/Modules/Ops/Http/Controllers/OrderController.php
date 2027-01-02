@@ -9,10 +9,17 @@ use App\Models\Staff;
 use App\Modules\Ops\Http\Requests\CallRequest;
 use App\Modules\Ops\Http\Requests\GuestOrderRequest;
 use App\Modules\Ops\Http\Requests\OrderConfirmRequest;
+use App\Modules\Ops\Http\Requests\OrderRemoveRequest;
+use App\Modules\Ops\Http\Requests\OrderSentRequest;
 use App\Modules\Ops\Http\Requests\OrderStatusRequest;
+use App\Modules\Ops\Http\Requests\VendorOrdersRequest;
 use App\Modules\Ops\Services\GuestService;
 use App\Modules\Ops\Services\OrderBoard;
+use App\Modules\Ops\Services\OrderRemoval;
+use App\Modules\Ops\Services\VendorOrders;
+use App\Modules\Venue\Services\SettingsService;
 use App\Support\ApiResponse;
+use App\Support\PageInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -42,6 +49,43 @@ class OrderController extends Controller
         $this->board->confirm(array_map('intval', $request->validated('ids')), (bool) $request->validated('accept'), (string) $request->validated('reason', ''));
 
         return ApiResponse::ok(['saved' => true]);
+    }
+
+    public function sent(OrderSentRequest $request, VendorOrders $vendors): JsonResponse
+    {
+        $vendors->markSent(array_map('intval', $request->validated('ids')), (bool) $request->validated('sent'), $this->staff($request)->id);
+
+        return ApiResponse::ok(['saved' => true]);
+    }
+
+    public function remove(OrderRemoveRequest $request, OrderRemoval $removal): JsonResponse
+    {
+        $refund = $removal->remove(array_map('intval', $request->validated('ids')), trim((string) $request->validated('reason')),
+            $request->validated('method'), $request->validated('approval'), $this->staff($request));
+
+        return ApiResponse::ok(['refund' => $refund]);
+    }
+
+    public function vendorRecap(VendorOrdersRequest $request, VendorOrders $vendors, SettingsService $settings): JsonResponse
+    {
+        return ApiResponse::ok($vendors->recap($request->validated('day') ?? $settings->today()));
+    }
+
+    public function vendorOrders(VendorOrdersRequest $request, VendorOrders $vendors, SettingsService $settings): JsonResponse
+    {
+        $partner = $request->validated('partner');
+        ['rows' => $rows, 'meta' => $meta] = $vendors->orders($request->validated('day') ?? $settings->today(), $partner === null ? null : (int) $partner,
+            $request->validated('state'), PageInput::from($request));
+
+        return ApiResponse::ok($rows, $meta);
+    }
+
+    private function staff(Request $request): Staff
+    {
+        /** @var Staff $staff */
+        $staff = $request->user('staff');
+
+        return $staff;
     }
 
     public function callDone(Request $request, int $call): JsonResponse

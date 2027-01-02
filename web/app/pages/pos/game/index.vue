@@ -1,20 +1,28 @@
 <script setup lang="ts">
-import { jam, tanggal } from '~/utils/format'
-import { RULESETS } from '~/utils/mahjong'
+import type { GameListRow } from '~/types/game'
+import { jam } from '~/utils/format'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
-interface Game { id: number, table_id: number | null, table_name: string | null, status: 'main' | 'selesai' | 'batal', ruleset: string, event_id: number | null, started_at: string, hands: number, players: string[] }
-interface Pending { id: number, game_id: number, number: number, faan: number | null, occurred_at: string, table_name: string | null, recorder: string | null, lines: string[] }
+interface Pending { id: number, game_id: number, number: number, faan: number | null, occurred_at: string, table_name: string | null, recorder: string | null, lines: string[], tiles: string[] | null }
 
 const { post } = useApi()
-const tab = ref<'main' | 'hari' | 'tunda'>('main')
-const { data: games, reload } = usePoll<Game[]>(() => (tab.value === 'hari' ? '/pos/games' : '/pos/games?status=main'), 8000)
+type Tab = 'main' | 'hari' | 'hand' | 'tunda'
+const TABS: Tab[] = ['main', 'hari', 'hand', 'tunda']
+const route = useRoute()
+// Tab disimpan di alamat. Pindah tab membuang saringan dan halaman milik tab sebelumnya.
+const tab = computed<Tab>({
+  get: () => TABS.find(t => t === route.query.tab) ?? 'main',
+  set: (t) => { void navigateTo({ query: t === 'main' ? {} : { tab: t } }, { replace: true }) },
+})
+/** Member yang hand-nya sedang dibuka di tab Hand per member. */
+const member = computed(() => Number(route.query.member) || 0)
+const { data: games, reload } = usePoll<GameListRow[]>('/pos/games?status=main&per_page=100', 8000)
 const { data: checks, reload: reloadChecks } = usePoll<{ pending: Pending[] }>('/pos/checks/game', 15000)
 const { data: board } = usePoll<{ tables: { id: number, name: string, session_id: number | null, game: unknown }[] }>('/pos/tables', 15000)
 const noGame = computed(() => (board.value?.tables ?? []).filter(t => t.session_id && !t.game))
 const err = ref('')
-const tabs = computed(() => [['main', 'Sedang main'], ['hari', 'Riwayat'], ['tunda', `Perlu disetujui${checks.value?.pending.length ? ` (${checks.value.pending.length})` : ''}`]] as const)
+const tabs = computed(() => [['main', 'Sedang main'], ['hari', 'Riwayat game'], ['hand', 'Hand per member'], ['tunda', `Perlu disetujui${checks.value?.pending.length ? ` (${checks.value.pending.length})` : ''}`]] as const)
 
 async function act(fn: () => Promise<unknown>): Promise<void> {
   err.value = ''
@@ -32,6 +40,7 @@ const openGame = (t: { id: number }) => act(async () => {
 })
 const approve = (h: Pending) => act(() => post(`/pos/hands/${h.id}/approve`))
 const reject = (h: Pending) => act(() => post(`/pos/hands/${h.id}/void`, { reason: 'Ditolak saat dicek' }))
+const tables = computed(() => (board.value?.tables ?? []).map(t => ({ id: t.id, name: t.name })))
 </script>
 
 <template>
@@ -62,6 +71,12 @@ const reject = (h: Pending) => act(() => post(`/pos/hands/${h.id}/void`, { reaso
           <p class="font-bold">
             {{ h.table_name || 'Tanpa meja' }}, hand #{{ h.number }}
           </p>
+          <TileRow
+            v-if="h.tiles?.length"
+            :tiles="h.tiles"
+            :size="28"
+            class="my-1"
+          />
           <p class="text-sm text-ink/70">
             {{ h.lines.join(', ') }}
           </p>
@@ -97,9 +112,18 @@ const reject = (h: Pending) => act(() => post(`/pos/hands/${h.id}/void`, { reaso
         Hand dengan poin sangat tinggi yang dicatat pemain dari HP ditahan dulu supaya peringkat tidak bisa diakali. Cek ubinnya di meja, lalu setujui.
       </p>
     </div>
+    <PosHandHistory
+      v-else-if="tab === 'hand' && member"
+      :key="member"
+      :member="member"
+      :tables="tables"
+      @changed="reloadChecks"
+    />
+    <PosHandMembers v-else-if="tab === 'hand'" />
+    <PosGameHistory v-else-if="tab === 'hari'" />
     <template v-else>
       <section
-        v-if="tab === 'main' && noGame.length"
+        v-if="noGame.length"
         class="mb-4 rounded-2xl bg-white p-3 flex flex-wrap gap-2 items-center"
       >
         <span class="text-sm font-semibold">Meja jalan tanpa skor:</span>
@@ -122,41 +146,15 @@ const reject = (h: Pending) => act(() => post(`/pos/hands/${h.id}/void`, { reaso
         :count="4"
       />
       <KitEmpty v-if="games && !games.length">
-        {{ tab === 'main' ? 'Belum ada game berjalan. Pemain bisa mulai dengan scan QR di meja, atau staf membuat dari meja yang sedang jalan.' : 'Belum ada game.' }}
+        Belum ada game berjalan. Pemain bisa mulai dengan scan QR di meja, atau staf membuat dari meja yang sedang jalan.
       </KitEmpty>
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-        <NuxtLink
+        <PosGameCard
           v-for="g in games ?? []"
           :key="g.id"
-          :to="`/pos/game/${g.id}`"
-          class="rounded-2xl p-4"
-          :class="g.status === 'main' ? 'bg-felt text-tile' : 'bg-white'"
-        >
-          <div class="flex justify-between items-start">
-            <h2 class="text-2xl font-extrabold">
-              {{ g.table_name || 'Tanpa meja' }}
-            </h2>
-            <KitPill :tone="g.status === 'main' ? 'gold' : 'soft'">
-              {{ g.status === 'main' ? 'Main' : 'Selesai' }}
-            </KitPill>
-          </div>
-          <p class="text-sm opacity-80">
-            {{ RULESETS[g.ruleset]?.name ?? g.ruleset }}, {{ g.hands }} hand, mulai {{ tanggal(g.started_at) }} {{ jam(g.started_at) }}{{ g.event_id ? ', acara' : '' }}
-          </p>
-          <p class="text-sm mt-2 truncate">
-            {{ g.players.join(', ') || 'Belum ada pemain' }}
-          </p>
-        </NuxtLink>
+          :g="g"
+        />
       </div>
     </template>
-    <p class="text-sm mt-6">
-      <button
-        type="button"
-        class="btn btn-sm btn-line"
-        @click="reload"
-      >
-        Muat ulang
-      </button>
-    </p>
   </div>
 </template>

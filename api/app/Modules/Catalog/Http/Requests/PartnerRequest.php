@@ -22,7 +22,7 @@ class PartnerRequest extends FormRequest
         return [
             'id' => ['nullable', 'integer'],
             'name' => ['required', 'string', 'min:2', 'max:100'],
-            'phone' => ['nullable', 'string', 'max:32'],
+            'phone' => ['nullable', 'string', 'regex:/^62\d{8,13}$/'],
             'commission_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'active' => ['nullable', 'boolean'],
         ];
@@ -40,6 +40,10 @@ class PartnerRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['name.*' => 'Isi nama tetangga.'];
+        return [
+            'name.*' => 'Isi nama tetangga.',
+            'phone.*' => 'Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890.',
+            'commission_pct.*' => 'Komisi harus 0 sampai 100 persen.',
+        ];
     }
 }

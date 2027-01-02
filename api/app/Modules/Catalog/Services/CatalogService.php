@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Catalog\Services;
 
 use App\Exceptions\DomainFail;
+use App\Support\AuditLogger;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\DB;
  */
 class CatalogService
 {
+    public function __construct(private readonly AuditLogger $audit) {}
+
     /**
      * @return array{products: list<array<string, mixed>>, categories: list<array<string, mixed>>}
      */
@@ -81,6 +84,13 @@ class CatalogService
         }
 
         return $out;
+    }
+
+    public function setPrice(int $id, int $price): void
+    {
+        $p = DB::table('products')->where('id', $id)->where('active', true)->first(['name', 'price']) ?? throw DomainFail::notFound('Produk tidak ditemukan.');
+        DB::table('products')->where('id', $id)->update(['price' => $price]);
+        $this->audit->record('ubah_harga', "{$p->name}: Rp{$p->price} jadi Rp{$price}");
     }
 
     public function setSoldOut(int $id, bool $soldOut): void

@@ -11,6 +11,7 @@ use App\Modules\Pos\Http\Requests\BillLabelRequest;
 use App\Modules\Pos\Http\Requests\BillMemberRequest;
 use App\Modules\Pos\Http\Requests\CustomItemRequest;
 use App\Modules\Pos\Http\Requests\DiscountRequest;
+use App\Modules\Pos\Http\Requests\NewOrderRequest;
 use App\Modules\Pos\Http\Requests\OpenBillRequest;
 use App\Modules\Pos\Http\Requests\QtyRequest;
 use App\Modules\Pos\Http\Requests\SplitBillRequest;
@@ -30,6 +31,15 @@ class BillController extends Controller
         $id = $this->bills->create((string) $request->validated('label', ''), $request->validated('member_id'), $staff);
 
         return ApiResponse::ok(['bill_id' => $id], status: 201);
+    }
+
+    public function order(NewOrderRequest $request): JsonResponse
+    {
+        /** @var Staff $staff */
+        $staff = $request->user('staff');
+        $made = $this->bills->createOrder(trim((string) $request->validated('name')), (string) $request->validated('type'), array_values($request->validated('items')), $staff);
+
+        return ApiResponse::ok($made, status: 201);
     }
 
     public function show(int $bill): JsonResponse

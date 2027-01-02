@@ -23,7 +23,7 @@ function rankHand(int $gameId, int $memberId, int $points, string $at): void
     $n = DB::table('hands')->where('game_id', $gameId)->count() + 1;
     $hand = DB::table('hands')->insertGetId(['game_id' => $gameId, 'number' => $n, 'kind' => 'menang', 'winner' => 0, 'faan' => 5,
         'scores' => json_encode([$points, 0, 0, 0]), 'status' => 'final', 'occurred_at' => $at]);
-    DB::table('hand_scores')->insert(['hand_id' => $hand, 'member_id' => $memberId, 'seat' => 0, 'points' => $points, 'won' => true]);
+    DB::table('hand_scores')->insert(['hand_id' => $hand, 'member_id' => $memberId, 'played_by' => $memberId, 'seat' => 0, 'points' => $points, 'won' => true]);
 }
 
 /**

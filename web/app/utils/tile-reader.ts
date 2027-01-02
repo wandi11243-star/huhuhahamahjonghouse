@@ -1,4 +1,4 @@
-import { isFlower, sortTiles } from '~/utils/mahjong'
+import { evaluateTiles, isFlower, sortTiles } from '~/utils/mahjong'
 import type { Doubt } from '~/utils/tile-photo'
 
 /**
@@ -19,7 +19,8 @@ export const SURE = 0.7
 const JUNK = 0.3
 
 export interface Spot { x: number, y: number, w: number, a: number }
-export interface Guess { tile: string | null, p: number, other: string | null }
+/** p = keyakinan pada tile, q = keyakinan pada tebakan kedua (other). */
+export interface Guess { tile: string | null, p: number, other: string | null, q?: number }
 export interface LocatedGuess extends Guess { spot: Spot }
 export interface LocalRead { tiles: string[], doubts: Doubt[], sure: boolean }
 
@@ -94,6 +95,36 @@ function tooMany(tiles: string[]): boolean {
   return body.length > 14 + new Set(body.filter(t => body.filter(o => o === t).length === 4)).size
 }
 
+/** Tebakan kedua baru dipertimbangkan kalau keyakinannya paling sedikit sekian kali tebakan pertama. */
+const CLOSE = 0.1
+
+/** Tebakan kedua dipakai. Keyakinannya dibuat cukup untuk masuk ke tangan, tapi tetap di bawah SURE. */
+const flip = <T extends Guess>(g: T): T => ({ ...g, tile: g.other, p: Math.max(g.q ?? 0, JUNK), other: g.tile, q: g.p })
+const wins = (guesses: Guess[]): boolean => evaluateTiles(guesses.flatMap(g => g.tile ?? [])).ok
+
+/**
+ * Aturan main ikut memeriksa bacaan. Bunga yang sama tidak mungkin ada dua, dan foto ini tangan menang: kalau belum
+ * membentuk tangan menang, satu atau dua ubin yang ragu diganti tebakan keduanya asal tangannya jadi menang.
+ * Ubin yang diganti dengan keyakinan rendah tetap ditanyakan ke pemain (lihat toHand).
+ */
+export function applyRules<T extends Guess>(guesses: T[]): T[] {
+  const list = guesses.map((g, i) => {
+    const again = g.tile && isFlower(g.tile) && guesses.some((o, k) => o.tile === g.tile && (o.p > g.p || (o.p === g.p && k < i)))
+    return again && g.other && isFlower(g.other) && !guesses.some(o => o.tile === g.other) ? flip(g) : g
+  })
+  const seen = list.filter(g => g.tile && g.p >= JUNK)
+  if (seen.filter(g => !isFlower(g.tile!)).length < 14 || wins(seen)) {
+    return list
+  }
+  const close = seen.filter(g => !isFlower(g.tile!) && g.other && !isFlower(g.other) && (g.q ?? 0) >= g.p * CLOSE)
+    .sort((a, b) => b.q! / b.p - a.q! / a.p).slice(0, 8)
+  const chance = (swap: T[]): number => swap.reduce((n, g) => n * g.q! / g.p, 1)
+  const best = close.flatMap((a, i) => [[a], ...close.slice(i + 1).map(b => [a, b])])
+    .sort((a, b) => chance(b) - chance(a))
+    .find(swap => wins(seen.map(g => swap.includes(g) ? flip(g) : g)))
+  return best ? list.map(g => best.includes(g) ? flip(g) : g) : list
+}
+
 /**
  * Tebakan tiap ubin dijadikan isi tangan. Yang kurang yakin, dan ubin berlebih yang paling lemah, ditanyakan ke pemain.
  * Kalau terlalu banyak yang meragukan atau jumlah ubinnya tidak masuk akal, sure = false supaya fotonya dibaca ulang oleh layanan AI.
@@ -120,8 +151,13 @@ export function toHand(guesses: Guess[]): LocalRead {
     const k = seen.findLastIndex(s => !isFlower(s.tile))
     doubts.push({ has: null, maybe: seen.splice(k, 1)[0]!.tile })
   }
+  // Tangannya sudah menang dan tebakan keduanya malah merusaknya: tidak perlu ditanyakan lagi, asal yang ragu hanya sedikit.
+  const all = seen.map(s => s.tile)
+  const won = seen.filter(s => s.p < SURE).length <= 4 && evaluateTiles(all).ok
+  const settled = (s: (typeof seen)[number]): boolean => won && s.p >= 0.4 && !isFlower(s.tile) && !!s.other && !isFlower(s.other)
+    && !evaluateTiles(all.map((t, k) => seen[k] === s ? s.other! : t)).ok
   for (const s of seen) {
-    if (s.p < SURE) {
+    if (s.p < SURE && !settled(s)) {
       doubts.push({ has: s.tile, maybe: s.other })
     }
   }

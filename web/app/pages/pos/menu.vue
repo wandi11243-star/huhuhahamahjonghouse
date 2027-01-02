@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { rupiah, tanggal } from '~/utils/format'
+import { rupiah } from '~/utils/format'
 
 definePageMeta({ layout: 'pos', middleware: 'staff' })
 
@@ -23,37 +23,49 @@ interface Product {
   options: OptionGroup[]
 }
 interface Category { name: string }
-interface Purchase { id: number, at: string, name: string, qty: number, total: number, unit_cost: number, supplier: string | null, method: string, staff_name: string | null }
 
 const ICONS = ['', 'kopi', 'teh', 'jahe', 'jamu', 'jeruk', 'air', 'camilan', 'bakso', 'nasi', 'kebab', 'sate']
 const blank = (): Product => ({ name: '', category: 'Hangat', price: 0, cost: 0, stock: 0, low_stock: 5, sold_out: false, station: 'bar', description: '', icon: '', partner_id: '', options: [] })
 
 const { get, post } = useApi()
+const { ownerCan } = useAccess()
+/** Tambah, ubah, dan ganti harga menu. Tanpa izin ini tinggal stok dan belanja. */
+const canEdit = computed(() => ownerCan('harga', 2))
 const products = ref<Product[]>([])
 const categories = ref<Category[]>([])
 const partners = ref<{ id: number, name: string }[]>([])
-const buys = ref<Purchase[]>([])
+const purchases = useTemplateRef<{ reload: () => Promise<void> }>('purchases')
 const loaded = ref(false)
-const tab = ref<'kita' | 'tetangga' | 'belanja'>('kita')
+type Tab = 'kita' | 'tetangga' | 'belanja'
+const route = useRoute()
+const router = useRouter()
+const asked = (['kita', 'tetangga', 'belanja'] as const).find(k => k === route.query.tab)
+const tab = ref<Tab>(asked ?? 'kita')
+watch(tab, k => router.replace({ query: k === 'kita' ? {} : { tab: k } }))
+const q = ref('')
+const cat = ref('')
+const match = (p: Product): boolean => (!q.value || p.name.toLowerCase().includes(q.value.toLowerCase())) && (!cat.value || (p.partner_name || p.category) === cat.value)
+watch(tab, () => {
+  cat.value = ''
+})
 const err = ref('')
 const busy = ref(false)
 const msg = ref('')
 
 const edit = ref<Product | null>(null)
 const buy = ref<{ product_id: number | string, qty: string, total: string, method: string, supplier: string } | null>(null)
+const newPrice = ref<{ id: number, name: string, old: number, price: number | '' } | null>(null)
 const adj = ref<{ id: number, name: string, stock: number, cost: number, qty: string, reason: string } | null>(null)
 
 async function load(): Promise<void> {
-  const [m, p, b] = await Promise.all([
+  const [m, p] = await Promise.all([
     get<{ products: Product[], categories: Category[] }>('/pos/products'),
     get<{ partners: { id: number, name: string }[] }>('/pos/partners'),
-    get<Purchase[]>('/pos/purchases'),
   ])
   products.value = m.products
   categories.value = m.categories
   partners.value = p.partners
-  buys.value = b
-  if (!loaded.value && !m.products.some(x => !x.partner_id) && m.products.length) {
+  if (!asked && !loaded.value && !m.products.some(x => !x.partner_id) && m.products.length) {
     tab.value = 'tetangga'
   }
   loaded.value = true
@@ -62,6 +74,9 @@ onMounted(load)
 
 const own = computed(() => products.value.filter(p => !p.partner_id))
 const others = computed(() => products.value.filter(p => p.partner_id))
+const list = computed(() => (tab.value === 'tetangga' ? others.value : own.value))
+const shown = computed(() => list.value.filter(match))
+const cats = computed(() => [...new Set(list.value.map(p => p.partner_name || p.category))])
 const low = computed(() => own.value.filter(p => p.stock <= p.low_stock))
 const value = computed(() => own.value.reduce((a, p) => a + Math.max(0, p.stock) * p.cost, 0))
 
@@ -74,8 +89,9 @@ async function act(fn: () => Promise<unknown>, ok: string): Promise<void> {
     edit.value = null
     buy.value = null
     adj.value = null
+    newPrice.value = null
     msg.value = ok
-    await load()
+    await Promise.all([load(), purchases.value?.reload()])
   }
   catch (e) {
     err.value = (e as Error).message
@@ -95,6 +111,11 @@ function openAdj(p: Product): void {
   msg.value = ''
   adj.value = { id: p.id as number, name: p.name, stock: p.stock, cost: p.cost, qty: '', reason: 'Terbuang' }
 }
+function openPrice(p: Product): void {
+  err.value = ''
+  msg.value = ''
+  newPrice.value = { id: p.id as number, name: p.name, old: p.price, price: p.price }
+}
 function openEdit(p: Product): void {
   err.value = ''
   msg.value = ''
@@ -105,6 +126,7 @@ const soldOut = (p: Product) => act(() => post(`/pos/products/${p.id}/soldout`, 
 const num = (s: string | number): number => Number(String(s).replace(/\D/g, '')) || 0
 const saveBuy = () => act(() => post('/pos/purchases', { ...buy.value, product_id: Number(buy.value?.product_id), qty: num(buy.value?.qty ?? ''), total: num(buy.value?.total ?? '') }), 'Belanja tercatat dan stok bertambah.')
 const saveAdj = () => act(() => post(`/pos/products/${adj.value?.id}/stock`, { qty: Number(adj.value?.qty), reason: adj.value?.reason }), 'Stok dikoreksi.')
+const savePrice = () => act(() => post(`/pos/products/${newPrice.value?.id}/price`, { price: Number(newPrice.value?.price) }), `Harga ${newPrice.value?.name} disimpan. Tagihan yang sudah terbuka tetap memakai harga lama.`)
 const saveEdit = () => act(() => {
   const e = edit.value as Product
   return post('/pos/products', { ...e, id: e.id || undefined, partner_id: e.partner_id || null, price: num(e.price), cost: num(e.cost), low_stock: num(e.low_stock) })
@@ -127,10 +149,11 @@ function addGroup(): void {
         >
           <UIcon
             name="i-lucide-package-plus"
-            class="size-4"
+            class="size-4 shrink-0"
           /> Catat belanja
         </button>
         <button
+          v-if="canEdit"
           class="btn btn-main"
           @click="err = ''; edit = blank()"
         >
@@ -158,198 +181,91 @@ function addGroup(): void {
       v-if="!loaded"
       :count="6"
     />
-    <div
-      v-if="loaded && tab === 'kita'"
-      class="bg-white rounded-2xl overflow-x-auto"
-    >
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="text-left">
-            <th class="p-3">
-              Produk
-            </th>
-            <th class="p-3">
-              Kategori
-            </th>
-            <th class="p-3 text-right">
-              Harga
-            </th>
-            <th class="p-3 text-right">
-              HPP
-            </th>
-            <th class="p-3 text-right">
-              Margin
-            </th>
-            <th class="p-3 text-right">
-              Stok
-            </th>
-            <th class="p-3" />
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="p in own"
-            :key="p.id"
-            class="border-t border-pos"
+    <template v-if="loaded && tab !== 'belanja'">
+      <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
+        <input
+          v-model="q"
+          type="search"
+          class="field"
+          aria-label="Cari produk"
+          placeholder="Cari nama produk"
+        >
+        <select
+          v-model="cat"
+          class="field"
+          :aria-label="tab === 'tetangga' ? 'Saring tetangga' : 'Saring kategori'"
+        >
+          <option value="">
+            {{ tab === 'tetangga' ? 'Semua tetangga' : 'Semua kategori' }}
+          </option>
+          <option
+            v-for="c in cats"
+            :key="c"
+            :value="c"
           >
-            <td class="p-3">
-              <div class="flex items-center gap-2">
-                <ProductArt
-                  :p="p"
-                  :size="34"
-                />
-                <span><b>{{ p.name }}</b><span
-                  v-if="p.options?.length"
-                  class="block text-xs text-ink/60"
-                >{{ p.options.map(o => o.name).join(', ') }}</span></span>
-              </div>
-            </td>
-            <td class="p-3">
-              {{ p.category }}<span class="block text-xs text-ink/60">{{ p.station === 'dapur' ? 'Dapur' : 'Bar' }}</span>
-            </td>
-            <td class="p-3 text-right num">
-              {{ rupiah(p.price) }}
-            </td>
-            <td class="p-3 text-right num">
-              {{ rupiah(p.cost) }}
-            </td>
-            <td class="p-3 text-right num">
-              {{ p.price ? Math.round((p.price - p.cost) / p.price * 100) : 0 }}%
-            </td>
-            <td
-              class="p-3 text-right num"
-              :class="{ 'text-red-dot font-bold': p.stock <= p.low_stock }"
-            >
-              {{ p.stock }}
-            </td>
-            <td class="p-3 text-right whitespace-nowrap">
-              <button
-                class="mr-1.5 align-middle"
-                @click="soldOut(p)"
-              >
-                <KitPill
-                  v-if="p.sold_out"
-                  tone="red"
-                >
-                  Habis
-                </KitPill>
-                <span
-                  v-else
-                  class="btn btn-xs btn-line"
-                >Tandai habis</span>
-              </button>
-              <button
-                class="btn btn-xs btn-line mr-1.5"
-                @click="openBuy(p.id)"
-              >
-                Belanja
-              </button>
-              <button
-                class="btn btn-xs btn-line mr-1.5"
-                @click="openAdj(p)"
-              >
-                Koreksi
-              </button>
-              <button
-                class="btn btn-xs btn-line"
-                @click="openEdit(p)"
-              >
-                Ubah
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div
-      v-if="loaded && tab === 'tetangga'"
-      class="bg-white rounded-2xl overflow-x-auto"
-    >
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="text-left">
-            <th class="p-3">
-              Produk
-            </th>
-            <th class="p-3">
-              Tetangga
-            </th>
-            <th class="p-3 text-right">
-              Harga
-            </th>
-            <th class="p-3" />
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="p in others"
-            :key="p.id"
-            class="border-t border-pos"
-          >
-            <td class="p-3">
-              <div class="flex items-center gap-2">
-                <ProductArt
-                  :p="p"
-                  :size="34"
-                /><b>{{ p.name }}</b>
-              </div>
-            </td>
-            <td class="p-3">
-              {{ p.partner_name }}
-            </td>
-            <td class="p-3 text-right num">
-              {{ rupiah(p.price) }}
-            </td>
-            <td class="p-3 text-right whitespace-nowrap">
-              <button
-                class="mr-1.5 align-middle"
-                @click="soldOut(p)"
-              >
-                <KitPill
-                  v-if="p.sold_out"
-                  tone="red"
-                >
-                  Habis
-                </KitPill>
-                <span
-                  v-else
-                  class="btn btn-xs btn-line"
-                >Tandai habis</span>
-              </button>
-              <button
-                class="btn btn-xs btn-line"
-                @click="openEdit(p)"
-              >
-                Ubah
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="p-3 text-xs">
+            {{ c }}
+          </option>
+        </select>
+      </div>
+      <p
+        v-if="tab === 'tetangga'"
+        class="mb-3 text-sm text-ink/70"
+      >
         Makanan tetangga tidak memakai stok. Uangnya dicatat sebagai titipan sampai disetor.
       </p>
-    </div>
-
-    <KitPanel
-      v-if="loaded && tab === 'belanja'"
-      title="50 belanja terakhir"
-    >
-      <ul class="text-sm">
-        <li
-          v-for="b in buys"
-          :key="b.id"
-          class="flex justify-between gap-3 py-1.5 border-t border-pos first:border-0"
-        >
-          <span>{{ tanggal(b.at) }}, {{ b.name }} {{ b.qty }} porsi{{ b.supplier ? ` dari ${b.supplier}` : '' }}, {{ b.method === 'bank' ? 'transfer' : 'tunai' }}, oleh {{ b.staff_name }}</span>
-          <span class="num shrink-0">{{ rupiah(b.total) }} <span class="text-xs">({{ rupiah(b.unit_cost) }}/porsi)</span></span>
-        </li>
-        <li v-if="!buys.length">
-          Belum ada belanja tercatat.
-        </li>
+      <KitEmpty v-if="!shown.length">
+        {{ list.length ? 'Tidak ada produk yang cocok.' : 'Belum ada produk.' }}
+      </KitEmpty>
+      <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <MenuProduk
+          v-for="p in shown"
+          :key="p.id"
+          :p="p"
+          :can-edit="canEdit"
+          :busy="busy"
+          @price="openPrice(p)"
+          @soldout="soldOut(p)"
+          @buy="openBuy(p.id)"
+          @adjust="openAdj(p)"
+          @edit="openEdit(p)"
+        />
       </ul>
-    </KitPanel>
+    </template>
+
+    <MenuBelanja
+      v-if="loaded && tab === 'belanja'"
+      ref="purchases"
+      @changed="load"
+    />
+
+    <KitModal
+      v-if="newPrice"
+      :title="`Ganti harga ${newPrice.name}`"
+      @close="newPrice = null"
+    >
+      <form
+        class="space-y-3"
+        @submit.prevent="savePrice"
+      >
+        <KitErr :msg="err" />
+        <p class="text-sm">
+          Harga sekarang {{ rupiah(newPrice.old) }}.
+        </p>
+        <KitField label="Harga baru">
+          <KitMoney
+            v-model="newPrice.price"
+            label="Harga baru"
+          />
+        </KitField>
+        <button
+          type="submit"
+          class="btn btn-main w-full"
+          :disabled="busy || !newPrice.price || newPrice.price === newPrice.old"
+        >
+          {{ busy ? 'Memproses…' : 'Simpan harga' }}
+        </button>
+      </form>
+    </KitModal>
 
     <KitModal
       v-if="buy"
@@ -420,7 +336,7 @@ function addGroup(): void {
           :disabled="busy"
           @click="saveBuy"
         >
-          Simpan belanja
+          {{ busy ? 'Memproses…' : 'Simpan belanja' }}
         </button>
       </div>
     </KitModal>
@@ -468,7 +384,7 @@ function addGroup(): void {
           :disabled="busy"
           @click="saveAdj"
         >
-          Simpan koreksi
+          {{ busy ? 'Memproses…' : 'Simpan koreksi' }}
         </button>
       </div>
     </KitModal>
@@ -687,7 +603,7 @@ function addGroup(): void {
           :disabled="busy"
           @click="saveEdit"
         >
-          Simpan
+          {{ busy ? 'Memproses…' : 'Simpan' }}
         </button>
         <button
           v-if="edit.id"

@@ -152,27 +152,6 @@ class LedgerReports
     }
 
     /**
-     * @return list<array<string, mixed>>
-     */
-    public function journals(string $from, string $to): array
-    {
-        $journals = DB::table('journals as j')->leftJoin('staff as st', 'st.id', '=', 'j.staff_id')
-            ->whereBetween('j.business_day', [$from, $to])->orderByDesc('j.id')->limit(500)
-            ->get(['j.*', 'st.name as staff_name']);
-        if ($journals->isEmpty()) {
-            return [];
-        }
-        $lines = DB::table('journal_lines as l')->join('accounts as a', 'a.code', '=', 'l.account')
-            ->whereIn('l.journal_id', $journals->pluck('id'))->orderBy('l.id')
-            ->get(['l.*', 'a.name'])->groupBy('journal_id');
-
-        return $journals->map(fn (object $j): array => [
-            ...(array) $j,
-            'lines' => ($lines[$j->id] ?? collect())->map(fn (object $l): array => (array) $l)->values()->all(),
-        ])->values()->all();
-    }
-
-    /**
      * @return array<string, mixed>
      */
     public function cashflow(string $from, string $to): array

@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import type { Account, Line } from '~/utils/finance'
 import { CODE_PREFIX, codeProblem, REF, suggestCode } from '~/utils/finance'
-import { jam, rupiah } from '~/utils/format'
+import { rupiah } from '~/utils/format'
 
 /** Catatan lengkap dengan istilah akuntansi: neraca, jurnal, buku besar, dan daftar akun. */
 const props = defineProps<{ range: [string, string], today: string }>()
 
 interface BS { assets: Line[], liabilities: Line[], equity: Line[], earnings: number, total_assets: number, total_liabilities: number, total_equity: number, balanced: boolean, deposit_check: { ledger: number, members: number } }
-interface JournalRow { id: number, business_day: string, occurred_at: string, memo: string | null, ref_type: string, ref_id: string | number | null, staff_name: string | null, lines: { id: number, account: string, name: string, debit: number, credit: number }[] }
 interface Ledger { from: string, to: string, opening: number, closing: number, lines: { day: string, memo: string | null, ref_type: string, debit: number, credit: number, balance: number }[] }
 interface AccountEdit { create?: boolean, code: string, name: string, type: string, active?: boolean, system?: boolean }
 interface ManualLine { account: string, debit: number | '', credit: number | '' }
@@ -22,7 +21,7 @@ const q = computed(() => `from=${props.range[0]}&to=${props.range[1]}`)
 
 const { data: accounts, reload: reloadAccounts } = usePoll<Account[]>('/pos/finance/accounts', 0)
 const { data: bs } = usePoll<BS>(() => (tab.value === 'neraca' ? `/pos/finance/balance?to=${asOf.value}` : ''), 0)
-const { data: journals, reload: reloadJournals } = usePoll<JournalRow[]>(() => (tab.value === 'jurnal' ? `/pos/finance/journals?${q.value}` : ''), 0)
+const journals = useTemplateRef<{ reload: () => Promise<void> }>('journals')
 const code = ref('1-100')
 const { data: ledger } = usePoll<Ledger>(() => (tab.value === 'buku' ? `/pos/finance/ledger?account=${code.value}&${q.value}` : ''), 0)
 
@@ -40,8 +39,6 @@ async function act(fn: () => Promise<unknown>): Promise<boolean> {
 }
 
 // Jurnal
-const filter = ref('')
-const shownJournals = computed(() => (journals.value ?? []).filter(j => !filter.value || j.ref_type === filter.value))
 const manual = ref<{ memo: string, lines: ManualLine[] } | null>(null)
 const blankLine = (): ManualLine => ({ account: '', debit: '', credit: '' })
 const dSum = computed(() => (manual.value?.lines ?? []).reduce((a, l) => a + (Number(l.debit) || 0), 0))
@@ -50,7 +47,7 @@ async function saveManual(): Promise<void> {
   const m = manual.value
   if (m && await act(() => post('/pos/finance/manual', { memo: m.memo, lines: m.lines.filter(l => l.account).map(l => ({ account: l.account, debit: Number(l.debit) || 0, credit: Number(l.credit) || 0 })) }))) {
     manual.value = null
-    await reloadJournals()
+    await journals.value?.reload()
   }
 }
 
@@ -192,90 +189,23 @@ async function saveAccount(): Promise<void> {
     </template>
 
     <!-- Jurnal -->
-    <template v-if="tab === 'jurnal'">
-      <div class="flex flex-wrap gap-2 mb-3 print:hidden">
-        <select
-          v-model="filter"
-          aria-label="Saring jenis"
-          class="field !w-auto"
-        >
-          <option value="">
-            Semua jenis
-          </option>
-          <option
-            v-for="(t, k) in REF"
-            :key="k"
-            :value="k"
-          >
-            {{ t }}
-          </option>
-        </select>
-        <button
-          type="button"
-          class="btn btn-main"
-          @click="manual = { memo: '', lines: [blankLine(), blankLine()] }"
-        >
-          <UIcon
-            name="i-lucide-plus"
-            class="size-4"
-          /> Jurnal manual
-        </button>
-      </div>
-      <div class="space-y-2">
-        <div
-          v-for="j in shownJournals"
-          :key="j.id"
-          class="bg-white rounded-xl border-l-4 border-blue-dot p-3 text-sm"
-        >
-          <p class="flex flex-wrap justify-between gap-2">
-            <b class="text-base">#{{ j.id }} {{ REF[j.ref_type] ?? j.ref_type }}{{ j.ref_id ? ` ${j.ref_id}` : '' }}</b><span>{{ j.business_day }}, {{ jam(j.occurred_at) }}{{ j.staff_name ? `, ${j.staff_name}` : '' }}</span>
-          </p>
-          <p
-            v-if="j.memo"
-            class="text-ink/80"
-          >
-            {{ j.memo }}
-          </p>
-          <table class="w-full mt-1">
-            <thead class="sr-only">
-              <tr>
-                <th scope="col">
-                  Akun
-                </th>
-                <th scope="col">
-                  Debit
-                </th>
-                <th scope="col">
-                  Kredit
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="l in j.lines"
-                :key="l.id"
-              >
-                <td :class="l.credit ? 'pl-6' : ''">
-                  {{ l.account }} {{ l.name }}
-                </td>
-                <td class="text-right num w-32">
-                  {{ l.debit ? rupiah(l.debit) : '' }}
-                </td>
-                <td class="text-right num w-32">
-                  {{ l.credit ? rupiah(l.credit) : '' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p
-          v-if="journals && !shownJournals.length"
-          class="text-sm"
-        >
-          Belum ada jurnal di rentang ini.
-        </p>
-      </div>
-    </template>
+    <LaporanJurnal
+      v-if="tab === 'jurnal'"
+      ref="journals"
+      :from="range[0]"
+      :to="range[1]"
+    >
+      <button
+        type="button"
+        class="btn btn-main"
+        @click="manual = { memo: '', lines: [blankLine(), blankLine()] }"
+      >
+        <UIcon
+          name="i-lucide-plus"
+          class="size-4 shrink-0"
+        /> Jurnal manual
+      </button>
+    </LaporanJurnal>
 
     <!-- Buku besar -->
     <KitPanel
@@ -421,12 +351,12 @@ async function saveAccount(): Promise<void> {
         <div
           v-for="(l, i) in manual.lines"
           :key="i"
-          class="grid grid-cols-[1fr_8rem_8rem_auto] gap-2"
+          class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 border-b border-pos pb-2 sm:grid-cols-[1fr_8rem_8rem_auto] sm:border-0 sm:pb-0"
         >
           <select
             v-model="l.account"
             aria-label="Akun"
-            class="field"
+            class="field max-sm:col-span-3"
           >
             <option value="">
               Pilih akun

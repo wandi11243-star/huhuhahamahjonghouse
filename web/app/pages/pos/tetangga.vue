@@ -11,6 +11,9 @@ const { post } = useApi()
 const { data, reload } = usePoll<Overview>('/pos/partners', 15000)
 const err = ref('')
 const edit = ref<Partner | null>(null)
+const busy = ref(false)
+const route = useRoute()
+const router = useRouter()
 const settle = ref<Required<Partner> | null>(null)
 
 async function act(fn: () => Promise<unknown>): Promise<void> {
@@ -27,11 +30,28 @@ const pay = (method: 'tunai' | 'bank') => act(async () => {
   await post(`/pos/partners/${settle.value!.id}/settle`, { method })
   settle.value = null
 })
-const save = () => act(async () => {
+function open(p: Partner): void {
+  err.value = ''
+  edit.value = { ...p, commission_pct: Number(p.commission_pct) }
+}
+async function save(): Promise<void> {
   const e = edit.value!
-  await post('/pos/partners', { id: e.id, name: e.name, phone: e.phone || undefined, commission_pct: Number(e.commission_pct) })
-  edit.value = null
-})
+  busy.value = true
+  await act(async () => {
+    await post('/pos/partners', { id: e.id, name: e.name, phone: e.phone || undefined, commission_pct: Number(e.commission_pct) })
+    edit.value = null
+  })
+  busy.value = false
+  // Datang dari tombol Isi nomor WA di pesanan: kembali ke pesanan itu.
+  if (!edit.value && route.query.ubah && window.history.state?.back) router.back()
+}
+// Tombol Isi nomor WA di pesanan langsung membuka tetangga yang dimaksud.
+const stop = watch(data, (d) => {
+  if (!d) return
+  const p = d.partners.find(x => String(x.id) === route.query.ubah)
+  if (p) open(p)
+  nextTick(() => stop())
+}, { immediate: true })
 </script>
 
 <template>
@@ -41,20 +61,18 @@ const save = () => act(async () => {
       <template #right>
         <button
           class="btn btn-main"
-          @click="edit = { name: '', phone: '', commission_pct: 10 }"
+          @click="open({ name: '', phone: '', commission_pct: 10 })"
         >
           Tambah tetangga
         </button>
       </template>
     </KitTitle>
-    <KitErr :msg="err" />
-    <p class="text-sm mb-5 rounded-xl bg-white p-3">
-      Pesanan makanan tetangga sekarang ada di menu <NuxtLink
-        to="/pos/pesanan"
-        class="underline font-semibold"
-      >
-        Pesanan &amp; dapur
-      </NuxtLink>, tab Tetangga, lengkap dengan tombol kirim WhatsApp.
+    <KitErr :msg="edit ? '' : err" />
+    <p class="mb-5 rounded-xl bg-white p-3 text-sm">
+      Kirim pesanan dan rekap harian ke tetangga lewat WA dari <NuxtLink
+        to="/pos/pesanan?bagian=rekap"
+        class="font-semibold underline"
+      >Pesanan &amp; dapur, Rekap tetangga</NuxtLink>. Supaya tombol WA muncul, isi dulu nomornya: tekan <b>Isi nomor WA</b> di kartu tetangga.
     </p>
     <h2 class="text-xl font-bold mb-2">
       Setoran
@@ -66,71 +84,61 @@ const save = () => act(async () => {
       v-if="!data"
       :count="3"
     />
-    <div
+    <ul
       v-else
-      class="bg-white rounded-2xl overflow-x-auto"
+      class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
     >
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="text-left">
-            <th class="p-3">
-              Tetangga
-            </th>
-            <th class="p-3">
-              Komisi
-            </th>
-            <th class="p-3 text-right">
-              Penjualan
-            </th>
-            <th class="p-3 text-right">
-              Bagian kita
-            </th>
-            <th class="p-3 text-right">
-              Disetor
-            </th>
-            <th class="p-3" />
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="p in data?.partners"
-            :key="p.id"
-            class="border-t border-pos"
-          >
-            <td class="p-3 font-semibold">
+      <li
+        v-for="p in data.partners"
+        :key="p.id"
+        class="flex flex-col rounded-2xl bg-white p-4"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="break-words text-lg font-bold leading-tight">
               {{ p.name }}
-            </td>
-            <td class="p-3 num">
-              {{ p.commission_pct }}%
-            </td>
-            <td class="p-3 text-right num">
-              {{ rupiah(p.gross) }}
-            </td>
-            <td class="p-3 text-right num">
-              {{ rupiah(p.commission) }}
-            </td>
-            <td class="p-3 text-right num font-bold">
-              {{ rupiah(p.payable) }}
-            </td>
-            <td class="p-3 text-right whitespace-nowrap">
-              <button
-                class="btn btn-xs btn-line mr-1.5"
-                @click="edit = { ...p }"
-              >
-                Ubah
-              </button>
-              <button
-                :disabled="!p.gross"
-                class="btn btn-gold py-1.5"
-                @click="settle = p"
-              >
-                Catat setor
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+            </p>
+            <p
+              class="num text-sm"
+              :class="p.phone ? 'text-ink/70' : 'font-semibold text-red-dot'"
+            >
+              {{ p.phone || 'Nomor WA belum diisi' }}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm shrink-0"
+            :class="p.phone ? 'btn-line' : 'btn-main'"
+            @click="open(p)"
+          >
+            {{ p.phone ? 'Ubah' : 'Isi nomor WA' }}
+          </button>
+        </div>
+        <div class="mt-2 flex-1">
+          <KitRow
+            k="Penjualan"
+            :v="rupiah(p.gross)"
+          />
+          <KitRow
+            :k="`Bagian kita ${Number(p.commission_pct)}%`"
+            :v="rupiah(p.commission)"
+          />
+          <KitRow
+            k="Harus disetor"
+            :v="rupiah(p.payable)"
+            strong
+          />
+        </div>
+        <button
+          type="button"
+          :disabled="!p.gross"
+          class="btn btn-gold mt-2 w-full"
+          @click="settle = p"
+        >
+          Catat setor
+        </button>
+      </li>
+    </ul>
 
     <KitPanel
       v-if="data?.history.length"
@@ -160,7 +168,7 @@ const save = () => act(async () => {
             <span>Penjualan makanan</span><b class="num">{{ rupiah(settle.gross) }}</b>
           </p>
           <p class="flex justify-between">
-            <span>Komisi Huhu Haha {{ settle.commission_pct }}%</span><b class="num">-{{ rupiah(settle.commission) }}</b>
+            <span>Komisi Huhu Haha {{ Number(settle.commission_pct) }}%</span><b class="num">-{{ rupiah(settle.commission) }}</b>
           </p>
           <p class="flex justify-between text-lg">
             <span>Dibayar ke tetangga</span><b class="num">{{ rupiah(settle.payable) }}</b>
@@ -194,6 +202,7 @@ const save = () => act(async () => {
       :title="edit.id ? 'Ubah tetangga' : 'Tambah tetangga'"
       @close="edit = null"
     >
+      <KitErr :msg="err" />
       <div class="space-y-3">
         <KitField label="Nama">
           <input
@@ -201,11 +210,15 @@ const save = () => act(async () => {
             class="field"
           >
         </KitField>
-        <KitField label="Nomor WhatsApp">
+        <KitField
+          label="Nomor WhatsApp"
+          hint="Pesanan dan rekap harian dikirim ke nomor ini."
+        >
           <input
             v-model="edit.phone"
             class="field num"
             inputmode="tel"
+            placeholder="0812 3456 7890"
           >
         </KitField>
         <KitField label="Komisi untuk Huhu Haha (%)">
@@ -216,10 +229,12 @@ const save = () => act(async () => {
           >
         </KitField>
         <button
+          type="button"
           class="btn btn-main w-full"
+          :disabled="busy"
           @click="save"
         >
-          Simpan
+          {{ busy ? 'Memproses…' : 'Simpan' }}
         </button>
       </div>
     </KitModal>

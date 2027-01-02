@@ -102,6 +102,7 @@ function print(): void {
     <LaporanCatat
       v-else-if="part === 'catat'"
       :owner="isOwner"
+      :today="today"
     />
     <LaporanAkuntan
       v-else

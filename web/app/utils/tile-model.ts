@@ -1,13 +1,13 @@
 import { add, backend, browser, cast, conv2d, div, expandDims, image, matMul, ready, registerBackend, relu, removeBackend, reshape, setBackend, sub, tensor, tensor4d, tidy } from '@tensorflow/tfjs-core'
 import type { Tensor, Tensor4D } from '@tensorflow/tfjs-core'
 import { MathBackendWebGL } from '@tensorflow/tfjs-backend-webgl'
-import { findSpots, KINDS, straighten, toHand, unpack } from '~/utils/tile-reader'
+import { applyRules, findSpots, KINDS, straighten, toHand, unpack } from '~/utils/tile-reader'
 import type { Guess, LocatedGuess, Spot } from '~/utils/tile-reader'
 
 /** Bagian berat dari pembaca ubin (TensorFlow.js dan bobot model). Dimuat terpisah, hanya saat fotonya mau dibaca. */
 type Weights = Record<string, Tensor>
 
-const URL = '/ubin/model-v1.bin'
+const URL = '/ubin/model-v2.bin'
 /** Ukuran satu ubin yang dibaca, dan lebar ubin di dalamnya. */
 const W = 64
 const H = 88
@@ -214,7 +214,7 @@ function guessesFrom(sum: Float32Array[], scale = 1): Guess[] {
   return sum.map((v) => {
     const all = v.reduce((t, x) => t + Math.exp(x * scale), 0)
     const [a, b] = Array.from(v, (x, k) => ({ p: Math.exp(x * scale) / all, k })).sort((m, o) => o.p - m.p)
-    return { tile: KINDS[a!.k] ?? null, p: a!.p, other: KINDS[b!.k] ?? null }
+    return { tile: KINDS[a!.k] ?? null, p: a!.p, other: KINDS[b!.k] ?? null, q: b!.p }
   })
 }
 
@@ -261,7 +261,7 @@ async function readOnce(photo: HTMLCanvasElement, w: Weights): Promise<LocatedGu
   const spots = refined.length ? refined : first
   const guesses = await readTiles(w, photo, spots)
   const aligned = straighten(spots)
-  return guesses.map((guess, i) => ({ ...guess, spot: aligned[i]! }))
+  return applyRules(guesses.map((guess, i) => ({ ...guess, spot: aligned[i]! })))
 }
 
 /** Kalau kartu grafisnya terputus, modelnya dipasang ulang dan fotonya dibaca sekali lagi. */

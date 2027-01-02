@@ -116,7 +116,7 @@ it('ranks by points, awards finished seasons once, and lets only the owner exclu
     $m = financeMember('Eko');
     $gameId = DB::table('games')->insertGetId(['ruleset' => 'orama108', 'status' => 'selesai', 'started_at' => '2026-02-01 10:00:00', 'ended_at' => '2026-02-01 12:00:00']);
     $hand = DB::table('hands')->insertGetId(['game_id' => $gameId, 'number' => 1, 'kind' => 'menang', 'winner' => 0, 'faan' => 6, 'scores' => '[48,0,0,0]', 'status' => 'final', 'occurred_at' => '2026-02-01 11:00:00']);
-    DB::table('hand_scores')->insert(['hand_id' => $hand, 'member_id' => $m->id, 'seat' => 0, 'points' => 48, 'won' => true]);
+    DB::table('hand_scores')->insert(['hand_id' => $hand, 'member_id' => $m->id, 'played_by' => $m->id, 'seat' => 0, 'points' => 48, 'won' => true]);
     app(SettingsService::class)->set('min_games_season', 1);
 
     $board = $this->getJson('/api/v1/public/leaderboard?period=musim&key=2026-Q1')->assertOk()->json('data');
@@ -230,7 +230,7 @@ it('keeps a separate ranking for each ruleset that was played', function (): voi
         $m = financeMember($nickname);
         $game = DB::table('games')->insertGetId(['ruleset' => $ruleset, 'status' => 'selesai', 'started_at' => '2026-03-10 10:00:00', 'ended_at' => '2026-03-10 12:00:00']);
         $hand = DB::table('hands')->insertGetId(['game_id' => $game, 'number' => 1, 'kind' => 'menang', 'winner' => 0, 'faan' => 6, 'scores' => '[0,0,0,0]', 'status' => 'final', 'occurred_at' => '2026-03-10 11:00:00']);
-        DB::table('hand_scores')->insert(['hand_id' => $hand, 'member_id' => $m->id, 'seat' => 0, 'points' => $points, 'won' => true]);
+        DB::table('hand_scores')->insert(['hand_id' => $hand, 'member_id' => $m->id, 'played_by' => $m->id, 'seat' => 0, 'points' => $points, 'won' => true]);
     }
 
     $main = $this->getJson('/api/v1/public/leaderboard?period=bulan')->assertOk()->json('data');
@@ -444,7 +444,7 @@ it('records a score-sheet round under any rule, without requiring it to add up t
         ->and($game['hands'][0]['kind'])->toBe('manual');
 });
 
-it('lets only the current dealer remove another player from the table', function (): void {
+it('lets anyone at the table remove another player, the dealer included', function (): void {
     financeActAs(financeStaff('kasir', 'Sari'));
     [$tableId, $code] = gameTable();
     $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
@@ -454,22 +454,164 @@ it('lets only the current dealer remove another player from the table', function
     $this->postJson('/api/v1/play/join', ['code' => $code, 'seat' => 0])->assertOk();
     $this->postJson('/api/v1/play/guest', ['code' => $code, 'seat' => 2, 'name' => 'Tamu'])->assertOk();
     memberLogin($b);
+    // Yang tidak duduk di meja tidak bisa mengeluarkan siapa pun.
     $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 0])->assertStatus(403);
     $this->postJson('/api/v1/play/join', ['code' => $code, 'seat' => 1])->assertOk();
-    $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 0])->assertStatus(403)
-        ->assertJsonPath('error.message', 'Hanya dealer yang bisa mengeluarkan pemain.');
-
-    memberLogin($a);
-    $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 0])->assertStatus(409);
+    $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 1])->assertStatus(409);
     $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 3])->assertStatus(409);
     $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 2])->assertOk();
-    $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 1])->assertOk();
+    $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 0])->assertOk();
     $seats = $this->getJson("/api/v1/play/table/{$code}")->json('data.game.seats');
-    expect(array_column($seats, 'empty'))->toBe([false, true, true, true]);
+    expect(array_column($seats, 'empty'))->toBe([true, false, true, true])
+        ->and(DB::table('game_log')->where('message', 'Budi mengeluarkan Ani dari kursi 1')->where('member_id', $b->id)->exists())->toBeTrue();
 
-    // Dealer pindah setelah satu hand: hak mengeluarkan ikut pindah.
+    // Yang sudah dikeluarkan tidak bisa membalas dari layar lamanya.
+    memberLogin($a);
+    $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 1])->assertStatus(403);
+});
+
+it('keeps event tables in the hands of staff', function (): void {
+    financeActAs(financeStaff('kasir', 'Sari'));
+    [$tableId, $code] = gameTable();
+    $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
+    $event = DB::table('events')->insertGetId(['name' => 'Turnamen', 'kind' => 'turnamen', 'starts_at' => now(), 'created_at' => now()]);
+    $a = financeMember('Ani');
+    memberLogin($a);
+    $this->postJson('/api/v1/play/join', ['code' => $code, 'seat' => 0])->assertOk();
+    $this->postJson('/api/v1/play/guest', ['code' => $code, 'seat' => 1, 'name' => 'Tamu'])->assertOk();
+    DB::table('games')->update(['event_id' => $event]);
+    $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 1])->assertStatus(409);
+});
+
+/** Poin tiap member di peringkat malam ini. */
+function tonightPoints(): array
+{
+    return array_column(test()->getJson('/api/v1/public/leaderboard?period=malam')->assertOk()->json('data.rows'), 'points', 'nickname');
+}
+
+it('moves the points of a seat to whoever takes it over', function (): void {
+    financeActAs(financeStaff('kasir', 'Sari'));
+    [$tableId, $code] = gameTable();
+    $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
+    $a = financeMember('Ani');
+    $b = financeMember('Budi');
+    $c = financeMember('Cici');
+    memberLogin($a);
+    $this->postJson('/api/v1/play/join', ['code' => $code, 'seat' => 0])->assertOk();
+    $this->postJson('/api/v1/play/guest', ['code' => $code, 'seat' => 1, 'name' => 'Tono'])->assertOk();
+    $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'menang', 'winner' => 0, 'from' => 1, 'input' => ['mode' => 'combos', 'picks' => [1 => 1, 3 => 1]]])->assertOk();
+    $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'manual', 'scores' => [20, -40, 20, 0]])->assertOk();
+    expect(tonightPoints())->toBe(['Ani' => 50]);
+
+    // Tidak ada pengganti: poin tetap milik yang pergi.
+    $this->postJson('/api/v1/play/leave')->assertOk();
+    expect(tonightPoints())->toBe(['Ani' => 50]);
+
+    // Budi melanjutkan: semua poin kursi pindah, tapi hand terbaik tetap milik yang memainkannya.
+    memberLogin($b);
+    $game = $this->postJson('/api/v1/play/join', ['code' => $code, 'seat' => 0])->assertOk()->json('data');
+    expect(tonightPoints())->toBe(['Budi' => 50])->and($game)->toHaveKey('seat');
+    $row = $this->getJson('/api/v1/public/leaderboard?period=malam')->json('data.rows.0');
+    expect($row['wins'])->toBe(0)->and($row['hands'])->toBe(0);
+    $this->getJson('/api/v1/member/card')->assertOk()->assertJsonCount(0, 'data.best_hands');
+    $view = $this->getJson("/api/v1/play/table/{$code}")->json('data.game');
+    expect($view['seats'][0]['total'])->toBe(50)
+        ->and($view['hands'][1]['title'])->toBe('Ani makan buangan Tono')
+        ->and($view['hands'][1]['names'][0])->toBe('Ani');
+
+    // Tamu tanpa akun diganti member: poin minus ikut pindah.
+    memberLogin($c);
+    $this->postJson('/api/v1/play/join', ['code' => $code, 'seat' => 1])->assertOk();
+    $minus = (int) $view['seats'][1]['total'];
+    expect($minus)->toBeLessThan(0)->and(tonightPoints())->toBe(['Budi' => 50, 'Cici' => $minus]);
+
+    // Member diganti tamu: poinnya tidak dihitung untuk siapa pun, dan kembali saat member duduk lagi.
+    $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 0])->assertOk();
+    $this->postJson('/api/v1/play/guest', ['code' => $code, 'seat' => 0, 'name' => 'Rudi'])->assertOk();
+    expect(tonightPoints())->toBe(['Cici' => $minus]);
+    memberLogin($a);
+    $this->getJson('/api/v1/member/card')->assertOk()->assertJsonCount(1, 'data.best_hands');
+    $this->postJson('/api/v1/play/join', ['code' => $code, 'seat' => 0])->assertOk();
+    expect(tonightPoints())->toBe(['Ani' => 50, 'Cici' => $minus]);
+});
+
+it('lists every hand with tiles, filters, pages, and lets staff delete and restore one', function (): void {
+    $staff = financeStaff('kasir', 'Sari');
+    financeActAs($staff);
+    [$tableId, $code] = gameTable();
+    $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
+    $a = financeMember('Ani');
+    memberLogin($a);
+    $this->postJson('/api/v1/play/join', ['code' => $code, 'seat' => 0])->assertOk();
+    $this->postJson('/api/v1/play/guest', ['code' => $code, 'seat' => 1, 'name' => 'Tono'])->assertOk();
+    foreach ([30, 10, -5] as $n) {
+        $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'manual', 'scores' => [$n, -$n, 0, 0]])->assertOk();
+    }
+    $first = (int) DB::table('hands')->min('id');
+    DB::table('hands')->where('id', $first)->update(['detail' => json_encode(['tiles' => ['b1', 'b1'], 'lines' => []])]);
+    $this->postJson('/api/v1/play/end', ['code' => $code])->assertOk();
+    expect(tonightPoints())->toBe(['Ani' => 35]);
+
+    financeActAs($staff);
+    $day = app(SettingsService::class)->today();
+    $this->getJson('/api/v1/pos/hands?per_page=2')->assertOk()->assertJsonCount(2, 'data')
+        ->assertJsonPath('meta', ['page' => 1, 'per_page' => 2, 'total' => 3, 'last_page' => 2]);
+    $this->getJson("/api/v1/pos/hands?per_page=2&page=2&from={$day}&to={$day}&table={$tableId}&member={$a->id}&status=final")->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $first)->assertJsonPath('data.0.tiles', ['b1', 'b1'])->assertJsonPath('data.0.names.1', 'Tono');
+    $this->getJson('/api/v1/pos/hands?to=2020-01-01')->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/api/v1/pos/hands?per_page=101')->assertStatus(422);
+    $this->getJson('/api/v1/pos/hands?member=999999')->assertNotFound();
+    $this->getJson('/api/v1/pos/hands?status=aneh')->assertStatus(422);
+
+    $this->postJson("/api/v1/pos/hands/{$first}/void", [])->assertStatus(422);
+    $this->postJson("/api/v1/pos/hands/{$first}/void", ['reason' => 'Salah input'])->assertOk();
+    $this->postJson("/api/v1/pos/hands/{$first}/void", ['reason' => 'Salah input'])->assertStatus(409);
+    expect(tonightPoints())->toBe(['Ani' => 5]);
+    $this->getJson('/api/v1/pos/hands?status=batal')->assertOk()->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.void_reason', 'Salah input')->assertJsonPath('data.0.voided_by', 'Sari');
+    $this->postJson("/api/v1/pos/hands/{$first}/restore")->assertOk();
+    $this->postJson("/api/v1/pos/hands/{$first}/restore")->assertStatus(409);
+    expect(tonightPoints())->toBe(['Ani' => 35]);
+
+    // Memperbaiki hand di game yang sudah selesai tidak menghilangkan pemilik poinnya.
+    $this->postJson("/api/v1/pos/hands/{$first}/edit", ['kind' => 'manual', 'scores' => [40, -40, 0, 0]])->assertOk();
+    expect(tonightPoints())->toBe(['Ani' => 45]);
+});
+
+it('lists hands per member with their own score and where the points of a replaced seat went', function (): void {
+    $staff = financeStaff('kasir', 'Sari');
+    financeActAs($staff);
+    [$tableId, $code] = gameTable();
+    $this->postJson("/api/v1/pos/tables/{$tableId}/start")->assertCreated();
+    $a = financeMember('Ani');
+    $b = financeMember('Budi');
+    $c = financeMember('Citra');
+    memberLogin($a);
+    $this->postJson('/api/v1/play/join', ['code' => $code, 'seat' => 0])->assertOk();
     memberLogin($b);
     $this->postJson('/api/v1/play/join', ['code' => $code, 'seat' => 1])->assertOk();
-    $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'seri'])->assertOk();
-    $this->postJson('/api/v1/play/kick', ['code' => $code, 'seat' => 0])->assertOk();
+    $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'manual', 'scores' => [-30, 30, 0, 0]])->assertOk();
+    $this->postJson('/api/v1/play/hand', ['code' => $code, 'kind' => 'manual', 'scores' => [10, -10, 0, 0]])->assertOk();
+
+    financeActAs($staff);
+    $first = (int) DB::table('hands')->min('id');
+    DB::table('hand_scores')->where('hand_id', $first)->where('seat', 1)->update(['member_id' => $c->id]);
+
+    $this->getJson('/api/v1/pos/hands/members')->assertOk()->assertJsonPath('meta.total', 3);
+    $this->getJson('/api/v1/pos/hands/members?q=bud')->assertOk()->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.nickname', 'Budi')->assertJsonPath('data.0.hands', 2)->assertJsonMissingPath('data.0.phone');
+    $this->getJson('/api/v1/pos/hands/members?q=%25')->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/api/v1/pos/hands/members?q='.str_repeat('a', 61))->assertStatus(422);
+
+    // Budi memainkan dua hand, tetapi poin hand pertama milik penggantinya.
+    $this->getJson("/api/v1/pos/hands?member={$b->id}&per_page=1")->assertOk()->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('meta.points', -10)->assertJsonPath('meta.member.nickname', 'Budi')
+        ->assertJsonPath('data.0.own.0', ['seat' => 1, 'points' => -10, 'counted' => true, 'from' => null, 'to' => null]);
+    $this->getJson("/api/v1/pos/hands?member={$b->id}&per_page=1&page=2")->assertOk()
+        ->assertJsonPath('data.0.own.0', ['seat' => 1, 'points' => 30, 'counted' => false, 'from' => null, 'to' => 'Citra']);
+    $this->getJson("/api/v1/pos/hands?member={$c->id}")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.points', 30)
+        ->assertJsonPath('data.0.own.0.from', 'Budi');
+
+    $this->postJson("/api/v1/pos/hands/{$first}/void", ['reason' => 'Salah input'])->assertOk();
+    $this->getJson("/api/v1/pos/hands?member={$a->id}")->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.points', 10);
 });

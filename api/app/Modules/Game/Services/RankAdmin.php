@@ -52,7 +52,7 @@ class RankAdmin
             ->where('h.occurred_at', '>=', $from)->where('h.occurred_at', '<', $to);
         $games = $base()->leftJoin('venue_tables as t', 't.id', '=', 'g.table_id')
             ->groupBy('g.id', 'g.started_at', 't.name')->orderByDesc('g.started_at')->limit(100)
-            ->selectRaw('g.id, g.started_at, t.name AS table_name, SUM(hs.points) AS points, COUNT(*) AS hands, SUM(hs.won) AS wins')->get();
+            ->selectRaw('g.id, g.started_at, t.name AS table_name, SUM(hs.points) AS points, COUNT(*) AS hands, SUM(CASE WHEN hs.won = 1 AND hs.played_by = hs.member_id THEN 1 ELSE 0 END) AS wins')->get();
         $counted = $this->standings->visible($base(), $from, $to, $period === 'malam')
             ->groupBy('g.id')->selectRaw('g.id, SUM(hs.points) AS points')->pluck('points', 'id');
         $hidden = DB::table('rank_adjustments')->where('kind', 'hide')->whereNull('undone_at')->where('member_id', $memberId)

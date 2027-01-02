@@ -23,47 +23,49 @@ const submit = (): void => emit('ok', { staff_id: Number(staffId.value), pin: pi
 </script>
 
 <template>
-  <AppSheet
-    title="Perlu persetujuan"
-    @close="emit('cancel')"
-  >
-    <p class="mb-3 text-sm">
-      {{ message }}
-    </p>
-    <select
-      v-model="staffId"
-      aria-label="Supervisor"
-      class="mb-3 w-full rounded-lg border border-pos px-3 py-2"
+  <Teleport to="body">
+    <AppSheet
+      title="Perlu persetujuan"
+      @close="emit('cancel')"
     >
-      <option value="">
-        Pilih supervisor
-      </option>
-      <option
-        v-for="s in sups"
-        :key="s.id"
-        :value="s.id"
+      <p class="mb-3 text-sm">
+        {{ message }}
+      </p>
+      <select
+        v-model="staffId"
+        aria-label="Supervisor"
+        class="mb-3 w-full rounded-lg border border-pos px-3 py-2"
       >
-        {{ s.name }}
-      </option>
-    </select>
-    <input
-      v-model="pin"
-      type="password"
-      inputmode="numeric"
-      maxlength="6"
-      aria-label="PIN supervisor"
-      placeholder="PIN supervisor"
-      class="num w-full rounded-lg border border-pos px-3 py-2 tracking-widest"
-      @keyup.enter="staffId && pin.length >= 4 && submit()"
-    >
-    <template #footer>
-      <UButton
-        block
-        :disabled="!staffId || pin.length < 4"
-        @click="submit"
+        <option value="">
+          Pilih supervisor
+        </option>
+        <option
+          v-for="s in sups"
+          :key="s.id"
+          :value="s.id"
+        >
+          {{ s.name }}
+        </option>
+      </select>
+      <input
+        v-model="pin"
+        type="password"
+        inputmode="numeric"
+        maxlength="6"
+        aria-label="PIN supervisor"
+        placeholder="PIN supervisor"
+        class="num w-full rounded-lg border border-pos px-3 py-2 tracking-widest"
+        @keyup.enter="staffId && pin.length >= 4 && submit()"
       >
-        Setujui
-      </UButton>
-    </template>
-  </AppSheet>
+      <template #footer>
+        <UButton
+          block
+          :disabled="!staffId || pin.length < 4"
+          @click="submit"
+        >
+          Setujui
+        </UButton>
+      </template>
+    </AppSheet>
+  </Teleport>
 </template>

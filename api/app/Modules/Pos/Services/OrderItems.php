@@ -81,6 +81,8 @@ class OrderItems
             $note = mb_substr((string) ($opts['note'] ?? ''), 0, 80);
             $same = $note !== '' ? null : DB::table('bill_items')
                 ->where(['bill_id' => $billId, 'product_id' => $p->id, 'voided' => false, 'status' => $status, 'note' => '', 'options' => $opt['label'], 'price' => $price, 'source' => $source])
+                // Yang WA-nya sudah dikirim ke tetangga tidak ditambah diam-diam; tambahan jadi pesanan baru.
+                ->whereNull('sent_at')
                 ->lockForUpdate()->first(['id']);
 
             if ($same !== null) {
